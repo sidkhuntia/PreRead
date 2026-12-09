@@ -5,6 +5,10 @@ Newest first.
 ## 2026-12-10
 - Ran the four feasibility gates locally. Added `preread.ingest.series` (round, cast, damage, kill extraction), `scripts/extract.py`, gate scripts in `scripts/gates/`, and aggregate results in `docs/gates/`. Gate 4 (VOD) is open and needs the owner.
 
+## 2026-12-10
+- Added `web/` UI shell (Vite, React, TypeScript): filters, map with numbered placements, placement list, evidence panel with counts, league comparison, badges and rounds to watch. Synthetic demo data only. Vitest tests.
+- PLAN.md updated with gate results: Detect headline, Landing for 6 abilities, Interpret as evidence panel.
+
 ## 2026-12-09
 - Added `preread.evidence`: Wilson intervals, reliability levels by games, league comparison, round references and a plain-language description. Synthetic tests.
 - Added `preread.model` (Cast, Placement) and `preread.detect.placements`: rehearsed-placement clustering (stationary, tight position and aim, repeated across games) with synthetic tests.

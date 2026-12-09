@@ -1,0 +1,59 @@
+/* Material 3 style tokens, 8px grid. Selected state uses a tonal fill, never a side stripe. */
+:root {
+  --surface: #fdfbff; --surface-container: #f1f0f4; --surface-high: #e7e6ea;
+  --on-surface: #1b1b1f; --on-surface-variant: #46464f; --outline: #777680; --outline-variant: #c7c5d0;
+  --primary: #3b5ba9; --on-primary: #ffffff; --primary-container: #d9e2ff; --on-primary-container: #001945;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 16px/24px var(--font); color: var(--on-surface); background: var(--surface); }
+h1 { font-size: 22px; line-height: 28px; font-weight: 600; margin: 0; }
+h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0 0 8px; }
+h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin: 16px 0 8px; color: var(--on-surface-variant); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.appbar { display: flex; align-items: baseline; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--outline-variant); }
+.tagline { margin: 0; color: var(--on-surface-variant); flex: 1; }
+.badge { display: inline-block; padding: 0 12px; height: 28px; line-height: 28px; font-size: 13px; border-radius: 8px;
+  background: var(--surface-container); color: var(--on-surface-variant); border: 1px solid var(--outline-variant); }
+
+.filters { display: flex; gap: 16px; align-items: end; padding: 16px 24px; flex-wrap: wrap; }
+.filters label { display: grid; gap: 4px; font-size: 13px; color: var(--on-surface-variant); }
+select { height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: 8px; background: var(--surface); font: inherit; }
+.segmented { display: inline-flex; border: 1px solid var(--outline); border-radius: 20px; overflow: hidden; }
+.segmented button { height: 40px; padding: 0 24px; border: 0; background: transparent; font: inherit; cursor: pointer; color: var(--on-surface); }
+.segmented button + button { border-left: 1px solid var(--outline); }
+.segmented button[aria-pressed="true"] { background: var(--primary-container); color: var(--on-primary-container); }
+
+.layout { display: grid; grid-template-columns: minmax(280px, 1.2fr) minmax(240px, 1fr) minmax(300px, 1.2fr); gap: 24px; padding: 0 24px 24px; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+.map svg { width: 100%; height: auto; background: var(--surface-container); border-radius: 12px; }
+.outline { fill: var(--surface); stroke: var(--outline); stroke-width: 0.6; }
+.pin circle { fill: var(--primary); opacity: 0.85; cursor: pointer; }
+.pin.on circle { fill: var(--on-primary-container); opacity: 1; }
+.pin text { fill: var(--on-primary); font-size: 3.2px; font-weight: 600; pointer-events: none; }
+.note { font-size: 13px; color: var(--on-surface-variant); margin: 8px 0 0; }
+
+.list ul, .rounds { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; gap: 16px; align-items: center; width: 100%; text-align: left; padding: 12px 16px; border: 0;
+  border-bottom: 1px solid var(--outline-variant); background: transparent; font: inherit; cursor: pointer; border-radius: 8px; }
+.row:hover { background: var(--surface-container); }
+.row.on { background: var(--primary-container); color: var(--on-primary-container); }
+.num { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-high); font-weight: 600; flex: none; }
+.rowtext { display: grid; }
+.rowtext small { color: inherit; opacity: 0.8; font-size: 13px; }
+
+.evidence { background: var(--surface-container); border-radius: 12px; padding: 24px; align-self: start; }
+.counts { display: flex; gap: 24px; margin: 16px 0; }
+.counts dt { font-size: 13px; color: var(--on-surface-variant); }
+.counts dd { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
+.bar { background: var(--surface-high); border-radius: 8px; height: 32px; margin-bottom: 8px; overflow: hidden; }
+.bar span { display: block; height: 100%; line-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.bar .team { background: var(--primary); color: var(--on-primary); }
+.bar .league { background: var(--outline-variant); color: var(--on-surface); }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rounds li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--outline-variant); font-size: 14px; }
+.primary { margin-top: 16px; height: 40px; padding: 0 24px; border: 0; border-radius: 20px; background: var(--primary); color: var(--on-primary); font: inherit; cursor: pointer; }
+.primary:disabled { background: var(--surface-high); color: var(--on-surface-variant); cursor: not-allowed; }
+.empty { color: var(--on-surface-variant); padding: 16px 0; }

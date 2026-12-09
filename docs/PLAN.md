@@ -5,6 +5,15 @@ Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadli
 
 **Legend.** **[V]** = verified by me this session against a primary source. **[B]** = taken from the brief, not re-checked by me. **[A]** = assumption, to be confirmed. **[P]** = my proposal.
 
+## 0.1 Update after the gates (10 Dec 2026)
+
+Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the headline.**
+- Detect passes (median 21 rehearsed clusters per team and map). Half could be default spots, so the UI compares to league frequency. Buy-phase casts are included.
+- Landing passes for 6 abilities only (Snake Bite, Frag-ment, Nanoswarm, Hot Hands, Razorvine, Incendiary), with 3 to 27% coverage. All other abilities show an aim ray with an "aim only" badge.
+- Interpret passes the oracle test at 10 s before the execute but is weak at fixed round times. It is an evidence panel ("what appeared in the last 10 to 20 seconds"), not the hero and not an early warning.
+- VOD sync (Gate 4) is still open and needs the owner. The "Watch rounds" button stays disabled until a sync point exists.
+- **The hero insight becomes the Detect one**: "Their Viper wall from this spot is rehearsed (n casts, k games), and the league rarely repeats it." The backup hero (Detect + Change Radar + Mirror) is now the main line.
+
 ## 0. Status, corrections to the brief, and open questions
 
 **What I could and could not do this session**

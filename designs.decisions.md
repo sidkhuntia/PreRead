@@ -9,6 +9,12 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Detect needs a league-frequency comparison.** The aim-shuffled control yields half the observed clusters, so popular default spots must be separated from rehearsed ones. Reason: Gate 3 control.
 - **Site labels come from plant positions, no map art.** Site centres are clustered from plants per map. Reason: avoids Riot assets, silhouette 0.86-0.96 on all 12 maps.
 
+## 2026-12-10
+- **Detect is the headline; Interpret is an evidence panel.** Gate 1 passes only close to the execute (10 to 20 s) and is weak at fixed round times. Reason: a headline we cannot defend to the ML judges would cost more than it earns.
+- **Landing shown for 6 abilities, aim ray for the rest.** Reason: only these passed the gate; coverage is low, so every other cast is labelled "aim only".
+- **UI shell layout:** filters on top, map left, placement list middle, evidence panel right. Selected rows use a tonal fill, not a side stripe. Material 3 style tokens, 8 px grid, 40 px controls, visible focus. Synthetic data badge always visible on demo data.
+- **Watch rounds is disabled until a VOD sync point exists.** Reason: Gate 4 is open; do not imply a feature that does not work.
+
 ## 2026-12-09
 - **Reliability is counted in games, not casts.** 3 or more games is reliable, 2 is an early signal, fewer is hidden by default. Reason: many casts from one game can be one day's habit.
 - **Rehearsed means repeated in at least 2 games, with at least 3 casts.** Defaults: speed at most 30 cm/s, position within 150 cm, aim within 4 degrees. Placeholders until Gate 3 sweeps them on real data. Reason: one game of repeats is a habit of that day, not a rehearsed setup.
