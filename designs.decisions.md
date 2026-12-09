@@ -3,6 +3,7 @@
 Append new decisions at the top. Format: date, decision, reason.
 
 ## 2026-12-09
+- **Rehearsed means repeated in at least 2 games, with at least 3 casts.** Defaults: speed at most 30 cm/s, position within 150 cm, aim within 4 degrees. Placeholders until Gate 3 sweeps them on real data. Reason: one game of repeats is a habit of that day, not a rehearsed setup.
 - **Primary user is Cloud9 staff (GC first).** Chosen by the owner. GC data is current and 5 Hz precise; VCT 2025 data is used for league-wide training and the Cloud9 mirror, flagged as low precision.
 - **Solo build, no agent-proposed timelines.** Owner preference. Plan keeps ordering (gates, thin slice, depth, packaging) without dates.
 - **Local-first, commercial-minded architecture.** Data and derived tables stay local for the licence. The code is structured (package, API, separate frontend) so a hosted multi-team product is possible later.
