@@ -3,6 +3,7 @@
 Newest first.
 
 ## 2026-12-09
+- Added `preread.evidence`: Wilson intervals, reliability levels by games, league comparison, round references and a plain-language description. Synthetic tests.
 - Added `preread.model` (Cast, Placement) and `preread.detect.placements`: rehearsed-placement clustering (stationary, tight position and aim, repeated across games) with synthetic tests.
 - Added project scaffold: AGENTS.md, designs.decisions.md, LICENSE (MIT), .gitignore, README, docs/PLAN.md.
 - Added CI workflow (data guard, ruff, pytest).
