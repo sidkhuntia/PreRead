@@ -1,0 +1,20 @@
+[project]
+name = "preread"
+version = "0.0.1"
+description = "VALORANT utility scouting: which of an opponent's utility is rehearsed, and what does it give away."
+requires-python = ">=3.12"
+dependencies = ["zstandard>=0.22"]
+license = { file = "LICENSE" }
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
