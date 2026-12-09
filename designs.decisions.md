@@ -2,6 +2,13 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-10 (gate results)
+- **Detect is the headline; Interpret is an evidence panel.** Interpret passes the plan's test at 10 s before the execute (11 of 12 maps) but the deployable fixed-time variant gives about 0.01 nats over the map rate. Reason: the signal is short-range, so it cannot be sold as an early warning.
+- **Landing ships for 6 abilities only** (Snake Bite, Frag-ment, Nanoswarm, Hot Hands, Razorvine, Incendiary), others as aim rays with an unvalidated badge. Reason: Gate 2 per-ability thresholds.
+- **Detect includes buy-phase casts.** Reason: 83% of trapwires and 97% of toxic screens are cast before freeze end.
+- **Detect needs a league-frequency comparison.** The aim-shuffled control yields half the observed clusters, so popular default spots must be separated from rehearsed ones. Reason: Gate 3 control.
+- **Site labels come from plant positions, no map art.** Site centres are clustered from plants per map. Reason: avoids Riot assets, silhouette 0.86-0.96 on all 12 maps.
+
 ## 2026-12-09
 - **Reliability is counted in games, not casts.** 3 or more games is reliable, 2 is an early signal, fewer is hidden by default. Reason: many casts from one game can be one day's habit.
 - **Rehearsed means repeated in at least 2 games, with at least 3 casts.** Defaults: speed at most 30 cm/s, position within 150 cm, aim within 4 degrees. Placeholders until Gate 3 sweeps them on real data. Reason: one game of repeats is a habit of that day, not a rehearsed setup.

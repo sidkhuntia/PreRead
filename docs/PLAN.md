@@ -42,6 +42,8 @@ Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadli
 
 ## 2. Feasibility gates
 
+**Results (10 Dec 2026):** see [docs/gates/SUMMARY.md](gates/SUMMARY.md). Gates 1 to 3 run: Detect passes, Landing passes for 6 abilities, Interpret passes at 10 s before the execute but not as a fixed-time early warning (downgrade to evidence panel). Gate 4 open.
+
 Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate code is throwaway and results are written only as aggregate tables into `docs/gates/` (no event-level data). A gate that fails must be reported with its number, not re-tuned until it passes.
 
 ### Gate 1 - Interpret (does early utility predict the site?)

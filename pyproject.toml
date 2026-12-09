@@ -8,6 +8,7 @@ license = { file = "LICENSE" }
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+analysis = ["orjson", "pandas", "pyarrow", "numpy", "scikit-learn", "scipy"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -18,3 +19,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["scripts/gates"]
