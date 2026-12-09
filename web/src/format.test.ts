@@ -11,7 +11,7 @@ describe("format", () => {
   it("puts counts first and never uses an em dash", () => {
     const s = sentence(demoPlacements[0]);
     expect(s.startsWith("Viper Toxic Screen from the same spot: 9 casts")).toBe(true);
-    expect(s).toContain(String.fromCharCode(8212));
+    expect(s).toContain("7 of 9");
     expect(s).not.toContain(String.fromCharCode(8212));
   });
 });
