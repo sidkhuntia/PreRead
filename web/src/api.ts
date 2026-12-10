@@ -1,4 +1,4 @@
-import { demoPlacements, type Placement } from "./data";
+import { demoInterpret, demoMirror, demoPlacements, demoRadar, demoWindows, type Placement } from "./data";
 
 export interface Team { id: string; name: string; games: number }
 export interface League { league: string; years: string[]; teams: number }
@@ -31,7 +31,11 @@ export function fromApi(a: ApiPlacement): Placement {
   };
 }
 
+/** Set VITE_DEMO=1 (npm run demo) to skip the API and show the labelled synthetic data. */
+export const FORCE_DEMO = import.meta.env.VITE_DEMO === "1";
+
 async function getJson<T>(url: string): Promise<T | null> {
+  if (FORCE_DEMO) return null;
   try {
     const r = await fetch(url);
     return r.ok ? ((await r.json()) as T) : null;
@@ -67,10 +71,12 @@ export interface TellItem {
 }
 export interface Gain { gainMap: number; ciMap: [number, number]; gainTeam: number; ciTeam: [number, number] }
 export interface Interpret {
-  map: string; status: string; rounds: number; games?: number; windowFrom?: number; windowTo?: number;
+  synthetic?: boolean; map: string; status: string; rounds: number; games?: number; windowFrom?: number; windowTo?: number;
   sites?: { site: number; mx: number; my: number; rounds: number }[]; evidence?: TellItem[]; gain?: Gain | null; reliable?: boolean;
 }
-export const loadInterpret = (map: string, team?: string) =>
+export const loadInterpret = async (map: string, team?: string) =>
+  (await getInterpret(map, team)) ?? demoInterpret;
+const getInterpret = (map: string, team?: string) =>
   getJson<Interpret>(`/api/interpret?map=${encodeURIComponent(map)}${team && team !== "demo" ? `&team=${encodeURIComponent(team)}` : ""}`);
 
 export interface WindowOpt { id: string; games: number; first: string }
@@ -80,11 +86,11 @@ export interface RadarItem {
   mx: number; my: number; ref: WindowCount; cur: WindowCount; thin: boolean;
 }
 export interface WindowInfo { rounds: number; games: number; thin: boolean }
-export interface Radar { lowRate?: boolean; reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }
-export const loadWindows = (team: string, map: string) =>
-  getJson<WindowOpt[]>(`/api/windows?team=${encodeURIComponent(team)}&map=${encodeURIComponent(map)}`);
-export const loadRadar = (team: string, map: string, side: string, ref: string, cur: string) =>
-  getJson<Radar>(`/api/radar?${new URLSearchParams({ team, map, side, ref, cur })}`);
+export interface Radar { synthetic?: boolean; lowRate?: boolean; reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }
+export const loadWindows = async (team: string, map: string) =>
+  (await getJson<WindowOpt[]>(`/api/windows?team=${encodeURIComponent(team)}&map=${encodeURIComponent(map)}`)) ?? demoWindows;
+export const loadRadar = async (team: string, map: string, side: string, ref: string, cur: string) =>
+  (await getJson<Radar>(`/api/radar?${new URLSearchParams({ team, map, side, ref, cur })}`)) ?? demoRadar;
 
 export interface MirrorTeam { id: string; name: string; games: number; lowRate: boolean }
-export const loadMirror = () => getJson<MirrorTeam[]>("/api/mirror");
+export const loadMirror = async () => (await getJson<MirrorTeam[]>("/api/mirror")) ?? demoMirror;

@@ -27,14 +27,14 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 4. **C9 Scout's JetBrains use** is PyCharm, DataGrip (DuckDB exploration) and Junie (tests from synthetic fixtures). **[V]** It does **not** list JetBrains Air or WebStorm. That is the opening on criterion 1, which is also the first tie-breaker.
 5. **Prizes.** $6k / $2k per category and a $1k bonus **[V]**, plus a $100 Cloud9 Store gift card and JetBrains All Products Pack discount per prize. A project can win only one category prize and one bonus prize.
 6. **Riot policy.** Rules require compliance with Riot developer policies. **[V]** The general policy says nothing about map images, points developers to Riot's own asset sources, requires a visible non-endorsement disclaimer, and bars products that "give some players an advantage others wouldn't otherwise have". Whether pro-scouting from official tournament data is fine is not addressed. Ask in Discord (Q7).
-7. Equal 20% weighting of the five criteria is inferred from "equally weighted". **[V]** Judging runs 27 Jan–3 Feb; winners about 8 Feb.
+7. Equal 20% weighting of the five criteria is inferred from "equally weighted". **[V]** Judging runs 27 Jan-3 Feb; winners about 8 Feb.
 8. The README states the usual data rules the brief paraphrases, and adds: the licence ends when the hackathon ends, and a **"small excerpts acceptable only to demonstrate to judges"** clause. **[V]** Screenshots in the video and write-up must stay aggregate and small.
 
 **Open questions that change the plan (needs the owner)**
 | # | Question | Plan assumption until answered |
 |---|---|---|
 | Q1 | Primary user: Cloud9 GC staff or the VCT team? | **[A]** GC (5 Hz, current 2026 data). VCT 2025 only for league-wide training and the Cloud9 mirror, flagged low-precision. |
-| Q2 | Team size and weekly hours? | **[A]** 1–2 people, ~25 h/week each. The schedule below is written for that; cut list in section 7 if less. |
+| Q2 | Team size and weekly hours? | **[A]** 1-2 people, ~25 h/week each. The schedule below is written for that; cut list in section 7 if less. |
 | Q3 | May a hosted demo serve derived data? Ask in Cloud9 Discord. | **[A]** No. Local-first; the video carries the demo. |
 | Q4 | Map visuals: Riot art vs self-built outlines? | **[P]** Default to outlines rebuilt from player positions (the C9 Scout approach) as the shipped path. Make the official minimap an optional local overlay, fetched at run time and never committed. Ask Discord. |
 | Q5 | Is a VALORANT specialist among Category 1 judges? | **[A]** No; write for smart non-specialists. |
@@ -53,25 +53,25 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 
 **Results (10 Dec 2026):** see [docs/gates/SUMMARY.md](gates/SUMMARY.md). Gates 1 to 3 run: Detect passes, Landing passes for 6 abilities, Interpret passes at 10 s before the execute but not as a fixed-time early warning (downgrade to evidence panel). Gate 4 open.
 
-Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate code is throwaway and results are written only as aggregate tables into `docs/gates/` (no event-level data). A gate that fails must be reported with its number, not re-tuned until it passes.
+Run **locally**, week 1 (10-16 Dec), against a clone at `STL_DATA_DIR`. Gate code is throwaway and results are written only as aggregate tables into `docs/gates/` (no event-level data). A gate that fails must be reported with its number, not re-tuned until it passes.
 
 ### Gate 1 - Interpret (does early utility predict the site?)
 - **Label.** Plant site where a plant occurred (~60% of attack rounds **[B]**). For no-plant rounds: use the site-zone of the attackers' first kill/damage event *only* if it falls inside a site polygon; otherwise exclude, and report results on both "planted only" and "planted + inferred". Never treat "no plant" as a third class.
-- **Defining "pre-execute" without leakage [P].** Execute time `T_e` = earliest of: first attacker cast or damage event inside a site-zone polygon, or plant time minus the median walk time. Features use only events with timestamp ≤ `T_e − k`, for k ∈ {0, 5, 10, 15, 20, 30 s}. Attacker casts located inside the site polygon are excluded from features at every k. Because `T_e` uses the outcome, also report a **deployable variant** that cuts at absolute round time (30, 45, 60 s). Rank the deployable variant as the headline.
-- **Features.** Counts by (ability, zone, side-of-caster) with a coarse zone grid per map (about 8–12 zones); no player identity.
+- **Defining "pre-execute" without leakage [P].** Execute time `T_e` = earliest of: first attacker cast or damage event inside a site-zone polygon, or plant time minus the median walk time. Features use only events with timestamp ≤ `T_e - k`, for k ∈ {0, 5, 10, 15, 20, 30 s}. Attacker casts located inside the site polygon are excluded from features at every k. Because `T_e` uses the outcome, also report a **deployable variant** that cuts at absolute round time (30, 45, 60 s). Rank the deployable variant as the headline.
+- **Features.** Counts by (ability, zone, side-of-caster) with a coarse zone grid per map (about 8-12 zones); no player identity.
 - **Model.** Per-map multinomial logistic regression with L2 (plus a gradient-boosted tree as an upper-bound comparison only).
 - **Validation.** Leave-whole-games-out (grouped K-fold by game; also by event to detect drift). Compared against (a) map base rate and (b) opponent's own base rate (leave-game-out, with Laplace smoothing).
-- **Pass (proposed) [P].** Per map, on ≥300 held-out labelled rounds: log-loss improvement ≥0.03 nats over **both** baselines at k=10 s, with a paired-bootstrap 95% CI over games that excludes zero. **Go** if ≥3 maps pass (including Lotus or Haven, since those are Cloud9's deepest). The 0.03 threshold is about 4% of a two-site coin flip (0.693), small enough to be reachable and large enough that a 10-second signal is real. It is a judgment call; if every map sits at 0.02–0.03 report it as "weak" and downgrade Interpret to an "evidence panel" rather than a headline.
+- **Pass (proposed) [P].** Per map, on ≥300 held-out labelled rounds: log-loss improvement ≥0.03 nats over **both** baselines at k=10 s, with a paired-bootstrap 95% CI over games that excludes zero. **Go** if ≥3 maps pass (including Lotus or Haven, since those are Cloud9's deepest). The 0.03 threshold is about 4% of a two-site coin flip (0.693), small enough to be reachable and large enough that a 10-second signal is real. It is a judgment call; if every map sits at 0.02-0.03 report it as "weak" and downgrade Interpret to an "evidence panel" rather than a headline.
 - **Fail ⇒ fallback (below).**
 
 ### Gate 2 - Landing (which abilities have a usable landing model?)
 - Data: all 5 Hz GC series with `quality=ok`. Label = position of the first victim damaged by that ability within a per-ability time window (start with 6 s **[B]**; tune per ability on validation games only).
 - **Pass per ability [P].** ≥150 damage-labelled casts across ≥40 games; held-out (leave-game-out) bearing error median ≤10° and distance MAE at least 25% lower than the "always predict that ability's median distance" baseline. Abilities that fail are shown as aim-ray-only and badged *estimated, unvalidated*.
-- **Known bias.** Only casts that hurt someone are labelled (15–35% **[B]**), and victims stand anywhere within the area of effect. Report this plainly as a coverage figure, and present damage-confirmed zones as zones (~radius of the ability), not points.
+- **Known bias.** Only casts that hurt someone are labelled (15-35% **[B]**), and victims stand anywhere within the area of effect. Report this plainly as a coverage figure, and present damage-confirmed zones as zones (~radius of the ability), not points.
 - Excluded from the model: bounce-based and map-placed utility (Brimstone/Astra placements), and non-damaging utility other than the aim-ray display.
 
 ### Gate 3 - Detect (do rehearsed placements exist in sufficient number?)
-- Filter: GC 5 Hz, `quality=ok`, horizontal speed below a threshold (start at 30 cm/s; sweep 10–60).
+- Filter: GC 5 Hz, `quality=ok`, horizontal speed below a threshold (start at 30 cm/s; sweep 10-60).
 - Cluster casts per (team, map, ability) with DBSCAN on position and aim jointly (start: ε≈150 cm position, ≈4° aim; sweep).
 - **Pass [P].** For the top-8 GC NA 2026 teams, the median (team, map) pair on that team's top-3 maps yields ≥5 clusters with ≥3 casts in ≥2 different games. Control: the same procedure with cast times shuffled across rounds within a team (a permutation null) must yield markedly fewer clusters (report both).
 - **Buy-phase check.** Count placeables with `in_grid=false` versus true by ability, and their timing relative to round start and to the end of freeze time. Decide whether buy-phase casts are included in Detect (needed for the "trap set before the round" story).
@@ -83,7 +83,7 @@ Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate c
 ### Go / no-go and fallback
 | Date | Decision |
 |---|---|
-| gate completion | Gates 1–4 reported. **Gate 1 fail ⇒ drop Interpret.** Ship Detect + Landing + Change Radar + VOD + Mirror under the same name and tagline (the question becomes "which utility is rehearsed and what is new"). |
+| gate completion | Gates 1-4 reported. **Gate 1 fail ⇒ drop Interpret.** Ship Detect + Landing + Change Radar + VOD + Mirror under the same name and tagline (the question becomes "which utility is rehearsed and what is new"). |
 | gate completion | Gate 3 fail ⇒ stop and ask the owner (concept change); Gate 2 fail ⇒ Landing becomes aim-ray display only. |
 | late in the build | Last chance to cut Interpret from the demo if its held-out result is borderline in practice. |
 
@@ -94,7 +94,7 @@ Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate c
 - **Streaming.** `zstandard.open(path, "rt")`, line-by-line, per feed session. One worker per series; write per-series Parquet/DuckDB tables to the cache. **[V]** Data is ~160 GB uncompressed; never decompress to disk wholesale (AGENTS.md says to ask before decompressing many files).
 - **State reconstruction.** Merge `seriesState` into the last full state only when `includesFullState` is true; otherwise merge partial states by ID. Apply `!` events as reversals. Group events into rounds from `game-started-round` / `game-ended-round` segments; round clock from freeze-time end.
 - **Rollbacks / invalid.** Drop events for any game ID rolled back by `series-!started-game`. Exclude `session_valid=false` series from results (58 series end invalid **[V]**); series 2855902 has no games and no supplement **[V]**. Process the three two-session files (2855006, 2890336, plus an LoL one) per session, since `sequenceNumber` restarts **[V]**. Drop supplement rows for maps GRID merged or omitted (2855906, 2877148, 2890334, 2890361 **[V]**).
-- **Supplement join.** `grid_event_id = events[].id` for `player-used-ability`; keep `in_grid=false` rows as their own table. **[V]** Use `interpolated` only when `quality=ok`; for `gap_exceeded` use the frame with the small `offset_ms`. Use supplement positions in preference to GRID's own 2D position. **[V]** Mark series as low-rate if `frame_after.offset_ms − frame_before.offset_ms ≈ 1000` (VCT Americas 2025). **[V]**
+- **Supplement join.** `grid_event_id = events[].id` for `player-used-ability`; keep `in_grid=false` rows as their own table. **[V]** Use `interpolated` only when `quality=ok`; for `gap_exceeded` use the frame with the small `offset_ms`. Use supplement positions in preference to GRID's own 2D position. **[V]** Mark series as low-rate if `frame_after.offset_ms - frame_before.offset_ms ≈ 1000` (VCT Americas 2025). **[V]**
 - **Team identity.** Join on team IDs only; names change and collide. **[V]**
 - **Map transform.** Per-game map bounds in GRID state give the playable area **[B]**. For the optional overlay, valorant-api.com's `/v1/maps` returns per-map `xMultiplier`, `yMultiplier`, `xScalarToAdd`, `yScalarToAdd` and named callouts (Lotus: 28 callouts) **[V]**. The standard conversion is `px = y·xMultiplier + xScalarToAdd`, `py = x·yMultiplier + yScalarToAdd` (note the swapped axes) **[A: from community convention; verify against a plotted Cloud9 match on day 2]**. Default view: outlines rebuilt from positions (Q4). Callouts come from valorant-api.com data only if policy review allows; otherwise our own zone grid with numbered zones.
 - **Schema.** Tables: `casts`, `damage`, `kills`, `rounds`, `plants`, `clusters`, `landing_pred`, `signals`. A `provenance` column (series, game, round, event id) on every row so any number opens its rounds (component 5).
@@ -113,7 +113,7 @@ Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate c
 
 ### 4.2 Landing (small supervised model)
 - **Target.** Landing zone of thrown damaging abilities (e.g. Snake Bite, Paint Shells, Hot Hands; start list **[B]**, final list from Gate 2).
-- **Features.** Cast position, aim vector (bearing, pitch), velocity, ability, map. Aim gives bearing well (median error 4°–16° on one match **[B]**); the model mostly learns distance. Per-ability gradient boosting or monotone regression; baseline = per-ability median distance.
+- **Features.** Cast position, aim vector (bearing, pitch), velocity, ability, map. Aim gives bearing well (median error 4°-16° on one match **[B]**); the model mostly learns distance. Per-ability gradient boosting or monotone regression; baseline = per-ability median distance.
 - **Validation.** Leave-game-out; report bearing and distance error per ability; only abilities passing Gate 2 are badged.
 - **Shown.** *Damage-confirmed* (a victim was hurt in that cast's zone) or *estimated* (model) badge; zone, not point; coverage line: "X% of this ability's casts can be confirmed".
 - **Failure modes.** Selection bias toward casts that hit someone; bounce and wall-clipping abilities; areas of effect larger than the error; non-damaging utility has no label (ray only).
@@ -147,7 +147,7 @@ Run **locally**, week 1 (10–16 Dec), against a clone at `STL_DATA_DIR`. Gate c
 **Screens**
 1. **Home / pick.** Choose opponent (default: next-match selector), map, side (Attack/Defense), window ("last 3 months", "this patch", "since roster change"). Shows data strength (rounds on this map) before anything else.
 2. **Tells (map).** Outline or minimap with numbered rehearsed placements. Marker size = number of casts; colour = agent. A one-line sentence per marker.
-3. **Evidence drawer.** The sentence, then "9 casts · 4 games · 7 of 9 rounds before a B hit · league 78%", a mini bar for league vs this team, the interval in words ("could plausibly be 40–95%"), a visibility tag, and a *Watch rounds* button.
+3. **Evidence drawer.** The sentence, then "9 casts · 4 games · 7 of 9 rounds before a B hit · league 78%", a mini bar for league vs this team, the interval in words ("could plausibly be 40-95%"), a visibility tag, and a *Watch rounds* button.
 4. **What's new.** Change Radar list: new / dropped placements and tells with counts.
 5. **Mirror.** The same screens for Cloud9, with a banner "what opponents can read about you".
 6. **Round list / VOD.** Timestamped rounds, ordered by usefulness (surprise score), with a sync-point widget the user sets once per map.
@@ -188,13 +188,13 @@ Order of work: gates first, then a thin end-to-end slice (one opponent, one map)
 
 | Time | Scene | Voiceover idea |
 |---|---|---|
-| 0:00–0:15 | Analyst scrubbing a VOD, clock spinning | "Before every match, analysts spend hours hunting for what an opponent repeats." |
-| 0:15–0:30 | PreRead home: pick opponent, Lotus, Defence | "PreRead shows which of their utility is rehearsed, and what it gives away. For Cloud9's Game Changers staff." |
-| 0:30–1:30 | **Hero insight**: marker for the Viper wall → evidence drawer ("n casts, k games; 7 of 9 vs league 78%; ~18 s before the execute; visible from B") → *Watch rounds* → VOD at the exact moment | Show the real numbers; zoom on sample sizes; name the badge (damage-confirmed or estimated) |
-| 1:30–2:00 | What's new radar: "new this split / dropped" | "Change since last split, no stats degree needed." |
-| 2:00–2:30 | Mirror: Cloud9 on Lotus, "what opponents can read about you", a buy-phase placement | "The same lens, pointed at ourselves." |
-| 2:30–2:50 | Honest limits slide: where it can't tell (1 Hz VCT, no trigger events, held-out test result, "no reliable tell" shown) | "When it can't tell, it says so." |
-| 2:50–3:00 | Built with PyCharm, DataGrip, WebStorm, Air and Junie (one line); repo link | |
+| 0:00-0:15 | Analyst scrubbing a VOD, clock spinning | "Before every match, analysts spend hours hunting for what an opponent repeats." |
+| 0:15-0:30 | PreRead home: pick opponent, Lotus, Defence | "PreRead shows which of their utility is rehearsed, and what it gives away. For Cloud9's Game Changers staff." |
+| 0:30-1:30 | **Hero insight**: marker for the Viper wall → evidence drawer ("n casts, k games; 7 of 9 vs league 78%; ~18 s before the execute; visible from B") → *Watch rounds* → VOD at the exact moment | Show the real numbers; zoom on sample sizes; name the badge (damage-confirmed or estimated) |
+| 1:30-2:00 | What's new radar: "new this split / dropped" | "Change since last split, no stats degree needed." |
+| 2:00-2:30 | Mirror: Cloud9 on Lotus, "what opponents can read about you", a buy-phase placement | "The same lens, pointed at ourselves." |
+| 2:30-2:50 | Honest limits slide: where it can't tell (1 Hz VCT, no trigger events, held-out test result, "no reliable tell" shown) | "When it can't tell, it says so." |
+| 2:50-3:00 | Built with PyCharm, DataGrip, WebStorm, Air and Junie (one line); repo link | |
 
 Rules: the first 20 seconds must contain the problem and the user; no jargon; judges may stop watching at 3:00 **[V]**. Keep any data on screen aggregate and small (README excerpt clause **[V]**).
 

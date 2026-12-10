@@ -28,7 +28,8 @@ export function InterpretTab({ map, team, outline, lowRate }: { map: string; tea
           <g key={s.site} className="site"><rect x={s.mx - 3} y={s.my - 3} width="6" height="6" rx="1" /><text x={s.mx} y={s.my + 1.2} textAnchor="middle">{s.site}</text></g>
         ))}
         {visible.map((e, i) => (
-          <g key={i} className={e === current ? "tell on" : "tell"} onClick={() => setSel(i)}>
+          <g key={i} className={e === current ? "tell on" : "tell"} onClick={() => setSel(i)} tabIndex={0} role="button"
+             aria-label={`${e.agentName} ${e.abilityName}`} onKeyDown={(k) => k.key === "Enter" && setSel(i)}>
             <circle cx={e.mx} cy={e.my} r="2.6" /><text x={e.mx} y={e.my + 1.1} textAnchor="middle">{i + 1}</text>
           </g>
         ))}
@@ -36,6 +37,7 @@ export function InterpretTab({ map, team, outline, lowRate }: { map: string; tea
 
       <section className="list" aria-label="What appeared before each site">
         <h2>What appeared in the last 10 to 20 seconds</h2>
+        {data.synthetic && <p><span className="badge">Synthetic demo data</span></p>}
         <p className="lede">Before the attack reached the site, in {data.rounds.toLocaleString()} planted rounds across {data.games} games on this map. This is what showed up in past rounds. It is not a warning that works live.</p>
         {reliable ? (
           <p className="verdict ok">Held-out check passed: the window beats the map's usual site split by {nf(g!.gainMap)} (interval {nf(g!.ciMap[0])} to {nf(g!.ciMap[1])}) and the team's own split by {nf(g!.gainTeam)} (interval {nf(g!.ciTeam[0])} to {nf(g!.ciTeam[1])}), in log-loss per round.</p>

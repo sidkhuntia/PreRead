@@ -21,7 +21,6 @@ export function RadarTab({ team, map, side, outline, lowRate }: { lowRate?: bool
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (team === "demo") { setWins([]); return; }
     loadWindows(team, map).then((w) => {
       const list = w ?? [];
       setWins(list);
@@ -55,13 +54,15 @@ export function RadarTab({ team, map, side, outline, lowRate }: { lowRate?: bool
       <main className="layout">
         <MapView outline={outline} note="Filled circles are new, rings are dropped.">
           {shown.map((i, n) => (
-            <g key={n} className={`radar ${i.status} ${i === sel ? "on" : ""}`} onClick={() => setSel(i)}>
+            <g key={n} className={`radar ${i.status} ${i === sel ? "on" : ""}`} onClick={() => setSel(i)} tabIndex={0} role="button"
+               aria-label={`${i.status}: ${i.agentName} ${i.abilityName}`} onKeyDown={(k) => k.key === "Enter" && setSel(i)}>
               <circle cx={i.mx} cy={i.my} r="2.6" />
             </g>
           ))}
         </MapView>
         <section className="list" aria-label="Changes">
           <h2>What changed</h2>
+          {data?.synthetic && <p><span className="badge">Synthetic demo data</span></p>}
           {!data && <p className="empty">Comparing the two windows.</p>}
           {data && (
             <>
