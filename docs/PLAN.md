@@ -1,4 +1,4 @@
-# PreRead - Build Plan (DRAFT v0.1, 9 Dec 2026)
+# PreRead - Build Plan (DRAFT v0.2, 11 Dec 2026)
 
 *What their utility gives away, before the execute.*
 Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadline **Tue 12 Jan 2027, 11:00 PST**.
@@ -14,6 +14,18 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 - VOD sync (Gate 4) is still open and needs the owner. The "Watch rounds" button stays disabled until a sync point exists.
 - **The hero insight becomes the Detect one**: "Their Viper wall from this spot is rehearsed (n casts, k games), and the league rarely repeats it." The backup hero (Detect + Change Radar + Mirror) is now the main line.
 
+## 0.2 Update after the Discord channel (11 Dec 2026)
+
+The organisers answered the licence, hosting and data questions in `#hackathon-2026-general` between 18 Nov and 10 Dec. Verbatim quotes and dates are in [LICENCE_NOTES.md](LICENCE_NOTES.md). What changes:
+
+- **Hosting (Q3).** A password-protected demo is allowed and "encouraged because it will simplify judging". The licence covers deployment, so no written permission is needed, and testing instructions should be visible only to judges. Derived aggregates may be served. Raw GRID files and bulk derived exports stay out of git and off the host. The repo's `AGENTS.md` rule is stricter ("never upload ... outside the owner's machine"), so a judge-only demo needs a narrow owner exception before deployment. Local-first remains the default. **[V]**
+- **Riot assets (Q4).** Official VALORANT minimaps via valorant-api.com are allowed, as are agent, map and ability names and outlines drawn from player positions. The shipped view keeps the self-built outlines; the official minimap stays an optional runtime overlay. **[V]**
+- **Riot policy (Q7).** The scouting clause is read as targeting pre-match overlays and PII, not post-hoc analysis of official tournament data. GRID-only entries need no Riot registration or key. The non-endorsement footer stays. **[V]**
+- **Video.** A round-level table (date, opponent, round, cast time) is allowed, and broadcast clips are allowed with care for copyright. The storyboard stays aggregate-first. **[V]**
+- **Data limits.** There are no replays or denser data beyond the starter repo. GRID does not emit player-used-ability events for some agents; an entrant's count reported zero ultimate casts for Neon, Jett, Astra, Phoenix, Reyna and Veto, and about half of Viper's Pit casts appear only in the supplement. Any ultimate-based feature needs the supplement and phase-level timing. The hero uses the Viper wall (Toxic Screen), so it is unaffected. **[V]**
+- **Judging.** Judges may use laptops, so test the UI at 1280x800 and 1440x900. **[V]**
+- **Open.** The raw meta CSVs (`series.csv`, `games.csv`, `rosters.csv`) were asked about on 10 Dec and not answered. Do not serve them verbatim. Cloud9's presence in the 2026 data is unclear in the channel; verify team IDs before framing the Mirror. The licence ends at the winners-announced date, "for now". **[A]**
+
 ## 0. Status, corrections to the brief, and open questions
 
 **What I could and could not do this session**
@@ -22,24 +34,26 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 
 **Corrections to the brief**
 1. **LICENSE file.** The Submission Specifics page lists five items (working project, code repo, YouTube video ≤3 min, methodology write-up, JetBrains tooling explanation). It does **not** mention an open-source LICENSE at the repo root, nor a separate "description". **[V]** The brief says it is required; I could not confirm that on those pages (the repo-license wording may sit in a Devpost form field). We will include one anyway. The "tooling explanation" is a distinct required item.
-2. **Committing .idea / .junie / .air** is encouraged in the brief. I found no such statement on the three pages. **[V, absence]** We do it regardless (it is also our evidence for criterion 1), after scrubbing machine-specific paths and secrets.
-3. **Hosted demo.** Submission Specifics asks for "a functional access link or judge-accessible build". **[V]** That is satisfied by a public repo with run instructions, as C9 Scout did (local `python run.py`). It does not say a hosted site is required. The open question of whether derived data may be hosted stays open.
+2. **Committing .idea / .junie / .air** is encouraged in the brief. I found no such statement on the three pages. **[V, absence]** The Discord confirms it (21 Nov: commit `.idea`, `.junie`, `.air`, `.run` and `AGENTS.md`, and declare the use). We do it regardless (it is also our evidence for criterion 1), after scrubbing machine-specific paths and secrets.
+3. **Hosted demo.** Submission Specifics asks for "a functional access link or judge-accessible build". **[V]** That is satisfied by a public repo with run instructions, as C9 Scout did (local `python run.py`). It does not say a hosted site is required. **Answered 9-10 Dec:** a password-protected judges' demo may serve derived aggregates, and is encouraged (see 0.2).
 4. **C9 Scout's JetBrains use** is PyCharm, DataGrip (DuckDB exploration) and Junie (tests from synthetic fixtures). **[V]** It does **not** list JetBrains Air or WebStorm. That is the opening on criterion 1, which is also the first tie-breaker.
 5. **Prizes.** $6k / $2k per category and a $1k bonus **[V]**, plus a $100 Cloud9 Store gift card and JetBrains All Products Pack discount per prize. A project can win only one category prize and one bonus prize.
-6. **Riot policy.** Rules require compliance with Riot developer policies. **[V]** The general policy says nothing about map images, points developers to Riot's own asset sources, requires a visible non-endorsement disclaimer, and bars products that "give some players an advantage others wouldn't otherwise have". Whether pro-scouting from official tournament data is fine is not addressed. Ask in Discord (Q7).
+6. **Riot policy.** Rules require compliance with Riot developer policies. **[V]** The general policy says nothing about map images, points developers to Riot's own asset sources, requires a visible non-endorsement disclaimer, and bars products that "give some players an advantage others wouldn't otherwise have". Whether pro-scouting from official tournament data is fine is not addressed. **Answered 20 Nov:** the clause is read as targeting pre-match overlays and PII, not post-hoc official-data analysis (see 0.2).
 7. Equal 20% weighting of the five criteria is inferred from "equally weighted". **[V]** Judging runs 27 Jan-3 Feb; winners about 8 Feb.
 8. The README states the usual data rules the brief paraphrases, and adds: the licence ends when the hackathon ends, and a **"small excerpts acceptable only to demonstrate to judges"** clause. **[V]** Screenshots in the video and write-up must stay aggregate and small.
 
-**Open questions that change the plan (needs the owner)**
-| # | Question | Plan assumption until answered |
+**Questions that shape the plan**
+Q3, Q4 and Q7 are answered in Discord (see 0.2). They stay in the table so the trail is visible.
+
+| # | Question | Plan position |
 |---|---|---|
 | Q1 | Primary user: Cloud9 GC staff or the VCT team? | **[A]** GC (5 Hz, current 2026 data). VCT 2025 only for league-wide training and the Cloud9 mirror, flagged low-precision. |
 | Q2 | Team size and weekly hours? | **[A]** 1-2 people, ~25 h/week each. The schedule below is written for that; cut list in section 7 if less. |
-| Q3 | May a hosted demo serve derived data? Ask in Cloud9 Discord. | **[A]** No. Local-first; the video carries the demo. |
-| Q4 | Map visuals: Riot art vs self-built outlines? | **[P]** Default to outlines rebuilt from player positions (the C9 Scout approach) as the shipped path. Make the official minimap an optional local overlay, fetched at run time and never committed. Ask Discord. |
+| Q3 | May a hosted demo serve derived data? **Answered 9-10 Dec: yes, a password-protected judges' demo is encouraged.** | Local-first by default; optional judge-only demo after a narrow exception to the `AGENTS.md` no-upload rule. |
+| Q4 | Map visuals: Riot art vs self-built outlines? **Answered 19 Nov: official minimaps are allowed.** | **[P]** Outlines rebuilt from player positions stay the shipped path. The official minimap is an optional runtime overlay, never committed. |
 | Q5 | Is a VALORANT specialist among Category 1 judges? | **[A]** No; write for smart non-specialists. |
-| Q6 | Does `meta/teams.csv` list earlier names for Cloud9 GC? | Check on day 1 (also resolves team IDs). |
-| Q7 | Is Riot-policy "competitive advantage" language a problem for this tool? | **[A]** Low risk (post-hoc, official data). Raise with organisers anyway. |
+| Q6 | Does `meta/teams.csv` list earlier names for Cloud9 GC, and is there a current C9 VCT or GC team in the 2026 data? | Check on day 1 (also resolves team IDs and the Mirror framing). |
+| Q7 | Is Riot-policy "competitive advantage" language a problem for this tool? **Answered 20 Nov: no, the clause targets pre-match overlays and PII.** | Closed. Keep the non-endorsement footer; no Riot key for a GRID-only entry. |
 
 ## 1. Concept and hero insights
 
@@ -169,7 +183,7 @@ Run **locally**, week 1 (10-16 Dec), against a clone at `STL_DATA_DIR`. Gate cod
 | API | FastAPI over the local cache | Small, typed, easy to test. |
 | Frontend | TypeScript + React + Vite, SVG map | Gives the "complete product" feel (criterion 2); built in WebStorm. |
 | Run | `make setup && make ingest && make train && make serve`, `STL_DATA_DIR` env var | Judges can reproduce with their own copy of the data. |
-| Hosting | None (local-first) until Q3 is answered | Licence-safe. |
+| Hosting | Local-first by default; optional judge-only demo (Q3 answered) | Licence-safe. Aggregates only, behind a password, removed after judging; needs an owner exception to the `AGENTS.md` upload rule. |
 
 **JetBrains evidence plan (criterion 1 and tie-breaker).** The rules require at least one tool; we aim for all four and record real use. **[V]** (rule), **[P]** (plan).
 - **PyCharm** - pipeline and model code, profiler for streaming speed, debugger on state reconstruction, scientific tools for gate notebooks. Shared run configs in `.idea/runConfigurations`.
@@ -202,7 +216,7 @@ Rules: the first 20 seconds must contain the problem and the user; no jargon; ju
 
 | Requirement | Source | Plan item | Done |
 |---|---|---|---|
-| Working project / judge-accessible build | Submission Specifics **[V]** | Public repo + `make` run instructions; clean-machine dry run; hosted link only if Q3 allows | ☐ |
+| Working project / judge-accessible build | Submission Specifics **[V]** | Public repo + `make` run instructions; clean-machine dry run; optional judge-only demo now allowed (Q3), subject to the `AGENTS.md` exception | ☐ |
 | Public code repository with source | Specifics **[V]** | Public GitHub repo, no data (hook + CI check) | ☐ |
 | Open-source LICENSE at root | Brief **[B]** (not on the pages I read) | MIT file at root (change if the team prefers another OSI licence) | ☑ drafted |
 | YouTube video ≤3 min, public | Specifics **[V]** | Section 8 storyboard | ☐ |
@@ -210,7 +224,7 @@ Rules: the first 20 seconds must contain the problem and the user; no jargon; ju
 | JetBrains tooling explanation | Specifics **[V]** | `README` section + `docs/AI_WORKFLOW.md`, committed `.idea/.junie/.air` | ☐ |
 | Bonus: AI workflow story URL | Rules **[V]** | `docs/AI_WORKFLOW.md` linked on the form | ☐ |
 | Data licence | README/AGENTS **[V]** | Section 3 safeguards | ☐ |
-| Riot policy: non-endorsement, original assets | Rules + policy **[V]** | Footer; no Riot art shipped | ☐ |
+| Riot policy: non-endorsement, assets | Rules + policy **[V]** | Footer; self-built outlines shipped (Riot art allowed but not used) | ☐ |
 | AI tools' training opt-out | README **[V]** | Set in each tool; recorded in journal | ☐ |
 
 | Judging criterion | How PreRead addresses it |
@@ -231,8 +245,8 @@ Rules: the first 20 seconds must contain the problem and the user; no jargon; ju
 | 4 | Landing model qualifies few abilities | Med / Low | Honest badges; ray display for others. |
 | 5 | VODs missing or sync unreliable | Med / Med | Gate 4; fall back to round and clock list. |
 | 6 | Data-licence breach (data or derived data in git) | Low / Severe | Hook + CI + `.gitignore`; synthetic test fixtures; scrub `.idea`. |
-| 7 | Map assets / Riot policy objection | Med / Low | Self-built outlines by default; optional runtime overlay. |
-| 8 | Hosted-demo question not answered; judges can't run it | Med / Med | Strong video; screenshots in the write-up; `make` path tested on a clean machine; one-command sample on synthetic data so judges without the data can see the UI. |
+| 7 | Map assets / Riot policy objection | Low / Low | Official minimaps and Riot API data are allowed (19-20 Nov); self-built outlines stay the default; non-endorsement footer; no Riot key for GRID-only. |
+| 8 | Hosted demo allowed but blocked by our own no-upload rule; judges can't run it | Med / Med | Strong video; screenshots in the write-up; `make` path tested on a clean machine; one-command sample on synthetic data; optional judge-only demo after a narrow exception to the `AGENTS.md` rule. |
 | 9 | Scope creep / low hours / holidays | High / High | Thin slice first; freeze 3 Jan; cut list in section 7. |
 | 10 | Non-specialist judges don't grasp the insight in 3 minutes | Med / High | Plain-language sentences, one hero, no jargon; test the video on someone who doesn't play VALORANT. |
 

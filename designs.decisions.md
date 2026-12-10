@@ -2,6 +2,18 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-11 (Discord licence answers)
+- **A judge-only hosted demo is allowed; local-first remains the default.** The organisers confirmed that a password-protected demo is encouraged and covered by the licence, with testing instructions visible only to judges. The optional demo serves small derived aggregates behind a password, never raw CSVs, and is removed after judging. Reason: it simplifies judging and is explicitly allowed. Any deployment needs a narrow owner exception to the `AGENTS.md` no-upload rule first.
+- **Aggregates are served, not committed.** Derived bundles stay out of git (gitignore, and rewrite history if they were ever committed); the demo reads them at runtime. Small curated examples only. Reason: the 10 Dec answer, and it matches the existing no-data rule.
+- **Official minimaps are allowed but stay optional.** The shipped view keeps self-built outlines; the valorant-api overlay is a runtime option and is never committed. Reason: 19 Nov answer; outlines avoid attribution work and remain the differentiator.
+- **The Riot scouting-policy concern is closed.** The clause is read as targeting pre-match overlays and PII, not post-hoc analysis of official tournament data; GRID-only entries need no Riot registration. Keep the non-endorsement footer. Reason: 20 Nov answer.
+- **The video may show one real round row and a short broadcast clip.** Keep the clip short, attribute it, and do not rely on it for the core story. Reason: 19 Nov and 7 Dec answers.
+- **No in-game replays.** Broadcast VOD plus one sync point stays the only path; the round-and-clock fallback remains. Reason: 7 Dec answer.
+- **Cloud9 team identity must be verified before the Mirror.** Do not assume a current C9 VCT or GC team is in the data; frame the Mirror around the team IDs that exist. Reason: conflicting statements in the channel.
+- **Ultimate-based features carry a supplement caveat.** GRID omits player-used-ability events for several agents. Where ults are used, read the supplement and label timing as a phase, not a timestamp. The hero uses Toxic Screen, so it is unaffected. Reason: 7 Dec answer.
+- **Test the demo at laptop sizes.** Judges may use laptops; test at 1280x800 and 1440x900. Reason: 6 Dec answer.
+- **The licence ends at the winners-announced date, "for now".** Reason: 10 Dec answer.
+
 ## 2026-12-11 (tactical UI revamp and agent enrichment)
 - **Tactical dark war-room theme with mode-switched accent.** Switched from the light starter shell to an obsidian/gunmetal tactical dark palette (`#0D1117`, `#141A23`, `#1B2330`), Rajdhani display + Plus Jakarta Sans body typography, VALORANT tactical crimson (`#FF4655`) in Scout mode and Cloud9 cyan (`#2CC8E8`) in Mirror mode. Selected rows use tonal fills and full borders, never left-accent stripes. Reason: owner requested a commercial esports/gaming look with clear visual hierarchy.
 - **Runtime agent and ability enrichment via `valorant-api.com/v1/agents`.** Owner requested enriching the UI with agent portraits, role icons/colors, ability icons, and hoverable descriptions fetched live at runtime (cached in session storage, zero Riot images committed to the repo, with offline role-color fallback). Map outlines remain rebuilt from player positions with a clean SVG perimeter filter, and the Riot Games non-endorsement notice is in the footer.

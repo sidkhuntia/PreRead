@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-11 (Discord licence answers)
+- Recorded the organiser answers from `#hackathon-2026-general` in `docs/LICENCE_NOTES.md`: a password-protected judges' demo is allowed and encouraged, derived aggregates may be served but not committed, official minimaps and Riot API data are allowed, and GRID-only entries need no Riot registration.
+- PLAN v0.2: Q3, Q4 and Q7 closed; added section 0.2; updated hosting, the submission checklist and risk 8. The no-upload exception and the Cloud9 team-identity check remain open.
+- Decisions appended to `designs.decisions.md`. The hero uses the Viper wall (Toxic Screen), so the missing ultimate events in GRID do not affect it.
+
 ## 2026-12-11 (UI revamp)
 - Complete UI revamp into a commercial tactical dark theme (obsidian/gunmetal surfaces, Rajdhani + Plus Jakarta Sans, crimson Scout mode and Cloud9 cyan Mirror mode, Riot non-endorsement footer).
 - Enriched all views with live `valorant-api.com/v1/agents` agent portraits, role pills, ability icons, and sanitized hoverable ability descriptions (with offline role-color fallback and zero committed Riot art).
