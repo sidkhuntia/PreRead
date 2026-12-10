@@ -1,34 +1,48 @@
 import { useEffect, useState } from "react";
-import { loadMaps, loadPlacements, loadTeams, type Team } from "./api";
+import { loadLeagues, loadMapShape, loadMaps, loadPlacements, loadTeams, type League, type Team } from "./api";
 import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
 
 const SIDES = ["Attack", "Defense"] as const;
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function App() {
   const [side, setSide] = useState<(typeof SIDES)[number]>("Attack");
   const [selected, setSelected] = useState<number | null>(null);
   const [maps, setMaps] = useState<string[]>(["lotus"]);
   const [map, setMap] = useState("lotus");
+  const [leagues, setLeagues] = useState<League[]>([]);
+  const [league, setLeague] = useState("Game Changers NA");
+  const [year, setYear] = useState("2026");
   const [teams, setTeams] = useState<Team[]>([]);
   const [team, setTeam] = useState("demo");
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(true);
+  const [outline, setOutline] = useState<string | null>(null);
+  const [onlyDistinct, setOnlyDistinct] = useState(true);
 
   useEffect(() => {
     loadMaps().then((m) => { if (m?.length) { setMaps(m); setMap(m.includes("lotus") ? "lotus" : m[0]); } });
+    loadLeagues().then((l) => { if (l?.length) setLeagues(l); });
   }, []);
+  useEffect(() => { loadMapShape(map).then(setOutline); }, [map]);
   useEffect(() => {
-    loadTeams(map).then((t) => { if (t?.length) { setTeams(t); setTeam(t[0].id); } else { setTeams([]); setTeam("demo"); } });
-  }, [map]);
+    loadTeams(map, league, year).then((t) => {
+      if (t?.length) { setTeams(t); setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0].id)); }
+      else { setTeams([]); setTeam("demo"); }
+    });
+  }, [map, league, year]);
   useEffect(() => {
     loadPlacements(team, map, side === "Attack" ? "attack" : "defense").then((r) => {
       setItems(r.placements);
       setSynthetic(r.synthetic);
-      setSelected(r.placements[0]?.id ?? null);
+      setSelected(null);
     });
   }, [team, map, side]);
-  const current = items.find((p) => p.id === selected) ?? null;
+
+  const shown = onlyDistinct ? items.filter((p) => p.distinctive) : items;
+  const current = shown.find((p) => p.id === selected) ?? shown[0] ?? null;
+  const years = leagues.find((l) => l.league === league)?.years ?? [year];
 
   return (
     <div className="app">
@@ -44,6 +58,19 @@ export default function App() {
 
       <section className="filters" aria-label="Filters">
         <label>
+          League
+          <select value={league} onChange={(e) => { setLeague(e.target.value); setYear(leagues.find((l) => l.league === e.target.value)?.years[0] ?? year); }}>
+            {leagues.length === 0 && <option>{league}</option>}
+            {leagues.map((l) => <option key={l.league} value={l.league}>{l.league}</option>)}
+          </select>
+        </label>
+        <label>
+          Season
+          <select value={year} onChange={(e) => setYear(e.target.value)}>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        <label>
           Team
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
             {teams.length === 0 && <option value="demo">Demo opponent</option>}
@@ -53,40 +80,44 @@ export default function App() {
         <label>
           Map
           <select value={map} onChange={(e) => setMap(e.target.value)}>
-            {maps.map((m) => <option key={m} value={m}>{m[0].toUpperCase() + m.slice(1)}</option>)}
+            {maps.map((m) => <option key={m} value={m}>{cap(m)}</option>)}
           </select>
         </label>
         <div role="group" aria-label="Side" className="segmented">
           {SIDES.map((s) => (
-            <button key={s} aria-pressed={side === s} onClick={() => setSide(s)}>
-              {s}
-            </button>
+            <button key={s} aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>
           ))}
         </div>
+        <label className="check">
+          <input type="checkbox" checked={onlyDistinct} onChange={(e) => setOnlyDistinct(e.target.checked)} />
+          Hide spots most teams use
+        </label>
       </section>
 
       <main className="layout">
         <section className="map" aria-label="Map of repeated placements">
           <svg viewBox="0 0 100 100" role="img" aria-label="Map outline with numbered placements">
-            <path className="outline" d="M10 20 L45 8 L90 22 L92 70 L60 92 L18 80 Z" />
-            {items.map((p, i) => (
-              <g key={p.id} onClick={() => setSelected(p.id)} className={p.id === selected ? "pin on" : "pin"}
+            {outline ? <path className="outline" d={outline} /> : <path className="outline" d="M10 20 L45 8 L90 22 L92 70 L60 92 L18 80 Z" />}
+            {shown.map((p, i) => (
+              <g key={p.id} onClick={() => setSelected(p.id)} className={p.id === current?.id ? "pin on" : "pin"}
                  tabIndex={0} role="button" aria-label={`Placement ${i + 1}: ${p.label}`}
                  onKeyDown={(e) => e.key === "Enter" && setSelected(p.id)}>
-                <circle cx={p.x} cy={p.y} r={3 + Math.min(p.casts, 12) / 4} />
-                <text x={p.x} y={p.y + 1.2} textAnchor="middle">{i + 1}</text>
+                <circle cx={p.x} cy={p.y} r={2.4 + Math.min(p.casts, 12) / 8} />
+                <text x={p.x} y={p.y + 1.1} textAnchor="middle">{i + 1}</text>
               </g>
             ))}
           </svg>
-          <p className="note">Outline rebuilt from player positions. Marker size shows how many casts.</p>
+          <p className="note">
+            {outline ? "Outline rebuilt from where players stood, shot and died on this map." : "Placeholder outline."} Marker size shows how many casts.
+          </p>
         </section>
 
         <section className="list" aria-label="Repeated placements">
           <h2>Rehearsed placements</h2>
           <ul>
-            {items.map((p, i) => (
+            {shown.map((p, i) => (
               <li key={p.id}>
-                <button className={p.id === selected ? "row on" : "row"} onClick={() => setSelected(p.id)}>
+                <button className={p.id === current?.id ? "row on" : "row"} onClick={() => setSelected(p.id)}>
                   <span className="num">{i + 1}</span>
                   <span className="rowtext">
                     <strong>{p.label}</strong>
@@ -95,7 +126,7 @@ export default function App() {
                 </button>
               </li>
             ))}
-            {items.length === 0 && <li className="empty">No repeated placements on this side.</li>}
+            {shown.length === 0 && <li className="empty">No repeated placements on this side.</li>}
           </ul>
         </section>
 
@@ -141,12 +172,13 @@ function Evidence({ p }: { p: Placement | null }) {
 
       <h3>Rounds to watch</h3>
       <ul className="rounds">
-        {p.roundRefs.map((r) => (
+        {p.roundRefs.slice(0, 12).map((r) => (
           <li key={`${r.game}-${r.round}`}>
             <span>{r.game}, round {r.round}</span>
             <span>{r.clock}</span>
           </li>
         ))}
+        {p.roundRefs.length > 12 && <li className="empty">and {p.roundRefs.length - 12} more rounds</li>}
       </ul>
       <button className="primary" disabled title="Needs the VOD sync point (gate 4 is open)">
         Watch rounds

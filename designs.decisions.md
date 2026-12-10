@@ -26,3 +26,10 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Map visuals default to outlines rebuilt from player positions.** Avoids Riot art and policy risk. Official minimap overlay stays optional and local.
 - **Evidence-first UI.** Every number shows counts, a league comparison and the rounds behind it. Reason: judges include ML engineers and non-specialists; coaches need to trust it.
 - **Visual rules.** No left accent stripe cards, no em dashes, Material 3 guidance. Reason: owner preference, avoids generic AI look.
+
+## 2026-12-10
+- **Map outline is a coarse occupancy grid of every position seen on the map** (casts, kill and damage positions, 64 cells on the longer side, at least 3 positions per cell, one-cell holes closed). One projection per map, not per team. Reason: pins from different teams must be comparable, and no Riot art is shipped.
+- **Map orientation follows the game's minimap convention:** screen right is game +y, screen up is game +x. Checked on real data: on Lotus attackers start low on screen and the three sites separate left to right; on Haven attackers start on the right. Reason: coaches know these views.
+- **Team list is every team in a league and season, sorted by games on the selected map; counts are all games on that map.** Reason: the count must match what the scout view uses.
+- **Spots most teams use are hidden by default.** A placement is distinctive when the lower end of the team's interval is above the league rate. The toggle shows the rest. Reason: common spots are noise for a scout.
+

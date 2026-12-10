@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-10 (real-data view)
+- Verified the UI against the real cache (GC NA 2026 teams on Lotus and Haven, Cloud9 GC included). `/api/scout` answers in 0.1 to 0.5 s and results are now cached per team, map and side.
+- Map outline is rebuilt from every cast, kill and damage position on the map (`preread.service.geometry`), with one projection per map so pins from different teams land in the same place. Orientation follows the game's minimap convention.
+- Added `/api/leagues`, `/api/mapshape`, league and season filters on `/api/teams`, teams sorted by games, readable ability and agent names, a canonical agent per ability (0.03 percent of casts carried the wrong agent) and a `distinctive` flag (team interval above league rate).
+- UI: league and season pickers, outline from real positions, "hide spots most teams use" toggle, copy fixed to "used in X of Y rounds". Screenshot with aggregate data only in `docs/screens/`.
+
 ## 2026-12-10
 - Added local API (`preread.service`): `/api/maps`, `/api/teams`, `/api/scout` over the extracted cache. `scout` returns rehearsed placements with team rate, league baseline (other teams, same map and side, same spot and aim), Wilson interval and round references. UI now loads real data when the API is running and falls back to the labelled synthetic demo. CI installs the analysis and serve extras.
 - Ran the four feasibility gates locally. Added `preread.ingest.series` (round, cast, damage, kill extraction), `scripts/extract.py`, gate scripts in `scripts/gates/`, and aggregate results in `docs/gates/`. Gate 4 (VOD) is open and needs the owner.

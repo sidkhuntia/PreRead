@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from preread.config import cache_dir, data_dir
-from preread.service.scout import coordinates_to_unit, scout
+from preread.service.geometry import MapShape, build_shape
+from preread.service.names import canonical_agents, display_name
+from preread.service.scout import scout
 
 app = FastAPI(title="PreRead", version="0.0.1")
 
@@ -28,7 +31,48 @@ def tables() -> tuple[pd.DataFrame, pd.DataFrame]:
         raise HTTPException(503, "No cache found. Run scripts/extract.py first.") from exc
     for df in (casts, rounds):
         df["series_id"] = df["series_id"].astype(str)
+    for col in ("team_id", "player_id"):
+        casts[col] = casts[col].astype(str)
+    for col in ("attacker", "defender"):
+        rounds[col] = rounds[col].astype("string")
+    casts["agent"] = casts["ability"].map(canonical_agents(casts)).fillna(casts["agent"])
     return casts, rounds
+
+
+@lru_cache(maxsize=1)
+def team_meta() -> pd.DataFrame:
+    """team_id, name, events (list) for VALORANT teams, from meta/teams.csv when present."""
+    path = data_dir() / "meta" / "teams.csv"
+    if not path.exists():
+        return pd.DataFrame(columns=["team_id", "name", "events"])
+    df = pd.read_csv(path, dtype=str)
+    df = df[df["title"] == "val"].copy()
+    df["events"] = df["events"].fillna("").map(lambda s: [e.strip() for e in s.split(";") if e.strip()])
+    return df[["team_id", "name", "events"]].reset_index(drop=True)
+
+
+def league_of(event: str) -> str:
+    """'Game Changers NA - Split 1 2025' -> 'Game Changers NA'."""
+    return event.split(" - ")[0].strip()
+
+
+def year_of(event: str) -> str | None:
+    tail = event.rsplit(" ", 1)[-1]
+    return tail if tail.isdigit() and len(tail) == 4 else None
+
+
+@lru_cache(maxsize=1)
+def games_by_team() -> pd.DataFrame:
+    """One row per (team, map, game_id) with the game's year."""
+    _, rounds = tables()
+    g = rounds.drop_duplicates(["game_id", "attacker", "defender"])
+    ts = pd.to_datetime(rounds.groupby("game_id")["start_ts"].min(), unit="ms")
+    year = ts.dt.year.rename("year")
+    long = pd.concat([
+        g[["game_id", "map", "attacker"]].rename(columns={"attacker": "team_id"}),
+        g[["game_id", "map", "defender"]].rename(columns={"defender": "team_id"}),
+    ]).dropna().drop_duplicates()
+    return long.join(year, on="game_id")
 
 
 @app.get("/api/health")
@@ -36,20 +80,44 @@ def health() -> dict:
     return {"ok": True}
 
 
+@app.get("/api/leagues")
+def leagues() -> list[dict]:
+    """Competitions seen in the team metadata, as {league, years}, largest first."""
+    meta = team_meta()
+    seen: dict[tuple[str, str], set[str]] = {}
+    for team_id, events in zip(meta["team_id"], meta["events"], strict=False):
+        for e in events:
+            y = year_of(e)
+            if y:
+                seen.setdefault((league_of(e), y), set()).add(team_id)
+    by_league: dict[str, list[tuple[str, int]]] = {}
+    for (lg, y), ids in seen.items():
+        by_league.setdefault(lg, []).append((y, len(ids)))
+    out = [{"league": lg, "years": sorted((y for y, _ in v), reverse=True), "teams": sum(n for _, n in v)}
+           for lg, v in by_league.items()]
+    return sorted(out, key=lambda d: -d["teams"])
+
+
 @app.get("/api/teams")
-def teams(map: str | None = None) -> list[dict]:
-    """Teams with games on the map (or any map), with names from meta/teams.csv when present."""
-    _, rounds = tables()
-    r = rounds if map is None else rounds[rounds["map"] == map]
-    ids = sorted(set(r["attacker"].dropna()) | set(r["defender"].dropna()))
-    names: dict[str, str] = {}
-    meta = data_dir() / "meta" / "teams.csv"
-    if meta.exists():
-        df = pd.read_csv(meta, dtype=str)
-        df = df[df["title"] == "val"]
-        names = dict(zip(df["team_id"], df["name"], strict=False))
-    games = r.groupby("attacker")["game_id"].nunique().to_dict()
-    return [{"id": i, "name": names.get(i, i), "games": int(games.get(i, 0))} for i in ids]
+def teams(map: str | None = None, league: str | None = None, year: str | None = None) -> list[dict]:
+    """Teams with games on the map, most games first.
+
+    `league`/`year` pick teams by their events in meta/teams.csv. Counts are all games the team
+    played on the map, which is what the scout view uses.
+    """
+    tables()
+    g = games_by_team()
+    if map is not None:
+        g = g[g["map"] == map]
+    games = g.groupby("team_id")["game_id"].nunique()
+    meta = team_meta().set_index("team_id")
+    out = []
+    for tid, n in games.items():
+        events = meta["events"].get(tid, [])
+        if league and not any(league_of(e) == league and (year is None or year_of(e) == year) for e in events):
+            continue
+        out.append({"id": str(tid), "name": meta["name"].get(tid, str(tid)), "games": int(n)})
+    return sorted(out, key=lambda d: (-d["games"], d["name"]))
 
 
 @app.get("/api/maps")
@@ -58,10 +126,41 @@ def maps() -> list[str]:
     return sorted(rounds["map"].dropna().unique().tolist())
 
 
+@lru_cache(maxsize=32)
+def shape_for(map_name: str) -> MapShape:
+    """Outline from every position seen on the map: casts, kill positions and damage positions."""
+    casts, rounds = tables()
+    keys = rounds.loc[rounds["map"] == map_name, ["series_id", "game_id"]].drop_duplicates()
+    xs = [casts.merge(keys, on=["series_id", "game_id"])[["x", "y"]].to_numpy()]
+    for name, cols in (("kills", ("kx", "ky")), ("damages", ("ax", "ay"))):
+        path = cache_dir() / f"{name}.parquet"
+        if not path.exists():
+            continue
+        df = pd.read_parquet(path, columns=["series_id", "game_id", *cols])
+        df["series_id"] = df["series_id"].astype(str)
+        xs.append(df.merge(keys, on=["series_id", "game_id"])[list(cols)].dropna().to_numpy())
+    pts = np.vstack(xs)
+    return build_shape(pts[:, 0], pts[:, 1])
+
+
+@app.get("/api/mapshape")
+def mapshape(map: str) -> dict:
+    return {"map": map, "name": display_name(map), "path": shape_for(map).path()}
+
+
+@lru_cache(maxsize=512)
+def _scout_cached(team: str, map_name: str, side: str) -> tuple:
+    casts, rounds = tables()
+    found = scout(casts, rounds, team, map_name, side, landing_ok=LANDING_OK)
+    shape = shape_for(map_name)
+    for d in found:
+        d["mx"], d["my"] = shape.project(d["x"], d["y"])
+        d["abilityName"] = display_name(d["ability"])
+        d["agentName"] = display_name(d["agent"])
+    return tuple(found)
+
+
 @app.get("/api/scout")
 def scout_endpoint(team: str, map: str, side: str = Query("attack", pattern="^(attack|defense)$")) -> dict:
-    casts, rounds = tables()
-    found = scout(casts, rounds, team, map, side, landing_ok=LANDING_OK)
-    mc = casts[casts["team_id"] == team]
-    bounds = (float(mc["x"].min()), float(mc["x"].max()), float(mc["y"].min()), float(mc["y"].max())) if len(mc) else (0, 1, 0, 1)
-    return {"team": team, "map": map, "side": side, "placements": coordinates_to_unit(found, bounds)}
+    found = list(_scout_cached(team, map, side))
+    return {"team": team, "map": map, "side": side, "placements": found}

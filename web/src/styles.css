@@ -29,7 +29,7 @@ select { height: 40px; padding: 0 12px; border: 1px solid var(--outline); border
 @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
 
 .map svg { width: 100%; height: auto; background: var(--surface-container); border-radius: 12px; }
-.outline { fill: var(--surface); stroke: var(--outline); stroke-width: 0.6; }
+.outline { fill: var(--outline-variant); stroke: none; }
 .pin circle { fill: var(--primary); opacity: 0.85; cursor: pointer; }
 .pin.on circle { fill: var(--on-primary-container); opacity: 1; }
 .pin text { fill: var(--on-primary); font-size: 3.2px; font-weight: 600; pointer-events: none; }
@@ -57,3 +57,5 @@ select { height: 40px; padding: 0 12px; border: 1px solid var(--outline); border
 .primary { margin-top: 16px; height: 40px; padding: 0 24px; border: 0; border-radius: 20px; background: var(--primary); color: var(--on-primary); font: inherit; cursor: pointer; }
 .primary:disabled { background: var(--surface-high); color: var(--on-surface-variant); cursor: not-allowed; }
 .empty { color: var(--on-surface-variant); padding: 16px 0; }
+.filters .check { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 40px; font-size: 14px; color: var(--on-surface); }
+.filters .check input { width: 18px; height: 18px; accent-color: var(--primary); }

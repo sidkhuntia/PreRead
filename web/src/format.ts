@@ -14,6 +14,7 @@ export function pct(x: number): string {
 export function sentence(p: Placement): string {
   const base = `${p.agent} ${p.ability} from the same spot: ${p.casts} casts in ${p.rounds} rounds across ${p.games} games.`;
   if (!p.teamTrials) return base;
+  const ci = p.interval ? ` (${pct(p.interval[0])} to ${pct(p.interval[1])})` : "";
   const lead = p.leadSeconds ? ` It shows about ${p.leadSeconds} seconds before the execute.` : "";
-  return `${base} ${p.teamHits} of ${p.teamTrials} rounds led to a hit on this site, against ${pct(p.leagueRate)} across the league.${lead}`;
+  return `${base} Used in ${p.teamHits} of ${p.teamTrials} rounds on this map and side${ci}, against ${pct(p.leagueRate)} of rounds for other teams.${lead}`;
 }

@@ -80,6 +80,7 @@ def scout(casts: pd.DataFrame, rounds: pd.DataFrame, team_id: str, map_name: str
             "teamRounds": team_rounds, "teamRate": (pl.n_rounds / team_rounds) if team_rounds else None,
             "leagueRate": league,
             "interval": [cmp_.low, cmp_.high] if cmp_ else None,
+            "distinctive": bool(cmp_ and league is not None and cmp_.low > league),
             "lowRateSource": ev.low_rate_source,
             "rounds_refs": [{"series": r.series_id, "game": r.game_id, "round": r.round_no, "clockMs": r.clock_ms}
                             for r in ev.rounds],
