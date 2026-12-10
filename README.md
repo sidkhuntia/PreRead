@@ -31,7 +31,7 @@ npm run demo        # http://localhost:5173, every screen shows a "Synthetic dem
 
 ## Run with the real data (clean machine)
 
-Requirements: Python 3.12 or newer, Node 20 or newer, about 1 GB of free disk for the cache.
+Requirements: Python 3.12 or newer, Node 20 or newer, about 300 MB of free disk for the cache.
 
 ```
 git clone <this repo> preread && cd preread
@@ -43,7 +43,7 @@ pip install -e ".[dev,serve,analysis]"
 export STL_DATA_DIR=../stl-hackathon-2026-grid-starter   # default if unset
 export PREREAD_CACHE=~/.cache/preread                    # default if unset
 
-python scripts/extract.py        # once, a few minutes: writes Parquet tables to the cache
+python scripts/extract.py        # once, writes Parquet tables to the cache
 uvicorn preread.service.api:app --port 8000
 
 # second terminal
