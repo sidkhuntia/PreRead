@@ -12,6 +12,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from preread.config import cache_dir, data_dir
+from preread.interpret import MapInterpret, analyse_map, team_view
 from preread.service.geometry import MapShape, build_shape
 from preread.service.names import canonical_agents, display_name
 from preread.service.scout import scout
@@ -126,19 +127,33 @@ def maps() -> list[str]:
     return sorted(rounds["map"].dropna().unique().tolist())
 
 
+@lru_cache(maxsize=4)
+def _aux_table(name: str, cols: tuple[str, ...]) -> pd.DataFrame | None:
+    path = cache_dir() / f"{name}.parquet"
+    if not path.exists():
+        return None
+    df = pd.read_parquet(path)
+    df["series_id"] = df["series_id"].astype(str)
+    return df[["series_id", "game_id", "round_no", *[c for c in df.columns if c not in ("series_id", "game_id", "round_no")]]]
+
+
+def _aux_for_map(name: str, keys: pd.DataFrame) -> pd.DataFrame:
+    df = _aux_table(name, ())
+    if df is None:
+        return pd.DataFrame(columns=["series_id", "game_id", "round_no"])
+    return df.merge(keys, on=["series_id", "game_id"])
+
+
 @lru_cache(maxsize=32)
 def shape_for(map_name: str) -> MapShape:
     """Outline from every position seen on the map: casts, kill positions and damage positions."""
     casts, rounds = tables()
     keys = rounds.loc[rounds["map"] == map_name, ["series_id", "game_id"]].drop_duplicates()
     xs = [casts.merge(keys, on=["series_id", "game_id"])[["x", "y"]].to_numpy()]
-    for name, cols in (("kills", ("kx", "ky")), ("damages", ("ax", "ay"))):
-        path = cache_dir() / f"{name}.parquet"
-        if not path.exists():
-            continue
-        df = pd.read_parquet(path, columns=["series_id", "game_id", *cols])
-        df["series_id"] = df["series_id"].astype(str)
-        xs.append(df.merge(keys, on=["series_id", "game_id"])[list(cols)].dropna().to_numpy())
+    for name, cols in (("kills", ["kx", "ky"]), ("damages", ["ax", "ay"])):
+        df = _aux_for_map(name, keys)
+        if len(df):
+            xs.append(df[cols].dropna().to_numpy())
     pts = np.vstack(xs)
     return build_shape(pts[:, 0], pts[:, 1])
 
@@ -164,3 +179,35 @@ def _scout_cached(team: str, map_name: str, side: str) -> tuple:
 def scout_endpoint(team: str, map: str, side: str = Query("attack", pattern="^(attack|defense)$")) -> dict:
     found = list(_scout_cached(team, map, side))
     return {"team": team, "map": map, "side": side, "placements": found}
+
+
+@lru_cache(maxsize=16)
+def interpret_for(map_name: str) -> MapInterpret:
+    casts, rounds = tables()
+    r = rounds[rounds["map"] == map_name]
+    keys = r[["series_id", "game_id"]].drop_duplicates()
+    return analyse_map(r, casts.merge(keys, on=["series_id", "game_id"]), _aux_for_map("damages", keys),
+                       _aux_for_map("kills", keys), project=shape_for(map_name).project)
+
+
+@app.get("/api/interpret")
+def interpret_endpoint(map: str, team: str | None = None) -> dict:
+    """What appeared in the last 10 to 20 seconds before the attack reached a site, league-wide on the map.
+
+    This is evidence from past rounds, not an early warning. When `reliable` is false the UI says
+    there is no reliable tell on this map.
+    """
+    state = interpret_for(map)
+    out = dict(state.public)
+    if out.get("status") != "ok":
+        return {"map": map, **out}
+    mine = {t["feature"] + f"|{t['site']}": t for t in team_view(state, team)} if team else {}
+    items = []
+    for e in out["evidence"]:
+        item = {**e, "abilityName": display_name(e["ability"]), "agentName": display_name(e["agent"])}
+        t = mine.get(e["feature"] + f"|{e['site']}")
+        if t:
+            item["team"] = {k: t[k] for k in ("teamRounds", "teamWith", "teamRate", "interval", "thin", "games")}
+        items.append(item)
+    out["evidence"] = items
+    return {"map": map, "team": team, **out}

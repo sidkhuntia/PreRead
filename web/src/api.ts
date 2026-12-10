@@ -58,3 +58,17 @@ export async function loadPlacements(team: string, map: string, side: "attack" |
   if (body) return { placements: body.placements.map(fromApi), synthetic: false };
   return { placements: demoPlacements.filter((p) => p.side.toLowerCase() === side), synthetic: true };
 }
+
+export interface TeamEvidence { teamRounds: number; teamWith: number; teamRate: number | null; interval: [number, number] | null; thin: boolean; games: number }
+export interface TellItem {
+  feature: string; site: number; ability: string; agent: string; abilityName: string; agentName: string; side: string;
+  mx: number; my: number; roundsAtSite: number; withUtility: number; rateAtSite: number;
+  roundsElsewhere: number; withUtilityElsewhere: number; rateElsewhere: number; uplift: number; team?: TeamEvidence;
+}
+export interface Gain { gainMap: number; ciMap: [number, number]; gainTeam: number; ciTeam: [number, number] }
+export interface Interpret {
+  map: string; status: string; rounds: number; games?: number; windowFrom?: number; windowTo?: number;
+  sites?: { site: number; mx: number; my: number; rounds: number }[]; evidence?: TellItem[]; gain?: Gain | null; reliable?: boolean;
+}
+export const loadInterpret = (map: string, team?: string) =>
+  getJson<Interpret>(`/api/interpret?map=${encodeURIComponent(map)}${team && team !== "demo" ? `&team=${encodeURIComponent(team)}` : ""}`);

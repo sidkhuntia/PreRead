@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-10 (interpret panel)
+- Added `preread.interpret` and `/api/interpret?map=&team=`: per map, which (ability, zone, caster side) casts appeared 10 to 20 s before the attack reached a site, shown only where the share differs between attacked-site and other rounds (non-overlapping Wilson intervals). Includes the held-out gain over the map rate and the team rate (grouped 5-fold, bootstrap interval over games) and the team's own rate next to the league's. Lotus: gain 0.130 (0.118 to 0.142) over the map rate; Haven: 0.037 (0.030 to 0.043). A shuffled-label check gives a negative gain, as it should.
+- UI tab "Last 10 to 20 seconds": site picker, numbered markers on the map, team vs league bars, "No reliable tell on this map" when the check fails, and a "Past rounds, not a live warning" badge.
+
 ## 2026-12-10 (real-data view)
 - Verified the UI against the real cache (GC NA 2026 teams on Lotus and Haven, Cloud9 GC included). `/api/scout` answers in 0.1 to 0.5 s and results are now cached per team, map and side.
 - Map outline is rebuilt from every cast, kill and damage position on the map (`preread.service.geometry`), with one projection per map so pins from different teams land in the same place. Orientation follows the game's minimap convention.

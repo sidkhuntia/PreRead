@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { loadLeagues, loadMapShape, loadMaps, loadPlacements, loadTeams, type League, type Team } from "./api";
 import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
+import { InterpretTab } from "./components/InterpretTab";
+import { MapView } from "./components/MapView";
 
+type Tab = "scout" | "window";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "scout", label: "Rehearsed placements" },
+  { id: "window", label: "Last 10 to 20 seconds" },
+];
 const SIDES = ["Attack", "Defense"] as const;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -19,6 +26,7 @@ export default function App() {
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(true);
   const [outline, setOutline] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("scout");
   const [onlyDistinct, setOnlyDistinct] = useState(true);
 
   useEffect(() => {
@@ -83,7 +91,7 @@ export default function App() {
             {maps.map((m) => <option key={m} value={m}>{cap(m)}</option>)}
           </select>
         </label>
-        <div role="group" aria-label="Side" className="segmented">
+        {tab === "scout" && <><div role="group" aria-label="Side" className="segmented">
           {SIDES.map((s) => (
             <button key={s} aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>
           ))}
@@ -91,13 +99,16 @@ export default function App() {
         <label className="check">
           <input type="checkbox" checked={onlyDistinct} onChange={(e) => setOnlyDistinct(e.target.checked)} />
           Hide spots most teams use
-        </label>
+        </label></>}
       </section>
 
-      <main className="layout">
-        <section className="map" aria-label="Map of repeated placements">
-          <svg viewBox="0 0 100 100" role="img" aria-label="Map outline with numbered placements">
-            {outline ? <path className="outline" d={outline} /> : <path className="outline" d="M10 20 L45 8 L90 22 L92 70 L60 92 L18 80 Z" />}
+      <nav className="tabs" role="tablist" aria-label="Views">
+        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </nav>
+
+      {tab === "window" && <InterpretTab map={map} team={team} outline={outline} />}
+      {tab === "scout" && <main className="layout">
+        <MapView outline={outline} note="Marker size shows how many casts.">
             {shown.map((p, i) => (
               <g key={p.id} onClick={() => setSelected(p.id)} className={p.id === current?.id ? "pin on" : "pin"}
                  tabIndex={0} role="button" aria-label={`Placement ${i + 1}: ${p.label}`}
@@ -106,11 +117,7 @@ export default function App() {
                 <text x={p.x} y={p.y + 1.1} textAnchor="middle">{i + 1}</text>
               </g>
             ))}
-          </svg>
-          <p className="note">
-            {outline ? "Outline rebuilt from where players stood, shot and died on this map." : "Placeholder outline."} Marker size shows how many casts.
-          </p>
-        </section>
+          </MapView>
 
         <section className="list" aria-label="Repeated placements">
           <h2>Rehearsed placements</h2>
@@ -131,7 +138,7 @@ export default function App() {
         </section>
 
         <Evidence p={current} />
-      </main>
+      </main>}
     </div>
   );
 }
@@ -154,10 +161,10 @@ function Evidence({ p }: { p: Placement | null }) {
         <div className="compare">
           <h3>This team vs the league</h3>
           <div className="bar" aria-label={`Team ${pct(rate)}, league ${pct(p.leagueRate)}`}>
-            <span className="team" style={{ width: pct(rate) }}>Team {pct(rate)}</span>
+            <span className="team" style={{ width: pct(rate) }} /><em>Team {pct(rate)}</em>
           </div>
           <div className="bar">
-            <span className="league" style={{ width: pct(p.leagueRate) }}>League {pct(p.leagueRate)}</span>
+            <span className="league" style={{ width: pct(p.leagueRate) }} /><em>League {pct(p.leagueRate)}</em>
           </div>
         </div>
       )}
