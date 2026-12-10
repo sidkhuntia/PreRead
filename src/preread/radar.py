@@ -105,5 +105,7 @@ def radar(casts: pd.DataFrame, rounds: pd.DataFrame, team: str, map_name: str, s
     order = {"new": 0, "dropped": 1, "more": 2, "less": 3, "kept": 4}
     items.sort(key=lambda d: (order[d["status"]], -max(d["cur"]["rounds"], d["ref"]["rounds"])))
     ref_info, cur_info = _window_info(rr_ref), _window_info(rr_cur)
+    both = pd.concat([c_ref, c_cur])
+    low = bool(len(both) and both["lowrate"].mean() >= 0.5) if "lowrate" in both else False
     return {"reference": ref_info, "current": cur_info, "tooThin": ref_info["thin"] or cur_info["thin"],
-            "items": items}
+            "lowRate": low, "items": items}

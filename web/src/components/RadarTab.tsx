@@ -12,7 +12,7 @@ const SECTIONS: { status: RadarItem["status"]; title: string; empty: string }[] 
 
 const count = (w: WindowCount) => `${w.rounds} of ${w.teamRounds} rounds (${w.rate === null ? "n/a" : pct(w.rate)})`;
 
-export function RadarTab({ team, map, side, outline }: { team: string; map: string; side: "attack" | "defense"; outline: string | null }) {
+export function RadarTab({ team, map, side, outline, lowRate }: { lowRate?: boolean; team: string; map: string; side: "attack" | "defense"; outline: string | null }) {
   const [wins, setWins] = useState<WindowOpt[]>([]);
   const [ref, setRef] = useState("");
   const [cur, setCur] = useState("");
@@ -118,6 +118,7 @@ export function RadarTab({ team, map, side, outline }: { team: string; map: stri
               </p>
               <div className="badges">
                 {sel.thin && <span className="badge">Window too thin</span>}
+                {(lowRate || data?.lowRate) && <span className="badge">1 Hz positions (VCT 2025)</span>}
                 <span className="badge">Cast position only</span>
               </div>
             </>

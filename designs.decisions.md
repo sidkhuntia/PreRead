@@ -38,4 +38,6 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Windows are events (splits) taken from `val/series.csv`.** Reason: coaches think in Kickoff, Split 1, Split 2, and the series file already carries the event.
 - **Change Radar is presence and absence, not rate drift.** New means rehearsed in the current window and never matched in the reference window; dropped is the reverse. Used more or less often appears only when the Wilson intervals do not overlap. Reason: an absence is easy to explain and check against rounds; small rate moves are noise on a few games.
 - **Thin windows are flagged, not hidden.** Under 40 rounds or under 3 games in either window shows "Window too thin" on the screen and on each row. A window with no rounds shows no rows.
+- **Mirror reuses the scout screens with a fixed team list and a banner.** The same code path shows Cloud9 as an opponent would see it. Reason: one implementation, and the mirror cannot drift from what a scout would actually see.
+- **The 1 Hz badge is per placement (at least half its casts from the 1 Hz feed) and per team on the mirror banner (at least half of all casts).** Reason: Cloud9 VCT Stage 2 is only partly 1 Hz, so a blanket flag would be wrong in both directions.
 

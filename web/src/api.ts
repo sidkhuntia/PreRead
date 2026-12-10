@@ -25,7 +25,7 @@ export function fromApi(a: ApiPlacement): Placement {
     side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my,
     casts: a.casts, games: a.games, rounds: a.rounds, buyPhase: a.buyPhase, landing: a.landing,
     teamHits: a.rounds, teamTrials: a.teamRounds, leagueRate: a.leagueRate ?? 0,
-    interval: a.interval ?? null, distinctive: a.distinctive ?? true,
+    interval: a.interval ?? null, distinctive: a.distinctive ?? true, lowRate: a.lowRateSource ?? false,
     leadSeconds: null, visibleFrom: null,
     roundRefs: a.rounds_refs.map((r) => ({ game: `Game ${r.game.slice(-4)}`, round: r.round, clock: clock(r.clockMs) })),
   };
@@ -80,8 +80,11 @@ export interface RadarItem {
   mx: number; my: number; ref: WindowCount; cur: WindowCount; thin: boolean;
 }
 export interface WindowInfo { rounds: number; games: number; thin: boolean }
-export interface Radar { reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }
+export interface Radar { lowRate?: boolean; reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }
 export const loadWindows = (team: string, map: string) =>
   getJson<WindowOpt[]>(`/api/windows?team=${encodeURIComponent(team)}&map=${encodeURIComponent(map)}`);
 export const loadRadar = (team: string, map: string, side: string, ref: string, cur: string) =>
   getJson<Radar>(`/api/radar?${new URLSearchParams({ team, map, side, ref, cur })}`);
+
+export interface MirrorTeam { id: string; name: string; games: number; lowRate: boolean }
+export const loadMirror = () => getJson<MirrorTeam[]>("/api/mirror");

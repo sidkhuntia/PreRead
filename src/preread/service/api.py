@@ -261,3 +261,23 @@ def radar_endpoint(team: str, map: str, ref: str, cur: str,
     """New and dropped rehearsed placements between a reference window and the current one (events)."""
     return {"team": team, "map": map, "side": side, "referenceWindow": ref, "currentWindow": cur,
             **_radar_cached(team, map, side, ref, cur)}
+
+
+@app.get("/api/mirror")
+def mirror() -> list[dict]:
+    """Cloud9 teams in the data, for the mirror view: what opponents can read about them.
+
+    `lowRate` is true when most of the team's casts come from the 1 Hz VCT 2025 feed.
+    """
+    casts, _ = tables()
+    games = games_by_team().groupby("team_id")["game_id"].nunique()
+    meta = team_meta()
+    out = []
+    for tid, name in zip(meta["team_id"], meta["name"], strict=False):
+        if not str(name).lower().startswith("cloud9") or tid not in games.index:
+            continue
+        mine = casts[casts["team_id"] == tid]
+        share = float(mine["lowrate"].mean()) if len(mine) and "lowrate" in mine else 0.0
+        out.append({"id": tid, "name": name, "games": int(games[tid]), "lowRate": share >= 0.5,
+                    "lowRateShare": share})
+    return sorted(out, key=lambda d: -d["games"])

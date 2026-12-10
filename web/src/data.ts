@@ -19,6 +19,7 @@ export interface Placement {
   leagueRate: number;
   interval: [number, number] | null;
   distinctive: boolean;
+  lowRate?: boolean;
   leadSeconds: number | null;
   visibleFrom: string | null;
   roundRefs: { game: string; round: number; clock: string }[];

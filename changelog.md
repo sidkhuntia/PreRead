@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10 (mirror on Cloud9)
+- Added `/api/mirror` and a "Mirror on Cloud9" mode: the same three views for Cloud9 GC and Cloud9 (VCT 2025), framed as what opponents can read about the team, with a "1 Hz positions (VCT 2025)" badge when most of the team's casts come from the 1 Hz feed (Cloud9 VCT: 76 percent, Cloud9 GC: 0.1 percent).
+- The low-rate flag on a placement now follows the share of its casts from the 1 Hz feed (at least half), not "any cast". Cloud9 GC placements were wrongly flagged before.
+- README: run-locally section.
+
 ## 2026-12-10 (change radar)
 - Added `preread.radar`, `/api/windows` and `/api/radar`: new, dropped, more and less often used rehearsed placements between a reference and a current window (events from `val/series.csv`, e.g. Kickoff 2026 against Split 1 2026). Presence and absence with round counts and Wilson intervals for both windows, and a "window too thin" flag under 40 rounds or 3 games. Windows with no rounds return no rows instead of marking everything new.
 - UI tab "Change Radar" with window pickers, sectioned list, filled circles for new and rings for dropped.

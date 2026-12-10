@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadLeagues, loadMapShape, loadMaps, loadPlacements, loadTeams, type League, type Team } from "./api";
+import { loadLeagues, loadMapShape, loadMaps, loadMirror, loadPlacements, loadTeams, type League, type MirrorTeam, type Team } from "./api";
 import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
 import { InterpretTab } from "./components/InterpretTab";
@@ -12,6 +12,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "window", label: "Last 10 to 20 seconds" },
   { id: "radar", label: "Change Radar" },
 ];
+type Mode = "scout" | "mirror";
 const SIDES = ["Attack", "Defense"] as const;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -28,20 +29,29 @@ export default function App() {
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(true);
   const [outline, setOutline] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("scout");
+  const [mirror, setMirror] = useState<MirrorTeam[]>([]);
   const [tab, setTab] = useState<Tab>("scout");
   const [onlyDistinct, setOnlyDistinct] = useState(true);
 
   useEffect(() => {
     loadMaps().then((m) => { if (m?.length) { setMaps(m); setMap(m.includes("lotus") ? "lotus" : m[0]); } });
     loadLeagues().then((l) => { if (l?.length) setLeagues(l); });
+    loadMirror().then((m) => { if (m?.length) setMirror(m); });
   }, []);
   useEffect(() => { loadMapShape(map).then(setOutline); }, [map]);
   useEffect(() => {
+    if (mode === "mirror") {
+      const own = mirror.filter((m) => m.games > 0);
+      setTeams(own.map((m) => ({ id: m.id, name: m.name, games: m.games })));
+      setTeam((cur) => (own.some((m) => m.id === cur) ? cur : own[0]?.id ?? "demo"));
+      return;
+    }
     loadTeams(map, league, year).then((t) => {
       if (t?.length) { setTeams(t); setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0].id)); }
       else { setTeams([]); setTeam("demo"); }
     });
-  }, [map, league, year]);
+  }, [map, league, year, mode, mirror]);
   useEffect(() => {
     loadPlacements(team, map, side === "Attack" ? "attack" : "defense").then((r) => {
       setItems(r.placements);
@@ -52,13 +62,18 @@ export default function App() {
 
   const shown = onlyDistinct ? items.filter((p) => p.distinctive) : items;
   const current = shown.find((p) => p.id === selected) ?? shown[0] ?? null;
+  const lowRate = mode === "mirror" && !!mirror.find((m) => m.id === team)?.lowRate;
   const years = leagues.find((l) => l.league === league)?.years ?? [year];
 
   return (
     <div className="app">
       <header className="appbar">
         <h1>PreRead</h1>
-        <p className="tagline">What their utility gives away, before the execute.</p>
+        <p className="tagline">{mode === "mirror" ? "What opponents can read about you." : "What their utility gives away, before the execute."}</p>
+        <div role="group" aria-label="Mode" className="segmented mode">
+          <button aria-pressed={mode === "scout"} onClick={() => setMode("scout")}>Scout an opponent</button>
+          <button aria-pressed={mode === "mirror"} onClick={() => setMode("mirror")}>Mirror on Cloud9</button>
+        </div>
         {synthetic && (
           <span className="badge" title="All numbers on this screen are made up for layout only">
             Synthetic demo data
@@ -67,7 +82,7 @@ export default function App() {
       </header>
 
       <section className="filters" aria-label="Filters">
-        <label>
+        {mode === "scout" && <><label>
           League
           <select value={league} onChange={(e) => { setLeague(e.target.value); setYear(leagues.find((l) => l.league === e.target.value)?.years[0] ?? year); }}>
             {leagues.length === 0 && <option>{league}</option>}
@@ -79,9 +94,9 @@ export default function App() {
           <select value={year} onChange={(e) => setYear(e.target.value)}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-        </label>
+        </label></>}
         <label>
-          Team
+          {mode === "mirror" ? "Cloud9 team" : "Team"}
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
             {teams.length === 0 && <option value="demo">Demo opponent</option>}
             {teams.map((tm) => <option key={tm.id} value={tm.id}>{tm.name} ({tm.games} games)</option>)}
@@ -108,8 +123,14 @@ export default function App() {
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </nav>
 
-      {tab === "radar" && <RadarTab team={team} map={map} side={side === "Attack" ? "attack" : "defense"} outline={outline} />}
-      {tab === "window" && <InterpretTab map={map} team={team} outline={outline} />}
+      {mode === "mirror" && (
+        <p className="mirrorbar">
+          This is what an opponent scouting {teams.find((t) => t.id === team)?.name ?? "Cloud9"} can read from the same data.
+          {lowRate && <span className="badge">1 Hz positions (VCT 2025)</span>}
+        </p>
+      )}
+      {tab === "radar" && <RadarTab lowRate={lowRate} team={team} map={map} side={side === "Attack" ? "attack" : "defense"} outline={outline} />}
+      {tab === "window" && <InterpretTab lowRate={lowRate} map={map} team={team} outline={outline} />}
       {tab === "scout" && <main className="layout">
         <MapView outline={outline} note="Marker size shows how many casts.">
             {shown.map((p, i) => (
@@ -177,6 +198,7 @@ function Evidence({ p }: { p: Placement | null }) {
         {p.buyPhase && <span className="badge">Placed before the round</span>}
         <span className="badge">Landing: {p.landing}</span>
         <span className="badge">Cast position only</span>
+        {p.lowRate && <span className="badge" title="VCT 2025 positions are recorded once per second, so aim is blurred">1 Hz positions (VCT 2025)</span>}
         {p.visibleFrom && <span className="badge">Visible from {p.visibleFrom}</span>}
       </div>
 

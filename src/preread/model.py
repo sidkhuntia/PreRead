@@ -25,6 +25,7 @@ class Cast:
     speed: float  # horizontal speed, cm/s
     quality: str = "ok"
     in_grid: bool = True
+    low_rate: bool = False  # position came from a 1 Hz feed
 
 
 @dataclass(frozen=True)

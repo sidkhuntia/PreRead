@@ -93,3 +93,24 @@ def test_mapshape_endpoint_covers_positions(monkeypatch):
     monkeypatch.setattr(api, "tables", lambda: (casts, rounds))
     client = TestClient(api.app)
     assert client.get("/api/mapshape", params={"map": "lotus"}).json()["path"].startswith("M")
+
+
+def test_low_rate_flag_follows_the_casts():
+    casts, rounds = make_tables()
+    casts["lowrate"] = False
+    assert scout(casts, rounds, "A", "lotus", "attack")[0]["lowRateSource"] is False
+    casts["lowrate"] = casts["team_id"] == "A"
+    assert scout(casts, rounds, "A", "lotus", "attack")[0]["lowRateSource"] is True
+
+
+def test_mirror_lists_cloud9_teams_with_precision(monkeypatch, tmp_path):
+    casts, rounds = make_tables()
+    casts["lowrate"] = casts["team_id"] == "A"
+    monkeypatch.setattr(api, "tables", lambda: (casts, rounds))
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "teams.csv").write_text(
+        "title,team_id,name,other_names,series_count,events,first_seen,last_seen\n"
+        "val,A,Cloud9,,1,VCT Americas - Stage 1 2025,x,y\nval,B,Bravo,,1,x - y 2026,x,y\nval,C,Cloud9 GC,,1,x - y 2026,x,y\n")
+    monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
+    got = TestClient(api.app).get("/api/mirror").json()
+    assert {g["name"]: g["lowRate"] for g in got} == {"Cloud9": True, "Cloud9 GC": False}

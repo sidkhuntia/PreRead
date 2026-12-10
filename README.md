@@ -16,4 +16,15 @@ pytest
 bash scripts/check_no_data.sh   # run before every push
 ```
 
+## Run locally
+
+```
+pip install -e ".[dev,serve,analysis]"
+python scripts/extract.py                     # once: builds the cache in PREREAD_CACHE (default ~/.cache/preread)
+uvicorn preread.service.api:app --port 8000   # STL_DATA_DIR and PREREAD_CACHE set as needed
+cd web && npm install && npm run dev          # http://localhost:5173
+```
+
+Views: rehearsed placements, what appeared in the last 10 to 20 seconds, Change Radar, and Mirror on Cloud9.
+
 Agent and contributor rules are in [AGENTS.md](AGENTS.md).

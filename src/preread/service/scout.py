@@ -30,7 +30,7 @@ def _to_cast(r: Any, side: str) -> Cast:
         series_id=str(r.series_id), game_id=str(r.game_id), round_no=int(r.round_no), team_id=str(r.team_id),
         player_id=str(r.player_id), agent=str(r.agent), ability=str(r.ability), side=side,
         clock_ms=int(r.t_ms), x=float(r.x), y=float(r.y), aim_x=float(r.vx_view), aim_y=float(r.vy_view),
-        aim_z=float(r.vz_view), speed=float(r.speed), quality=str(r.quality), in_grid=bool(r.in_grid),
+        aim_z=float(r.vz_view), speed=float(r.speed), quality=str(r.quality), in_grid=bool(r.in_grid), low_rate=bool(getattr(r, "lowrate", False)),
     )
 
 
@@ -68,7 +68,8 @@ def scout(casts: pd.DataFrame, rounds: pd.DataFrame, team_id: str, map_name: str
     for pl in find_placements([_to_cast(r, side) for r in mine.itertuples()], params):
         league = league_rate(others, other_rounds, pl.ability, pl.x, pl.y, (pl.aim_x, pl.aim_y, pl.aim_z), params)
         cmp_ = compare(pl.n_rounds, team_rounds, league) if team_rounds else None
-        ev = evidence_for_placement(pl, cmp_, low_rate_source=bool(mine["lowrate"].any()) if "lowrate" in mine else False)
+        low = sum(c.low_rate for c in pl.casts) * 2 >= len(pl.casts)  # most of its casts come from the 1 Hz feed
+        ev = evidence_for_placement(pl, cmp_, low_rate_source=low)
         times = sorted(c.clock_ms for c in pl.casts)
         out.append({
             "ability": pl.ability, "agent": pl.casts[0].agent, "side": side,

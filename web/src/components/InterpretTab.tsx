@@ -5,7 +5,7 @@ import { MapView } from "./MapView";
 
 const nf = (x: number) => x.toFixed(2);
 
-export function InterpretTab({ map, team, outline }: { map: string; team: string; outline: string | null }) {
+export function InterpretTab({ map, team, outline, lowRate }: { map: string; team: string; outline: string | null; lowRate?: boolean }) {
   const [data, setData] = useState<Interpret | null>(null);
   const [sel, setSel] = useState<number>(0);
   const [site, setSite] = useState(1);
@@ -54,7 +54,7 @@ export function InterpretTab({ map, team, outline }: { map: string; team: string
       </section>
 
       <aside className="evidence" aria-label="Evidence">
-        {current ? <TellDetail e={current} /> : <p className="empty">Nothing to show for this site.</p>}
+        {current ? <TellDetail e={current} lowRate={lowRate} /> : <p className="empty">Nothing to show for this site.</p>}
       </aside>
     </main>
   );
@@ -74,7 +74,7 @@ function TellRow({ n, e, on, onClick }: { n: number; e: TellItem; on: boolean; o
   );
 }
 
-function TellDetail({ e }: { e: TellItem }) {
+function TellDetail({ e, lowRate }: { e: TellItem; lowRate?: boolean }) {
   const t = e.team;
   return (
     <>
@@ -92,6 +92,7 @@ function TellDetail({ e }: { e: TellItem }) {
       <div className="badges">
         <span className="badge">Cast position only</span>
         <span className="badge">Past rounds, not a live warning</span>
+        {lowRate && <span className="badge">1 Hz positions (VCT 2025)</span>}
       </div>
     </>
   );
