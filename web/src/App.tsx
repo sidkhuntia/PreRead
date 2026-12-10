@@ -3,12 +3,14 @@ import { loadLeagues, loadMapShape, loadMaps, loadPlacements, loadTeams, type Le
 import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
 import { InterpretTab } from "./components/InterpretTab";
+import { RadarTab } from "./components/RadarTab";
 import { MapView } from "./components/MapView";
 
-type Tab = "scout" | "window";
+type Tab = "scout" | "window" | "radar";
 const TABS: { id: Tab; label: string }[] = [
   { id: "scout", label: "Rehearsed placements" },
   { id: "window", label: "Last 10 to 20 seconds" },
+  { id: "radar", label: "Change Radar" },
 ];
 const SIDES = ["Attack", "Defense"] as const;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -91,21 +93,22 @@ export default function App() {
             {maps.map((m) => <option key={m} value={m}>{cap(m)}</option>)}
           </select>
         </label>
-        {tab === "scout" && <><div role="group" aria-label="Side" className="segmented">
+        {tab !== "window" && <div role="group" aria-label="Side" className="segmented">
           {SIDES.map((s) => (
             <button key={s} aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>
           ))}
-        </div>
-        <label className="check">
+        </div>}
+        {tab === "scout" && <label className="check">
           <input type="checkbox" checked={onlyDistinct} onChange={(e) => setOnlyDistinct(e.target.checked)} />
           Hide spots most teams use
-        </label></>}
+        </label>}
       </section>
 
       <nav className="tabs" role="tablist" aria-label="Views">
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </nav>
 
+      {tab === "radar" && <RadarTab team={team} map={map} side={side === "Attack" ? "attack" : "defense"} outline={outline} />}
       {tab === "window" && <InterpretTab map={map} team={team} outline={outline} />}
       {tab === "scout" && <main className="layout">
         <MapView outline={outline} note="Marker size shows how many casts.">

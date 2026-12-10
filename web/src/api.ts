@@ -72,3 +72,16 @@ export interface Interpret {
 }
 export const loadInterpret = (map: string, team?: string) =>
   getJson<Interpret>(`/api/interpret?map=${encodeURIComponent(map)}${team && team !== "demo" ? `&team=${encodeURIComponent(team)}` : ""}`);
+
+export interface WindowOpt { id: string; games: number; first: string }
+export interface WindowCount { rounds: number; games: number; casts: number; teamRounds: number; rate: number | null; interval: [number, number] | null }
+export interface RadarItem {
+  ability: string; agent: string; abilityName: string; agentName: string; status: "new" | "dropped" | "more" | "less" | "kept";
+  mx: number; my: number; ref: WindowCount; cur: WindowCount; thin: boolean;
+}
+export interface WindowInfo { rounds: number; games: number; thin: boolean }
+export interface Radar { reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }
+export const loadWindows = (team: string, map: string) =>
+  getJson<WindowOpt[]>(`/api/windows?team=${encodeURIComponent(team)}&map=${encodeURIComponent(map)}`);
+export const loadRadar = (team: string, map: string, side: string, ref: string, cur: string) =>
+  getJson<Radar>(`/api/radar?${new URLSearchParams({ team, map, side, ref, cur })}`);

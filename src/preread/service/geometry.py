@@ -58,6 +58,14 @@ def build_shape(xs: np.ndarray, ys: np.ndarray, grid: int = GRID, min_count: int
     ys = np.asarray(ys, dtype=float)
     ok = np.isfinite(xs) & np.isfinite(ys)
     u, v = ys[ok], xs[ok]
+    if u.size:
+        # kills and damages carry far-off sentinel positions; drop what lies well outside the bulk
+        keep = np.ones(u.size, dtype=bool)
+        for a in (u, v):
+            lo, hi = np.percentile(a, [5, 95])
+            pad = 0.35 * (hi - lo)
+            keep &= (a >= lo - pad) & (a <= hi + pad)
+        u, v = u[keep], v[keep]
     if u.size == 0:
         return MapShape(0, 0, 1, 1, PAD, PAD, np.zeros((1, 1), dtype=bool))
     umin, umax = np.percentile(u, [0.1, 99.9])

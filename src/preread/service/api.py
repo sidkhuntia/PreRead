@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from preread.config import cache_dir, data_dir
 from preread.interpret import MapInterpret, analyse_map, team_view
+from preread.radar import radar
 from preread.service.geometry import MapShape, build_shape
 from preread.service.names import canonical_agents, display_name
 from preread.service.scout import scout
@@ -211,3 +212,52 @@ def interpret_endpoint(map: str, team: str | None = None) -> dict:
         items.append(item)
     out["evidence"] = items
     return {"map": map, "team": team, **out}
+
+
+@lru_cache(maxsize=1)
+def series_events() -> pd.DataFrame:
+    """series_id, event, start (ISO string) from val/series.csv; empty when the data clone is absent."""
+    path = data_dir() / "val" / "series.csv"
+    if not path.exists():
+        return pd.DataFrame(columns=["series_id", "event", "start"])
+    df = pd.read_csv(path, dtype=str)
+    return df.rename(columns={"scheduled_start": "start"})[["series_id", "event", "start"]]
+
+
+@app.get("/api/windows")
+def windows(team: str, map: str | None = None) -> list[dict]:
+    """Events (splits) the team played in, oldest first, with games on the map or on any map."""
+    _, rounds = tables()
+    r = rounds[(rounds["attacker"] == team) | (rounds["defender"] == team)]
+    if map is not None:
+        r = r[r["map"] == map]
+    ev = series_events().set_index("series_id")
+    g = r.drop_duplicates(["series_id", "game_id"]).assign(event=lambda d: d["series_id"].map(ev["event"]),
+                                                             start=lambda d: d["series_id"].map(ev["start"]))
+    g = g.dropna(subset=["event"])
+    out = [{"id": name, "games": int(sub["game_id"].nunique()), "first": str(sub["start"].min())[:10]}
+           for name, sub in g.groupby("event")]
+    return sorted(out, key=lambda d: d["first"])
+
+
+@lru_cache(maxsize=256)
+def _radar_cached(team: str, map_name: str, side: str, ref: str, cur: str) -> dict:
+    casts, rounds = tables()
+    ev = series_events()
+    ref_s, cur_s = set(ev.loc[ev["event"] == ref, "series_id"]), set(ev.loc[ev["event"] == cur, "series_id"])
+    if not ref_s or not cur_s:
+        raise HTTPException(404, "Unknown window")
+    out = radar(casts, rounds, team, map_name, side, ref_s, cur_s)
+    shape = shape_for(map_name)
+    for d in out["items"]:
+        d["mx"], d["my"] = shape.project(d["x"], d["y"])
+        d["abilityName"], d["agentName"] = display_name(d["ability"]), display_name(d["agent"])
+    return out
+
+
+@app.get("/api/radar")
+def radar_endpoint(team: str, map: str, ref: str, cur: str,
+                   side: str = Query("attack", pattern="^(attack|defense)$")) -> dict:
+    """New and dropped rehearsed placements between a reference window and the current one (events)."""
+    return {"team": team, "map": map, "side": side, "referenceWindow": ref, "currentWindow": cur,
+            **_radar_cached(team, map, side, ref, cur)}

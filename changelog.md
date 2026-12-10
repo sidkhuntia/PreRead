@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10 (change radar)
+- Added `preread.radar`, `/api/windows` and `/api/radar`: new, dropped, more and less often used rehearsed placements between a reference and a current window (events from `val/series.csv`, e.g. Kickoff 2026 against Split 1 2026). Presence and absence with round counts and Wilson intervals for both windows, and a "window too thin" flag under 40 rounds or 3 games. Windows with no rounds return no rows instead of marking everything new.
+- UI tab "Change Radar" with window pickers, sectioned list, filled circles for new and rings for dropped.
+- Map outline fix: kill and damage positions contain far-off sentinel points (about 0.3 percent) that shrank Haven to a blob. Positions well outside the bulk are now dropped before the grid is built.
+
 ## 2026-12-10 (interpret panel)
 - Added `preread.interpret` and `/api/interpret?map=&team=`: per map, which (ability, zone, caster side) casts appeared 10 to 20 s before the attack reached a site, shown only where the share differs between attacked-site and other rounds (non-overlapping Wilson intervals). Includes the held-out gain over the map rate and the team rate (grouped 5-fold, bootstrap interval over games) and the team's own rate next to the league's. Lotus: gain 0.130 (0.118 to 0.142) over the map rate; Haven: 0.037 (0.030 to 0.043). A shuffled-label check gives a negative gain, as it should.
 - UI tab "Last 10 to 20 seconds": site picker, numbered markers on the map, team vs league bars, "No reliable tell on this map" when the check fails, and a "Past rounds, not a live warning" badge.

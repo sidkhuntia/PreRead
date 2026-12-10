@@ -76,3 +76,9 @@ select { height: 40px; padding: 0 12px; border: 1px solid var(--outline); border
 .tell text { fill: var(--on-primary); font-size: 3px; font-weight: 600; pointer-events: none; }
 .segmented.sites { margin-bottom: 8px; flex-wrap: wrap; }
 .segmented.sites button { padding: 0 12px; font-size: 14px; }
+.filters.sub { padding-top: 0; }
+.radar circle { cursor: pointer; stroke: var(--primary); stroke-width: 0.8; }
+.radar.new circle, .radar.more circle { fill: var(--primary); }
+.radar.dropped circle, .radar.less circle { fill: none; }
+.radar.on circle { stroke: var(--on-primary-container); stroke-width: 1.4; }
+.link { border: 0; background: transparent; color: var(--primary); font: inherit; padding: 8px 0; cursor: pointer; text-decoration: underline; }

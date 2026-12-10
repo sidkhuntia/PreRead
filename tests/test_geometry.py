@@ -42,3 +42,12 @@ def test_canonical_agent_is_the_common_one():
     import pandas as pd
     df = pd.DataFrame({"ability": ["x"] * 3, "agent": ["viper", "viper", "omen"]})
     assert canonical_agents(df) == {"x": "viper"}
+
+
+def test_far_off_positions_do_not_shrink_the_map():
+    rng = np.random.default_rng(1)
+    pts = rng.uniform([0, 0], [4000, 3000], size=(6000, 2))
+    junk = np.array([[50000.0, -50000.0]] * 80)  # about 1.3 percent of positions
+    shape = build_shape(*np.vstack([pts, junk]).T)
+    assert shape.cell < 100  # the grid is sized to the real area, not stretched to the junk
+    assert shape.cells.sum() > 0.5 * shape.cells.size
