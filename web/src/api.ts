@@ -6,7 +6,7 @@ export interface League { league: string; years: string[]; teams: number }
 interface ApiRef { series: string; game: string; round: number; clockMs: number }
 export interface ApiPlacement {
   id: number; ability: string; agent: string; abilityName?: string; agentName?: string; side: "attack" | "defense";
-  mx: number; my: number; casts: number; games: number; rounds: number; buyPhase: boolean; landing: Placement["landing"];
+  mx: number; my: number; aim?: [number, number, number] | null; casts: number; games: number; rounds: number; buyPhase: boolean; landing: Placement["landing"];
   teamRounds: number; leagueRate: number | null; teamRate?: number | null; interval?: [number, number] | null;
   distinctive?: boolean; lowRateSource?: boolean; rounds_refs: ApiRef[];
 }
@@ -22,7 +22,7 @@ export function fromApi(a: ApiPlacement): Placement {
   const agent = a.agentName ?? a.agent;
   return {
     id: a.id, label: `${agent} ${ability}`, agent, ability,
-    side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my,
+    side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my, aim: a.aim ?? null,
     casts: a.casts, games: a.games, rounds: a.rounds, buyPhase: a.buyPhase, landing: a.landing,
     teamHits: a.rounds, teamTrials: a.teamRounds, leagueRate: a.leagueRate ?? 0,
     interval: a.interval ?? null, distinctive: a.distinctive ?? true, lowRate: a.lowRateSource ?? false,
@@ -83,7 +83,7 @@ export interface WindowOpt { id: string; games: number; first: string }
 export interface WindowCount { rounds: number; games: number; casts: number; teamRounds: number; rate: number | null; interval: [number, number] | null }
 export interface RadarItem {
   ability: string; agent: string; abilityName: string; agentName: string; status: "new" | "dropped" | "more" | "less" | "kept";
-  mx: number; my: number; ref: WindowCount; cur: WindowCount; thin: boolean;
+  mx: number; my: number; aim?: [number, number, number] | null; ref: WindowCount; cur: WindowCount; thin: boolean;
 }
 export interface WindowInfo { rounds: number; games: number; thin: boolean }
 export interface Radar { synthetic?: boolean; lowRate?: boolean; reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }

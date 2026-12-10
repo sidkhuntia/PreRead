@@ -1,0 +1,209 @@
+import { useEffect } from "react";
+import { BADGE_TIPS } from "./InfoTip";
+
+/** Compact visual reading ribbon shown above the workspace; dismissible so returning coaches stay fast. */
+export function QuickCueStrip({
+  tab,
+  onDismiss,
+  onOpenGuide,
+}: {
+  tab: "scout" | "window" | "radar";
+  onDismiss: () => void;
+  onOpenGuide: () => void;
+}) {
+  const cues =
+    tab === "scout"
+      ? [
+          { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
+          { glyph: "bar", text: "+pp = gap vs league baseline" },
+          { glyph: "tip", text: "Hover pins, ability icons or badges for details" },
+        ]
+      : tab === "window"
+        ? [
+            { glyph: "site", text: "S1 / S2 / S3 = plant sites from past spikes" },
+            { glyph: "pin", text: "Pins = casts 10 to 20s before site contact" },
+            { glyph: "bar", text: "Compare site share vs other rounds" },
+          ]
+        : [
+            { glyph: "new", text: "Solid green = new setup in current split" },
+            { glyph: "drop", text: "Dashed red = dropped since reference split" },
+            { glyph: "tip", text: "Click status counters to filter map and list" },
+          ];
+
+  return (
+    <div className="cue-strip" role="region" aria-label="Quick visual guide">
+      <div className="cue-items">
+        {cues.map((c, idx) => (
+          <span key={idx} className="cue-item">
+            <CueGlyph kind={c.glyph} />
+            <span>{c.text}</span>
+          </span>
+        ))}
+      </div>
+      <div className="cue-actions">
+        <button type="button" className="cue-link" onClick={onOpenGuide}>
+          Full guide
+        </button>
+        <button type="button" className="cue-close" onClick={onDismiss} aria-label="Hide quick visual guide">
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CueGlyph({ kind }: { kind: string }) {
+  if (kind === "pin") {
+    return (
+      <svg className="cue-svg" viewBox="0 0 24 16" aria-hidden="true">
+        <line x1="8" y1="8" x2="21" y2="4" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="8" cy="8" r="4.5" fill="var(--accent)" />
+      </svg>
+    );
+  }
+  if (kind === "bar") {
+    return (
+      <svg className="cue-svg" viewBox="0 0 24 16" aria-hidden="true">
+        <rect x="2" y="3" width="18" height="4" rx="1" fill="var(--accent)" />
+        <rect x="2" y="9" width="7" height="4" rx="1" fill="var(--text-muted)" />
+      </svg>
+    );
+  }
+  if (kind === "site") {
+    return (
+      <svg className="cue-svg" viewBox="0 0 20 16" aria-hidden="true">
+        <rect x="3" y="2" width="12" height="12" rx="2" fill="var(--bg-elevated)" stroke="var(--accent-intel)" strokeWidth="1.5" />
+        <text x="9" y="11" textAnchor="middle" fontSize="8" fill="var(--text-primary)" fontWeight="700">S1</text>
+      </svg>
+    );
+  }
+  if (kind === "new") {
+    return (
+      <svg className="cue-svg" viewBox="0 0 18 16" aria-hidden="true">
+        <circle cx="9" cy="8" r="5" fill="var(--signal-new)" />
+      </svg>
+    );
+  }
+  if (kind === "drop") {
+    return (
+      <svg className="cue-svg" viewBox="0 0 18 16" aria-hidden="true">
+        <circle cx="9" cy="8" r="5" fill="none" stroke="var(--signal-dropped)" strokeWidth="2" strokeDasharray="3 2" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="cue-svg" viewBox="0 0 18 16" aria-hidden="true">
+      <circle cx="9" cy="8" r="6" fill="none" stroke="var(--accent-intel)" strokeWidth="1.5" />
+      <text x="9" y="11" textAnchor="middle" fontSize="9" fill="var(--accent-intel)" fontWeight="700">?</text>
+    </svg>
+  );
+}
+
+export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={onClose}>
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <div>
+            <h2 id="guide-title">How to read PreRead</h2>
+            <p className="modal-sub">Pre-match utility scouting built for fast VOD prep.</p>
+          </div>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+
+        <div className="guide-grid">
+          <div className="guide-block">
+            <div className="guide-diagram">
+              <svg viewBox="0 0 120 52" aria-hidden="true">
+                <rect x="6" y="6" width="108" height="40" rx="4" fill="#0D1117" stroke="#263142" />
+                <line x1="34" y1="32" x2="82" y2="16" stroke="#FF4655" strokeWidth="2.5" strokeDasharray="4 2" />
+                <polygon points="86,15 77,14 80,21" fill="#FF4655" />
+                <circle cx="34" cy="32" r="8" fill="#2ED598" stroke="#0D1117" strokeWidth="2" />
+                <text x="34" y="35" textAnchor="middle" fontSize="9" fill="#0D1117" fontWeight="700">1</text>
+              </svg>
+            </div>
+            <h3>Rehearsed placements</h3>
+            <p>
+              Finds spots where an opponent stops, aims the same direction, and repeats the ability across at least 2 games.
+              Spots every team uses are hidden by default so unique team habits rise to the top.
+            </p>
+          </div>
+
+          <div className="guide-block">
+            <div className="guide-diagram">
+              <svg viewBox="0 0 120 52" aria-hidden="true">
+                <rect x="6" y="6" width="108" height="40" rx="4" fill="#0D1117" stroke="#263142" />
+                <rect x="18" y="16" width="18" height="18" rx="3" fill="#1C2431" stroke="#2CC8E8" strokeWidth="1.5" />
+                <text x="27" y="28" textAnchor="middle" fontSize="9" fill="#ECEFF4" fontWeight="700">S1</text>
+                <line x1="40" y1="25" x2="76" y2="30" stroke="#2CC8E8" strokeWidth="1.5" strokeDasharray="3 2" />
+                <circle cx="82" cy="31" r="7" fill="#2CC8E8" />
+                <text x="82" y="34" textAnchor="middle" fontSize="8" fill="#0D1117" fontWeight="700">1</text>
+              </svg>
+            </div>
+            <h3>Last 10 to 20 seconds</h3>
+            <p>
+              Shows which casts appeared just before past attacks reached each site. Only displays rows when a held-out test
+              confirms real lift over the map and team base rates.
+            </p>
+          </div>
+
+          <div className="guide-block">
+            <div className="guide-diagram">
+              <svg viewBox="0 0 120 52" aria-hidden="true">
+                <rect x="6" y="6" width="108" height="40" rx="4" fill="#0D1117" stroke="#263142" />
+                <circle cx="38" cy="26" r="8" fill="#2ED598" />
+                <text x="38" y="42" textAnchor="middle" fontSize="8" fill="#2ED598">New</text>
+                <circle cx="82" cy="26" r="8" fill="none" stroke="#FF6B6B" strokeWidth="2.5" strokeDasharray="3 2" />
+                <text x="82" y="42" textAnchor="middle" fontSize="8" fill="#FF6B6B">Dropped</text>
+              </svg>
+            </div>
+            <h3>Change Radar and Mirror</h3>
+            <p>
+              Compares two tournament splits to surface brand-new or abandoned setups. Switch to Mirror on Cloud9 to view
+              the exact same scout sheet an opponent sees about Cloud9.
+            </p>
+          </div>
+        </div>
+
+        <div className="guide-badges">
+          <h3>Data limits and badges</h3>
+          <dl className="guide-dl">
+            <div>
+              <dt>Reliable / Early signal</dt>
+              <dd>{BADGE_TIPS.reliable} Early signal means 2 games.</dd>
+            </div>
+            <div>
+              <dt>Landing: aim only / estimated</dt>
+              <dd>{BADGE_TIPS.aimOnly}</dd>
+            </div>
+            <div>
+              <dt>Cast position only</dt>
+              <dd>{BADGE_TIPS.castOnly}</dd>
+            </div>
+            <div>
+              <dt>1 Hz positions (VCT 2025)</dt>
+              <dd>{BADGE_TIPS.lowRate}</dd>
+            </div>
+            <div>
+              <dt>Window too thin</dt>
+              <dd>{BADGE_TIPS.windowThin}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
+}

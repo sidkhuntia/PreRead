@@ -1,101 +1,372 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { resolveAgent, ROLE_COLORS, type AgentCatalog } from "../agents";
 import { loadInterpret, type Interpret, type TellItem } from "../api";
 import { pct } from "../format";
-import { MapView } from "./MapView";
+import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
+import { ComparisonBar } from "./ComparisonBar";
+import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
+import { MapView, type MapHoverInfo } from "./MapView";
 
 const nf = (x: number) => x.toFixed(2);
 
-export function InterpretTab({ map, team, outline, lowRate }: { map: string; team: string; outline: string | null; lowRate?: boolean }) {
+function liftMultiple(siteRate: number, otherRate: number): string {
+  if (otherRate <= 0.005) return `${pct(siteRate)} on site`;
+  const ratio = siteRate / otherRate;
+  return `${ratio.toFixed(1)}x more likely`;
+}
+
+export function InterpretTab({
+  map,
+  team,
+  outline,
+  lowRate,
+  catalog,
+}: {
+  map: string;
+  team: string;
+  outline: string | null;
+  lowRate?: boolean;
+  catalog: AgentCatalog;
+}) {
   const [data, setData] = useState<Interpret | null>(null);
   const [sel, setSel] = useState<number>(0);
+  const [hovered, setHovered] = useState<number | null>(null);
   const [site, setSite] = useState(1);
   const [showAll, setShowAll] = useState(false);
-  useEffect(() => { setData(null); setSel(0); setSite(1); loadInterpret(map, team).then(setData); }, [map, team]);
 
-  if (!data) return <p className="empty pad">Loading what appeared before each site hit on this map.</p>;
-  if (data.status !== "ok") return <p className="empty pad">Not enough planted rounds on this map ({data.rounds}) to say anything.</p>;
+  useEffect(() => {
+    setData(null);
+    setSel(0);
+    setHovered(null);
+    setSite(1);
+    loadInterpret(map, team).then(setData);
+  }, [map, team]);
 
-  const reliable = !!data.reliable;
-  const items = data.evidence ?? [];
-  const visible = (reliable || showAll ? items : []).filter((e) => e.site === site);
+  const reliable = !!data?.reliable;
+  const items = data?.evidence ?? [];
+  const visible = useMemo(
+    () => (reliable || showAll ? items : []).filter((e) => e.site === site),
+    [items, reliable, showAll, site],
+  );
   const current = visible[sel] ?? visible[0] ?? null;
+  const hoveredItem = hovered !== null ? visible[hovered] ?? null : null;
+  const activeSiteObj = data?.sites?.find((s) => s.site === site) ?? null;
+  const totalSiteRounds = (data?.sites ?? []).reduce((acc, s) => acc + s.rounds, 0);
+
+  if (!data) return <p className="empty-state">Loading pre-execute utility tells for this map...</p>;
+  if (data.status !== "ok") {
+    return <p className="empty-state">Not enough planted rounds on this map ({data.rounds}) to evaluate pre-execute tells.</p>;
+  }
+
   const g = data.gain;
+  const topTell = visible[0] ?? null;
+  const hoverHud: MapHoverInfo | null = hoveredItem
+    ? {
+        agent: hoveredItem.agentName,
+        ability: hoveredItem.abilityName,
+        title: `${hoveredItem.agentName} ${hoveredItem.abilityName}`,
+        subtitle: `${hoveredItem.side === "attacker" ? "Attackers" : "Defenders"} · 10 to 20s before Site ${hoveredItem.site}`,
+        metric: `${pct(hoveredItem.rateAtSite)} vs ${pct(hoveredItem.rateElsewhere)}`,
+      }
+    : null;
 
   return (
-    <main className="layout">
-      <MapView outline={outline} note="Numbered squares are site centres. Circles show where the utility was cast.">
-        {data.sites?.map((s) => (
-          <g key={s.site} className="site"><rect x={s.mx - 3} y={s.my - 3} width="6" height="6" rx="1" /><text x={s.mx} y={s.my + 1.2} textAnchor="middle">{s.site}</text></g>
-        ))}
-        {visible.map((e, i) => (
-          <g key={i} className={e === current ? "tell on" : "tell"} onClick={() => setSel(i)} tabIndex={0} role="button"
-             aria-label={`${e.agentName} ${e.abilityName}`} onKeyDown={(k) => k.key === "Enter" && setSel(i)}>
-            <circle cx={e.mx} cy={e.my} r="2.6" /><text x={e.mx} y={e.my + 1.1} textAnchor="middle">{i + 1}</text>
-          </g>
-        ))}
-      </MapView>
-
-      <section className="list" aria-label="What appeared before each site">
-        <h2>What appeared in the last 10 to 20 seconds</h2>
-        {data.synthetic && <p><span className="badge">Synthetic demo data</span></p>}
-        <p className="lede">Before the attack reached the site, in {data.rounds.toLocaleString()} planted rounds across {data.games} games on this map. This is what showed up in past rounds. It is not a warning that works live.</p>
-        {reliable ? (
-          <p className="verdict ok">Held-out check passed: the window beats the map's usual site split by {nf(g!.gainMap)} (interval {nf(g!.ciMap[0])} to {nf(g!.ciMap[1])}) and the team's own split by {nf(g!.gainTeam)} (interval {nf(g!.ciTeam[0])} to {nf(g!.ciTeam[1])}), in log-loss per round.</p>
-        ) : (
-          <>
-            <p className="verdict">No reliable tell on this map.{g ? ` The window adds ${nf(g.gainMap)} over the map's usual site split (interval ${nf(g.ciMap[0])} to ${nf(g.ciMap[1])}), below the bar of 0.03 with an interval above zero.` : ""}</p>
-            <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show the raw counts anyway</label>
-          </>
-        )}
-        <div role="group" aria-label="Site" className="segmented sites">
-          {data.sites?.map((x) => <button key={x.site} aria-pressed={site === x.site} onClick={() => { setSite(x.site); setSel(0); }}>Site {x.site} ({x.rounds})</button>)}
+    <div className="tab-body">
+      <section className="insight-strip" aria-label="Pre-execute signal summary">
+        <div className="insight-card">
+          <div className="insight-label">
+            <span>Map signal test</span>
+            <InfoTip
+              align="left"
+              tip={
+                g
+                  ? `Held-out 5-fold check: beats map base rate by +${nf(g.gainMap)} nats (95% CI ${nf(g.ciMap[0])} to ${nf(g.ciMap[1])}) and team base rate by +${nf(g.gainTeam)} (CI ${nf(g.ciTeam[0])} to ${nf(g.ciTeam[1])}). Pass bar: >= 0.03 with CI above zero.`
+                  : "Held-out check verifies whether casts 10 to 20s before site contact predict the target site better than base rates."
+              }
+            />
+          </div>
+          <div className="insight-value-row">
+            <span className={`status-pill ${reliable ? "status-ok" : "status-warn"}`}>
+              {reliable ? "Reliable signal" : "No reliable tell"}
+            </span>
+            {g && <span className="insight-meta">+{nf(g.gainMap)} gain</span>}
+          </div>
         </div>
-        <ul>
-          {visible.map((e, i) => <TellRow key={i} n={i + 1} e={e} on={e === current} onClick={() => setSel(i)} />)}
-        </ul>
+
+        <div className="insight-card">
+          <div className="insight-label">
+            <span>Strongest tell for Site {site}</span>
+            <InfoTip
+              align="center"
+              tip="Utility with the biggest separation between rounds hitting this site versus rounds hitting other sites."
+            />
+          </div>
+          {topTell ? (
+            <button type="button" className="insight-spotlight" onClick={() => setSel(0)}>
+              <AgentPortrait catalog={catalog} agentName={topTell.agentName} size="xs" />
+              <span className="spotlight-text">
+                <strong>{topTell.agentName} {topTell.abilityName}</strong>
+                <span>{liftMultiple(topTell.rateAtSite, topTell.rateElsewhere)}</span>
+              </span>
+            </button>
+          ) : (
+            <div className="insight-value-row">
+              <span className="insight-muted">None above threshold</span>
+            </div>
+          )}
+        </div>
+
+        <div className="insight-card">
+          <div className="insight-label">
+            <span>Evidence sample</span>
+            <InfoTip align="right" tip={BADGE_TIPS.pastRounds} />
+          </div>
+          <div className="insight-value-row">
+            <strong className="insight-num">{data.rounds.toLocaleString()}</strong>
+            <span className="insight-meta">planted rounds · {data.games ?? 0} games</span>
+          </div>
+        </div>
       </section>
 
-      <aside className="evidence" aria-label="Evidence">
-        {current ? <TellDetail e={current} lowRate={lowRate} /> : <p className="empty">Nothing to show for this site.</p>}
-      </aside>
-    </main>
-  );
-}
+      {!reliable && (
+        <div className="notice-banner tone-warn">
+          <div>
+            <strong>No reliable pre-execute tell on this map.</strong>{" "}
+            {g
+              ? `Held-out lift is ${nf(g.gainMap)} over the map split (below the 0.03 threshold with CI above zero).`
+              : "Held-out check did not clear the reliability bar."}
+          </div>
+          <label className="inline-check">
+            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+            Show raw counts anyway
+          </label>
+        </div>
+      )}
 
-function TellRow({ n, e, on, onClick }: { n: number; e: TellItem; on: boolean; onClick: () => void }) {
-  return (
-    <li>
-      <button className={on ? "row on" : "row"} onClick={onClick}>
-        <span className="num">{n}</span>
-        <span className="rowtext">
-          <strong>{e.agentName} {e.abilityName}</strong>
-          <small>{e.side === "attacker" ? "Attackers" : "Defenders"}: {pct(e.rateAtSite)} of attacks on this site, {pct(e.rateElsewhere)} elsewhere</small>
+      <div className="site-bar" role="group" aria-label="Target plant site">
+        <span className="site-bar-label">
+          Attacked site
+          <InfoTip align="left" tip="Sites are numbered in map screen order from clustered spike plant positions, never guessed A/B/C labels." />
         </span>
-      </button>
-    </li>
+        <div className="site-pills">
+          {data.sites?.map((x) => {
+            const share = totalSiteRounds ? Math.round((x.rounds / totalSiteRounds) * 100) : 0;
+            return (
+              <button
+                key={x.site}
+                type="button"
+                className={`site-pill ${site === x.site ? "active" : ""}`}
+                aria-pressed={site === x.site}
+                onClick={() => {
+                  setSite(x.site);
+                  setSel(0);
+                }}
+              >
+                <span className="site-pill-top">
+                  <strong>Site {x.site}</strong>
+                  <span>{x.rounds.toLocaleString()} rounds ({share}%)</span>
+                </span>
+                <span className="site-pill-track" aria-hidden="true">
+                  <span style={{ width: `${share}%` }} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <main className="workspace">
+        <MapView
+          outline={outline}
+          sites={data.sites}
+          activeSite={site}
+          focusPoint={current ? { x: current.mx, y: current.my } : null}
+          hoverInfo={hoverHud}
+          catalog={catalog}
+          note="Squares mark plant sites. Dashed line links selected cast zone to the attacked site."
+          legend={
+            <>
+              <span className="legend-item">
+                <span className="legend-square" /> Site centre
+              </span>
+              {(["Controller", "Sentinel", "Initiator", "Duelist"] as const).map((role) => (
+                <span key={role} className="legend-item">
+                  <span className="legend-dot" style={{ background: ROLE_COLORS[role] }} /> {role}
+                </span>
+              ))}
+            </>
+          }
+        >
+          {/* Sightline connecting the selected or hovered cast zone to the target site */}
+          {activeSiteObj && (hoveredItem || current) && (
+            <line
+              className="tell-link-line"
+              x1={(hoveredItem ?? current)!.mx}
+              y1={(hoveredItem ?? current)!.my}
+              x2={activeSiteObj.mx}
+              y2={activeSiteObj.my}
+            />
+          )}
+
+          {visible
+            .map((e, i) => ({ e, i }))
+            .sort((a, b) => {
+              const pa = hovered === a.i ? 2 : a.e === current ? 1 : 0;
+              const pb = hovered === b.i ? 2 : b.e === current ? 1 : 0;
+              return pa - pb;
+            })
+            .map(({ e, i }) => {
+              const isSelected = e === current;
+              const isHovered = hovered === i;
+              const agentMeta = resolveAgent(catalog, e.agentName);
+              return (
+                <g
+                  key={`${e.feature}-${i}`}
+                  className={`map-pin ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
+                  onClick={() => setSel(i)}
+                  onMouseEnter={() => setHovered(i)}
+                  onMouseLeave={() => setHovered(null)}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`Tell ${i + 1}: ${e.agentName} ${e.abilityName}`}
+                  onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && setSel(i)}
+                >
+                  {(isSelected || isHovered) && <circle className="pin-halo" cx={e.mx} cy={e.my} r={5.4} stroke={agentMeta.color} />}
+                  <circle
+                    className="pin-dot"
+                    cx={e.mx}
+                    cy={e.my}
+                    r={isSelected ? 3.5 : 2.8}
+                    fill={agentMeta.color}
+                  />
+                  <text className="pin-num" x={e.mx} y={e.my + 1.05} textAnchor="middle">
+                    {i + 1}
+                  </text>
+                </g>
+              );
+            })}
+        </MapView>
+
+        <section className="playbook" aria-label="Pre-execute utility tells">
+          <div className="panel-head">
+            <h2>Tells before Site {site}</h2>
+            <span className="panel-count">{visible.length} found</span>
+          </div>
+          {data.synthetic && (
+            <div className="inline-synth">
+              <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />
+            </div>
+          )}
+          <ul className="playbook-list">
+            {visible.map((e, i) => {
+              const isSelected = e === current;
+              const isHovered = hovered === i;
+              return (
+                <li key={`${e.feature}-${i}`}>
+                  <button
+                    type="button"
+                    className={`play-row ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
+                    onClick={() => setSel(i)}
+                    onMouseEnter={() => setHovered(i)}
+                    onMouseLeave={() => setHovered(null)}
+                  >
+                    <span className="row-index">{i + 1}</span>
+                    <AgentPortrait catalog={catalog} agentName={e.agentName} size="sm" />
+                    <span className="row-main">
+                      <span className="row-title-line">
+                        <strong>{e.agentName} {e.abilityName}</strong>
+                        <AbilityChip catalog={catalog} agentName={e.agentName} abilityName={e.abilityName} interactive={false} />
+                      </span>
+                      <span className="row-meta">
+                        {e.side === "attacker" ? "Attackers" : "Defenders"} · {pct(e.rateAtSite)} on Site {site} vs {pct(e.rateElsewhere)} elsewhere
+                      </span>
+                    </span>
+                    <span className="row-stat">
+                      <strong className="stat-lift">{liftMultiple(e.rateAtSite, e.rateElsewhere).replace(" more likely", "")}</strong>
+                      <small>{e.withUtility} rounds</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {visible.length === 0 && (
+              <li className="empty-list">No utility tells passed the reliability filter for Site {site}.</li>
+            )}
+          </ul>
+        </section>
+
+        <aside className="inspector" aria-label="Tell evidence">
+          {current ? (
+            <TellDetail e={current} lowRate={lowRate} catalog={catalog} />
+          ) : (
+            <p className="empty-list">Select a utility tell to inspect site lift and team comparison.</p>
+          )}
+        </aside>
+      </main>
+    </div>
   );
 }
 
-function TellDetail({ e, lowRate }: { e: TellItem; lowRate?: boolean }) {
+function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; catalog: AgentCatalog }) {
   const t = e.team;
   return (
-    <>
-      <h2>{e.agentName} {e.abilityName}</h2>
-      <p>Seen {e.withUtility} times in {e.roundsAtSite} rounds that ended on site {e.site} ({pct(e.rateAtSite)}), against {e.withUtilityElsewhere} in {e.roundsElsewhere} rounds that ended elsewhere ({pct(e.rateElsewhere)}). Window: 10 to 20 seconds before the attack reached the site.</p>
-      <h3>This team vs the league</h3>
-      {t && t.teamRounds > 0 ? (
-        <>
-          <div className="bar"><span className="team" style={{ width: pct(t.teamRate ?? 0) }} /><em>Team {pct(t.teamRate ?? 0)}</em></div>
-          <div className="bar"><span className="league" style={{ width: pct(e.rateAtSite) }} /><em>League {pct(e.rateAtSite)}</em></div>
-          <p className="note">{t.teamWith} of {t.teamRounds} of this team's attacks on site {e.site}, across {t.games} games.{t.interval ? ` Interval ${pct(t.interval[0])} to ${pct(t.interval[1])}.` : ""}</p>
-          {t.thin && <span className="badge">Window too thin: fewer than 8 rounds</span>}
-        </>
-      ) : <p className="empty">This team has no recorded attacks on site {e.site} on this map.</p>}
-      <div className="badges">
-        <span className="badge">Cast position only</span>
-        <span className="badge">Past rounds, not a live warning</span>
-        {lowRate && <span className="badge">1 Hz positions (VCT 2025)</span>}
+    <div className="inspector-body">
+      <div className="inspector-hero">
+        <AgentPortrait catalog={catalog} agentName={e.agentName} size="lg" />
+        <div className="inspector-titles">
+          <div className="inspector-kicker">
+            <RolePill catalog={catalog} agentName={e.agentName} />
+            <span className="timing-tag">{e.side === "attacker" ? "Attacker utility" : "Defender utility"}</span>
+          </div>
+          <h2>{e.agentName} {e.abilityName}</h2>
+          <AbilityChip catalog={catalog} agentName={e.agentName} abilityName={e.abilityName} showText />
+        </div>
       </div>
-    </>
+
+      <p className="coach-sentence">
+        Appeared in <strong>{e.withUtility} of {e.roundsAtSite}</strong> attacks on Site {e.site} ({pct(e.rateAtSite)}),
+        compared with <strong>{e.withUtilityElsewhere} of {e.roundsElsewhere}</strong> attacks on other sites ({pct(e.rateElsewhere)})
+        in the 10 to 20 second window before site contact.
+      </p>
+
+      <ComparisonBar
+        primaryLabel={`Before Site ${e.site}`}
+        primaryRate={e.rateAtSite}
+        primaryDetail={`${e.withUtility}/${e.roundsAtSite}`}
+        baselineLabel="Before other sites"
+        baselineRate={e.rateElsewhere}
+        baselineDetail={`${e.withUtilityElsewhere}/${e.roundsElsewhere}`}
+      />
+
+      {t && t.teamRounds > 0 ? (
+        <div className="inspector-section">
+          <ComparisonBar
+            primaryLabel="This team on Site"
+            primaryRate={t.teamRate ?? 0}
+            primaryDetail={`${t.teamWith}/${t.teamRounds} rounds, ${t.games} games`}
+            primaryInterval={t.interval}
+            baselineLabel="League on Site"
+            baselineRate={e.rateAtSite}
+            baselineDetail={`${e.withUtility}/${e.roundsAtSite}`}
+          />
+          {t.thin && (
+            <div className="badge-row">
+              <LimitBadge label="Window too thin: fewer than 8 rounds" tip={BADGE_TIPS.windowThin} tone="warn" />
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="muted-note">This team has no recorded attacks hitting Site {e.site} on this map.</p>
+      )}
+
+      <div className="inspector-section">
+        <h3>Data scope and limits</h3>
+        <div className="badge-row">
+          <LimitBadge label="Cast position only" tip={BADGE_TIPS.castOnly} />
+          <LimitBadge label="Past rounds, not a live warning" tip={BADGE_TIPS.pastRounds} tone="info" />
+          {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
+        </div>
+      </div>
+    </div>
   );
 }

@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-11 (UI revamp)
+- Complete UI revamp into a commercial tactical dark theme (obsidian/gunmetal surfaces, Rajdhani + Plus Jakarta Sans, crimson Scout mode and Cloud9 cyan Mirror mode, Riot non-endorsement footer).
+- Enriched all views with live `valorant-api.com/v1/agents` agent portraits, role pills, ability icons, and sanitized hoverable ability descriptions (with offline role-color fallback and zero committed Riot art).
+- Upgraded the tactical map (`MapView`): SVG perimeter-only blueprint outline, `S1/S2/S3` site landmarks across all tabs, directional aim rays and pitch readouts from backend 3D `aim` vectors, `Focus spot` zoom controls, z-order pin elevation, and a floating hover HUD synced with the list.
+- Added guided visual comprehension without prose walls: dismissible visual quick-cue ribbon, interactive `Guide` modal with diagrams and badge reference, hover/focus tooltips on every data-limit badge and metric, Wilson confidence-interval whiskers on comparison bars, top scouting read summary cards, agent and status filter chips, URL filter persistence, auto-selection on Change Radar, and game-grouped rounds to watch.
+- Added unit tests for agent catalog normalization/fallback (`web/src/agents.test.ts`) and aim projection/helpers (`web/src/aim.test.ts`), and refreshed aggregate screenshots in `docs/screens/`.
+
 ## 2026-12-11
 - Added the web build and synthetic demo fallback tests to GitHub Actions.
 - Recorded the Python dependency lockfile and JetBrains project configuration.

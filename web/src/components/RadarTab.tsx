@@ -1,24 +1,49 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { AgentCatalog } from "../agents";
+import { aimRayEndpoint } from "../aim";
 import { loadRadar, loadWindows, type Radar, type RadarItem, type WindowCount, type WindowOpt } from "../api";
 import { pct } from "../format";
-import { MapView } from "./MapView";
+import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
+import { ComparisonBar } from "./ComparisonBar";
+import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
+import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
-const SECTIONS: { status: RadarItem["status"]; title: string; empty: string }[] = [
-  { status: "new", title: "New in the current window", empty: "Nothing new." },
-  { status: "dropped", title: "Dropped since the reference window", empty: "Nothing dropped." },
-  { status: "more", title: "Used more often", empty: "" },
-  { status: "less", title: "Used less often", empty: "" },
-];
+type ChangeFilter = "all" | "new" | "dropped" | "more" | "less";
 
-const count = (w: WindowCount) => `${w.rounds} of ${w.teamRounds} rounds (${w.rate === null ? "n/a" : pct(w.rate)})`;
+const STATUS_META: Record<Exclude<RadarItem["status"], "kept">, { label: string; color: string; short: string; empty: string }> = {
+  new: { label: "New this window", color: "#2ED598", short: "New", empty: "Nothing new." },
+  dropped: { label: "Dropped since reference", color: "#FF6B6B", short: "Dropped", empty: "Nothing dropped." },
+  more: { label: "Used more often", color: "#2CC8E8", short: "More", empty: "No clear increase." },
+  less: { label: "Used less often", color: "#F2B544", short: "Less", empty: "No clear drop." },
+};
 
-export function RadarTab({ team, map, side, outline, lowRate }: { lowRate?: boolean; team: string; map: string; side: "attack" | "defense"; outline: string | null }) {
+const shortCount = (w: WindowCount) => `${w.rounds}/${w.teamRounds} (${w.rate === null ? "n/a" : pct(w.rate)})`;
+
+export function RadarTab({
+  team,
+  map,
+  side,
+  outline,
+  lowRate,
+  catalog,
+  sites,
+}: {
+  lowRate?: boolean;
+  team: string;
+  map: string;
+  side: "attack" | "defense";
+  outline: string | null;
+  catalog: AgentCatalog;
+  sites?: MapSiteMarker[];
+}) {
   const [wins, setWins] = useState<WindowOpt[]>([]);
   const [ref, setRef] = useState("");
   const [cur, setCur] = useState("");
   const [data, setData] = useState<Radar | null>(null);
   const [sel, setSel] = useState<RadarItem | null>(null);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [hovered, setHovered] = useState<RadarItem | null>(null);
+  const [filter, setFilter] = useState<ChangeFilter>("all");
+  const [showAllRows, setShowAllRows] = useState(false);
 
   useEffect(() => {
     loadWindows(team, map).then((w) => {
@@ -28,104 +53,374 @@ export function RadarTab({ team, map, side, outline, lowRate }: { lowRate?: bool
       setRef(list.length > 1 ? list[list.length - 2].id : "");
     });
   }, [team, map]);
+
   useEffect(() => {
-    setData(null); setSel(null);
-    if (ref && cur) loadRadar(team, map, side, ref, cur).then(setData);
+    setData(null);
+    setSel(null);
+    setHovered(null);
+    setFilter("all");
+    setShowAllRows(false);
+    if (ref && cur) {
+      loadRadar(team, map, side, ref, cur).then((res) => {
+        setData(res);
+        const firstChanged = res.items.find((i) => i.status !== "kept") ?? null;
+        setSel(firstChanged);
+      });
+    }
   }, [team, map, side, ref, cur]);
 
-  if (wins.length < 2) return <p className="empty pad">This team needs games in at least two events on this map to compare windows.</p>;
-  const shown = (data?.items ?? []).filter((i) => i.status !== "kept");
-  const kept = (data?.items ?? []).length - shown.length;
+  const changed = useMemo(() => (data?.items ?? []).filter((i) => i.status !== "kept"), [data]);
+  const kept = (data?.items ?? []).length - changed.length;
+  const counts = useMemo(() => {
+    const c = { new: 0, dropped: 0, more: 0, less: 0 };
+    for (const item of changed) {
+      if (item.status !== "kept") c[item.status] += 1;
+    }
+    return c;
+  }, [changed]);
+
+  const filtered = useMemo(
+    () => (filter === "all" ? changed : changed.filter((i) => i.status === filter)),
+    [changed, filter],
+  );
+
+  // Keep a valid item selected whenever filter changes.
+  const active = sel && filtered.includes(sel) ? sel : filtered[0] ?? null;
+  const visibleRows = showAllRows ? filtered : filtered.slice(0, 14);
+
+  if (wins.length < 2) {
+    return (
+      <p className="empty-state">
+        This team needs games in at least two tournament splits on this map to compare windows.
+      </p>
+    );
+  }
+
+  const hoverHud: MapHoverInfo | null = hovered
+    ? {
+        agent: hovered.agentName,
+        ability: hovered.abilityName,
+        title: `${hovered.agentName} ${hovered.abilityName}`,
+        subtitle: `${STATUS_META[hovered.status as Exclude<RadarItem["status"], "kept">]?.short ?? hovered.status} · Ref ${shortCount(hovered.ref)}`,
+        metric: `Now ${shortCount(hovered.cur)}`,
+      }
+    : null;
 
   return (
-    <>
-      <section className="filters sub" aria-label="Windows">
-        <label>Reference window
+    <div className="tab-body">
+      <section className="window-bar" aria-label="Comparison windows">
+        <label className="filter-field">
+          <span>Reference split (before)</span>
           <select value={ref} onChange={(e) => setRef(e.target.value)}>
-            {wins.map((w) => <option key={w.id} value={w.id}>{w.id} ({w.games} games)</option>)}
+            {wins.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.id} ({w.games} games)
+              </option>
+            ))}
           </select>
         </label>
-        <label>Current window
+        <span className="window-arrow" aria-hidden="true">to</span>
+        <label className="filter-field">
+          <span>Current split (after)</span>
           <select value={cur} onChange={(e) => setCur(e.target.value)}>
-            {wins.map((w) => <option key={w.id} value={w.id}>{w.id} ({w.games} games)</option>)}
+            {wins.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.id} ({w.games} games)
+              </option>
+            ))}
           </select>
         </label>
+        {data && (
+          <div className="window-sample">
+            <span>
+              Ref: <strong>{data.reference.rounds}</strong> rounds ({data.reference.games}g)
+            </span>
+            <span>
+              Current: <strong>{data.current.rounds}</strong> rounds ({data.current.games}g)
+            </span>
+          </div>
+        )}
       </section>
-      <main className="layout">
-        <MapView outline={outline} note="Filled circles are new, rings are dropped.">
-          {shown.map((i, n) => (
-            <g key={n} className={`radar ${i.status} ${i === sel ? "on" : ""}`} onClick={() => setSel(i)} tabIndex={0} role="button"
-               aria-label={`${i.status}: ${i.agentName} ${i.abilityName}`} onKeyDown={(k) => k.key === "Enter" && setSel(i)}>
-              <circle cx={i.mx} cy={i.my} r="2.6" />
-            </g>
+
+      {data && (
+        <section className="radar-filters" role="group" aria-label="Filter changes by status">
+          <button
+            type="button"
+            className={`radar-chip ${filter === "all" ? "active" : ""}`}
+            onClick={() => setFilter("all")}
+          >
+            <span>All changes</span>
+            <strong>{changed.length}</strong>
+          </button>
+          {(["new", "dropped", "more", "less"] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`radar-chip tone-${st} ${filter === st ? "active" : ""}`}
+              onClick={() => setFilter(st)}
+            >
+              <span className="radar-dot" style={{ background: st === "new" || st === "more" ? STATUS_META[st].color : "transparent", borderColor: STATUS_META[st].color }} />
+              <span>{STATUS_META[st].short}</span>
+              <strong>{counts[st]}</strong>
+            </button>
           ))}
+          <span className="kept-summary">
+            {kept} unchanged
+            <InfoTip align="right" tip="Rehearsed placements that appeared in both windows with overlapping confidence intervals." />
+          </span>
+        </section>
+      )}
+
+      {data?.tooThin && (
+        <div className="notice-banner tone-warn">
+          <div>
+            <strong>Window too thin:</strong> under 40 rounds or under 3 games in at least one window. Treat every row as a lead to verify on VOD.
+            {data.reason ? ` ${data.reason}` : ""}
+          </div>
+        </div>
+      )}
+
+      <main className="workspace">
+        <MapView
+          outline={outline}
+          sites={sites}
+          focusPoint={active ? { x: active.mx, y: active.my } : null}
+          hoverInfo={hoverHud}
+          catalog={catalog}
+          note="Solid pins are new or rising setups; dashed rings are dropped or declining."
+          legend={
+            <>
+              <span className="legend-item">
+                <span className="legend-dot" style={{ background: "#2ED598" }} /> New
+              </span>
+              <span className="legend-item">
+                <span className="legend-ring" style={{ borderColor: "#FF6B6B" }} /> Dropped
+              </span>
+              <span className="legend-item">
+                <span className="legend-dot" style={{ background: "#2CC8E8" }} /> More
+              </span>
+              <span className="legend-item">
+                <span className="legend-ring" style={{ borderColor: "#F2B544" }} /> Less
+              </span>
+            </>
+          }
+        >
+          {/* Aim rays layer */}
+          {filtered.map((item, idx) => {
+            const ray = aimRayEndpoint(item.mx, item.my, item.aim, item === active || item === hovered ? 14 : 8);
+            if (!ray) return null;
+            const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
+            const isEmphasized = item === active || item === hovered;
+            return (
+              <line
+                key={`ray-${idx}`}
+                x1={item.mx}
+                y1={item.my}
+                x2={ray.x2}
+                y2={ray.y2}
+                stroke={meta.color}
+                strokeWidth={isEmphasized ? 0.9 : 0.45}
+                strokeDasharray={item.status === "dropped" || item.status === "less" ? "1.6 1.2" : undefined}
+                opacity={isEmphasized ? 0.95 : 0.35}
+                strokeLinecap="round"
+                pointerEvents="none"
+              />
+            );
+          })}
+
+          {filtered
+            .map((item, idx) => ({ item, idx }))
+            .sort((a, b) => {
+              const pa = a.item === hovered ? 2 : a.item === active ? 1 : 0;
+              const pb = b.item === hovered ? 2 : b.item === active ? 1 : 0;
+              return pa - pb;
+            })
+            .map(({ item, idx }) => {
+              const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
+              const isSelected = item === active;
+              const isHovered = item === hovered;
+              const filled = item.status === "new" || item.status === "more";
+              return (
+                <g
+                  key={`rpin-${idx}`}
+                  className={`map-pin ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
+                  onClick={() => setSel(item)}
+                  onMouseEnter={() => setHovered(item)}
+                  onMouseLeave={() => setHovered(null)}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${idx + 1}. ${meta.short}: ${item.agentName} ${item.abilityName}`}
+                  onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && setSel(item)}
+                >
+                  {(isSelected || isHovered) && <circle className="pin-halo" cx={item.mx} cy={item.my} r={5.4} stroke={meta.color} />}
+                  <circle
+                    className={filled ? "pin-dot" : "pin-ring"}
+                    cx={item.mx}
+                    cy={item.my}
+                    r={isSelected ? 3.5 : 2.8}
+                    fill={filled ? meta.color : "#0D1117"}
+                    stroke={meta.color}
+                    strokeWidth={filled ? 0.4 : 0.9}
+                    strokeDasharray={filled ? undefined : "1.8 1"}
+                  />
+                  <text
+                    className="pin-num"
+                    x={item.mx}
+                    y={item.my + 1.05}
+                    textAnchor="middle"
+                    fill={filled ? "#0B0F15" : meta.color}
+                  >
+                    {idx + 1}
+                  </text>
+                </g>
+              );
+            })}
         </MapView>
-        <section className="list" aria-label="Changes">
-          <h2>What changed</h2>
-          {data?.synthetic && <p><span className="badge">Synthetic demo data</span></p>}
-          {!data && <p className="empty">Comparing the two windows.</p>}
+
+        <section className="playbook" aria-label="Changed placements">
+          <div className="panel-head">
+            <h2>{filter === "all" ? "What changed" : STATUS_META[filter].label}</h2>
+            <span className="panel-count">{filtered.length} shown</span>
+          </div>
+          {data?.synthetic && (
+            <div className="inline-synth">
+              <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />
+            </div>
+          )}
+          {!data && <p className="empty-list">Comparing splits...</p>}
           {data && (
             <>
-              <p className="lede">
-                Reference: {data.reference.rounds} rounds in {data.reference.games} games. Current: {data.current.rounds} rounds in {data.current.games} games.
-                Based on whether the placement appears at all, with the counts for both windows.
-              </p>
-              {data.tooThin && <p className="verdict">Window too thin: under 40 rounds or under 3 games in one window. Treat every row as a lead, not a finding.{data.reason ? ` ${data.reason}` : ""}</p>}
-              {SECTIONS.map((s) => {
-                const all = shown.filter((i) => i.status === s.status);
-                const rows = open[s.status] ? all : all.slice(0, 8);
-                if (!all.length && !s.empty) return null;
-                return (
-                  <div key={s.status}>
-                    <h3>{s.title} ({all.length})</h3>
-                    <ul>
-                      {rows.map((i, n) => (
-                        <li key={n}>
-                          <button className={i === sel ? "row on" : "row"} onClick={() => setSel(i)}>
-                            <span className="rowtext">
-                              <strong>{i.agentName} {i.abilityName}</strong>
-                              <small>Reference {count(i.ref)}. Current {count(i.cur)}.</small>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                      {!all.length && <li className="empty">{s.empty}</li>}
-                      {all.length > rows.length && <li><button className="link" onClick={() => setOpen({ ...open, [s.status]: true })}>Show all {all.length}</button></li>}
-                    </ul>
-                  </div>
-                );
-              })}
-              <p className="note">{kept} placements appear in both windows at similar rates.</p>
+              <ul className="playbook-list">
+                {visibleRows.map((item, idx) => {
+                  const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
+                  const isSelected = item === active;
+                  const isHovered = item === hovered;
+                  return (
+                    <li key={`${item.ability}-${idx}`}>
+                      <button
+                        type="button"
+                        className={`play-row ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
+                        onClick={() => setSel(item)}
+                        onMouseEnter={() => setHovered(item)}
+                        onMouseLeave={() => setHovered(null)}
+                      >
+                        <span className="row-index">{idx + 1}</span>
+                        <AgentPortrait catalog={catalog} agentName={item.agentName} size="sm" />
+                        <span className="row-main">
+                          <span className="row-title-line">
+                            <strong>{item.agentName} {item.abilityName}</strong>
+                            <AbilityChip catalog={catalog} agentName={item.agentName} abilityName={item.abilityName} interactive={false} />
+                          </span>
+                          <span className="row-meta">
+                            Ref {shortCount(item.ref)} to Now {shortCount(item.cur)}
+                          </span>
+                        </span>
+                        <span className={`radar-tag tone-${item.status}`}>{meta.short}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {filtered.length === 0 && (
+                  <li className="empty-list">
+                    {filter === "all" ? "No new or dropped rehearsed placements between these splits." : STATUS_META[filter].empty}
+                  </li>
+                )}
+              </ul>
+              {filtered.length > visibleRows.length && (
+                <button type="button" className="btn-link" onClick={() => setShowAllRows(true)}>
+                  Show all {filtered.length} changes
+                </button>
+              )}
             </>
           )}
         </section>
-        <aside className="evidence" aria-label="Evidence">
-          {sel ? (
-            <>
-              <h2>{sel.agentName} {sel.abilityName}</h2>
-              <p>
-                {sel.status === "new" && "Rehearsed now. Not seen at this spot and aim in any round of the reference window."}
-                {sel.status === "dropped" && "Rehearsed before. Not seen at this spot and aim in any round of the current window."}
-                {sel.status === "more" && "Used in a clearly larger share of rounds now."}
-                {sel.status === "less" && "Used in a clearly smaller share of rounds now."}
-              </p>
-              <dl className="counts">
-                <div><dt>Reference</dt><dd>{sel.ref.rounds}/{sel.ref.teamRounds}</dd></div>
-                <div><dt>Current</dt><dd>{sel.cur.rounds}/{sel.cur.teamRounds}</dd></div>
-              </dl>
-              <p className="note">
-                Reference {sel.ref.casts} casts in {sel.ref.games} games{sel.ref.interval ? `, interval ${pct(sel.ref.interval[0])} to ${pct(sel.ref.interval[1])}` : ""}.
-                Current {sel.cur.casts} casts in {sel.cur.games} games{sel.cur.interval ? `, interval ${pct(sel.cur.interval[0])} to ${pct(sel.cur.interval[1])}` : ""}.
-              </p>
-              <div className="badges">
-                {sel.thin && <span className="badge">Window too thin</span>}
-                {(lowRate || data?.lowRate) && <span className="badge">1 Hz positions (VCT 2025)</span>}
-                <span className="badge">Cast position only</span>
-              </div>
-            </>
-          ) : <p className="empty">Select a row to see the counts for both windows.</p>}
+
+        <aside className="inspector" aria-label="Change evidence">
+          {active ? (
+            <RadarDetail item={active} lowRate={lowRate || data?.lowRate} catalog={catalog} />
+          ) : (
+            <p className="empty-list">Select a changed placement to compare both splits.</p>
+          )}
         </aside>
       </main>
-    </>
+    </div>
+  );
+}
+
+function RadarDetail({
+  item,
+  lowRate,
+  catalog,
+}: {
+  item: RadarItem;
+  lowRate?: boolean;
+  catalog: AgentCatalog;
+}) {
+  const status = item.status as Exclude<RadarItem["status"], "kept">;
+  const meta = STATUS_META[status];
+  const ray = aimRayEndpoint(item.mx, item.my, item.aim);
+
+  return (
+    <div className="inspector-body">
+      <div className="inspector-hero">
+        <AgentPortrait catalog={catalog} agentName={item.agentName} size="lg" />
+        <div className="inspector-titles">
+          <div className="inspector-kicker">
+            <span className={`radar-tag tone-${status}`}>{meta.short}</span>
+            <RolePill catalog={catalog} agentName={item.agentName} />
+          </div>
+          <h2>{item.agentName} {item.abilityName}</h2>
+          <AbilityChip catalog={catalog} agentName={item.agentName} abilityName={item.abilityName} showText />
+        </div>
+      </div>
+
+      <p className="coach-sentence">
+        {status === "new" && "Rehearsed in the current split, with zero matching casts from this spot and aim in the reference split."}
+        {status === "dropped" && "Rehearsed in the reference split, but not cast from this spot and aim once in the current split."}
+        {status === "more" && "Used in a clearly larger share of rounds now (non-overlapping confidence intervals)."}
+        {status === "less" && "Used in a clearly smaller share of rounds now (non-overlapping confidence intervals)."}
+      </p>
+
+      <dl className="metric-grid">
+        <div className="metric-box">
+          <dt>Reference split</dt>
+          <dd>{item.ref.rounds}/{item.ref.teamRounds}</dd>
+          <span className="metric-sub">{item.ref.casts} casts · {item.ref.games} games</span>
+        </div>
+        <div className="metric-box">
+          <dt>Current split</dt>
+          <dd>{item.cur.rounds}/{item.cur.teamRounds}</dd>
+          <span className="metric-sub">{item.cur.casts} casts · {item.cur.games} games</span>
+        </div>
+        {ray && (
+          <div className="metric-box">
+            <dt>Aim angle</dt>
+            <dd className="metric-sm">{ray.screen.pitchLabel}</dd>
+            <span className="metric-sub">Drawn on map</span>
+          </div>
+        )}
+      </dl>
+
+      <ComparisonBar
+        primaryLabel="Current split"
+        primaryRate={item.cur.rate ?? 0}
+        primaryDetail={`${item.cur.rounds}/${item.cur.teamRounds}`}
+        primaryInterval={item.cur.interval}
+        baselineLabel="Reference split"
+        baselineRate={item.ref.rate ?? 0}
+        baselineDetail={`${item.ref.rounds}/${item.ref.teamRounds}`}
+        baselineInterval={item.ref.interval}
+        tone={status === "new" ? "new" : status === "dropped" ? "dropped" : "primary"}
+      />
+
+      <div className="inspector-section">
+        <h3>Data scope and limits</h3>
+        <div className="badge-row">
+          {item.thin && <LimitBadge label="Window too thin" tip={BADGE_TIPS.windowThin} tone="warn" />}
+          {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
+          <LimitBadge label="Cast position only" tip={BADGE_TIPS.castOnly} />
+        </div>
+      </div>
+    </div>
   );
 }

@@ -2,6 +2,12 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-11 (tactical UI revamp and agent enrichment)
+- **Tactical dark war-room theme with mode-switched accent.** Switched from the light starter shell to an obsidian/gunmetal tactical dark palette (`#0D1117`, `#141A23`, `#1B2330`), Rajdhani display + Plus Jakarta Sans body typography, VALORANT tactical crimson (`#FF4655`) in Scout mode and Cloud9 cyan (`#2CC8E8`) in Mirror mode. Selected rows use tonal fills and full borders, never left-accent stripes. Reason: owner requested a commercial esports/gaming look with clear visual hierarchy.
+- **Runtime agent and ability enrichment via `valorant-api.com/v1/agents`.** Owner requested enriching the UI with agent portraits, role icons/colors, ability icons, and hoverable descriptions fetched live at runtime (cached in session storage, zero Riot images committed to the repo, with offline role-color fallback). Map outlines remain rebuilt from player positions with a clean SVG perimeter filter, and the Riot Games non-endorsement notice is in the footer.
+- **Directional aim rays, site anchors, and map zoom/focus.** Mapped the backend's 3D `aim` vectors into screen-space directional arrows and pitch labels (`High lineup` vs `Level aim`) on both Scout and Change Radar maps, anchored `S1/S2/S3` plant sites across all views, and added `Focus spot` zoom controls plus a floating hover HUD so overlapping clusters stay readable.
+- **Guided progressive disclosure instead of prose walls.** Added a compact dismissible 3-cue visual ribbon, an on-demand visual `Guide` modal with diagrams, hover/focus tooltips on every data-limit badge and metric, Wilson confidence-interval range brackets overlaid directly on Team vs League bars, interactive agent/status filter chips, and game-grouped round chips. Reason: judges and analysts should extract insights in seconds without reading walls of text.
+
 ## 2026-12-10 (gate results)
 - **Detect is the headline; Interpret is an evidence panel.** Interpret passes the plan's test at 10 s before the execute (11 of 12 maps) but the deployable fixed-time variant gives about 0.01 nats over the map rate. Reason: the signal is short-range, so it cannot be sold as an early warning.
 - **Landing ships for 6 abilities only** (Snake Bite, Frag-ment, Nanoswarm, Hot Hands, Razorvine, Incendiary), others as aim rays with an unvalidated badge. Reason: Gate 2 per-ability thresholds.
