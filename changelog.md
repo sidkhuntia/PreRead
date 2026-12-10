@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10 (submission materials)
+- Added `docs/METHODOLOGY.md`, `docs/AI_WORKFLOW.md` (JetBrains rows left as TODO for the owner, nothing claimed), `docs/VIDEO_SCRIPT.md`, and a rewritten README (clean-machine steps, demo mode, screens, licence, legal line).
+- No-data demo mode: `npm run demo` (or the API being unreachable) shows labelled synthetic data on every tab and the mirror; `npm test` checks the fallback. The web CI job is in `docs/ci-web-job.yml.example` because the push token cannot update workflows yet (Note filed).
+- Design audit: no em or en dashes in the repo (PLAN.md en dashes replaced), no left-accent cards, no `transition`, text contrast 6.3 to 16.7 against surfaces, control borders 4.4:1, visible focus ring on all controls, keyboard access added to the Interpret and Radar map markers.
+
 ## 2026-12-10 (mirror on Cloud9)
 - Added `/api/mirror` and a "Mirror on Cloud9" mode: the same three views for Cloud9 GC and Cloud9 (VCT 2025), framed as what opponents can read about the team, with a "1 Hz positions (VCT 2025)" badge when most of the team's casts come from the 1 Hz feed (Cloud9 VCT: 76 percent, Cloud9 GC: 0.1 percent).
 - The low-rate flag on a placement now follows the share of its casts from the 1 Hz feed (at least half), not "any cast". Cloud9 GC placements were wrongly flagged before.
