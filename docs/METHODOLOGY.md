@@ -32,7 +32,7 @@ A placement is a group of casts of one ability by one team, on one map and side,
 
 ## 4. Landing: where utility ends up
 
-We only have the cast position and aim, not trigger events. For abilities that damage, we test whether aim and a model of distance predict the position of the first victim damaged by that ability within 6 seconds.
+We only have the cast position and aim, not trigger events. For abilities that damage, we test how well the aim direction and a predicted distance locate the first victim damaged by that ability within 6 seconds. Bearing error is the angle between the aim and the direction to the victim. Distance is predicted by a gradient-boosted regressor on cast height, vertical aim, speed, aim steepness and map, cross-validated by game, and compared with a baseline that always predicts the median distance.
 
 - Result (Gate 2, GC data): 6 of 23 abilities pass: Snake Bite, Frag-ment, Nanoswarm, Hot Hands, Razorvine, Incendiary. Median bearing error 7 to 9 degrees, and distance error 27 to 37 percent below a naive baseline.
 - Coverage is low: only 3 to 27 percent of casts of these abilities have a damage label, so "landing" is shown only for these six and only as "estimated". Everything else is labelled "aim only". Shock Bolt (20 percent gain) and Paint Shells (11 percent) missed the bar.
