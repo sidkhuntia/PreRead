@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-11 (deployment guide)
+- Added `docs/DEPLOYMENT.md` covering local clean-machine setup, public synthetic Cloudflare Pages deployment (`VITE_DEMO=1`), password-gated judge hosting options (precomputed static aggregate JSON in private R2 behind a Cloudflare Worker vs dynamic FastAPI + private R2 Parquet vs local Cloudflare Tunnel), commercial multi-team architecture, and data-licence teardown checks.
+- Linked `docs/DEPLOYMENT.md` from `README.md`.
+
 ## 2026-12-11 (official VALORANT minimaps)
 - Replaced the rebuilt player-position map outline with live official VALORANT minimaps loaded at runtime from `valorant-api.com/v1/maps` (`web/src/maps.ts`, cached in session storage, zero Riot images committed to git).
 - Exposed raw game `(x, y)` coordinates on `/api/interpret` sites and evidence (`src/preread/interpret.py`) alongside `/api/scout` and `/api/radar`, and projected all markers, aim rays, and site landmarks using each map's official `valorant-api.com` coordinate transform.

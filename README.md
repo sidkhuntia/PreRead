@@ -4,7 +4,7 @@
 
 VALORANT / Game Changers scouting tool for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It shows which of an opponent's utility placements are rehearsed (and rarely used by other teams), what appeared in past rounds before a site was attacked, what changed between two splits, and what an opponent can read about Cloud9. Every number shows counts, a league comparison and the rounds behind it.
 
-Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). AI and tooling: [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
+Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). AI and tooling: [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 
 ## Screens
 
