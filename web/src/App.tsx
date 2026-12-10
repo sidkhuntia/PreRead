@@ -5,10 +5,10 @@ import {
   loadInterpret,
   loadLeagues,
   loadMaps,
-  loadMapShape,
   loadMirror,
   loadPlacements,
   loadTeams,
+  type InterpretSite,
   type League,
   type MirrorTeam,
   type Team,
@@ -22,6 +22,7 @@ import { RadarTab } from "./components/RadarTab";
 import { QuickCueStrip, VisualGuideModal } from "./components/VisualGuide";
 import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
+import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
 
 type Tab = "scout" | "window" | "radar";
 const TABS: { id: Tab; label: string; tip: string }[] = [
@@ -43,6 +44,7 @@ function readInitialParam(key: string): string | null {
 
 export default function App() {
   const catalog = useAgentCatalog();
+  const mapCatalog = useMapCatalog();
 
   const [mode, setMode] = useState<Mode>(() => (readInitialParam("mode") === "mirror" ? "mirror" : "scout"));
   const [tab, setTab] = useState<Tab>(() => {
@@ -64,8 +66,7 @@ export default function App() {
   const [team, setTeam] = useState(() => readInitialParam("team") || "demo");
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(true);
-  const [outline, setOutline] = useState<string | null>(null);
-  const [mapSites, setMapSites] = useState<MapSiteMarker[]>([]);
+  const [rawMapSites, setRawMapSites] = useState<InterpretSite[]>([]);
   const [mirror, setMirror] = useState<MirrorTeam[]>([]);
   const [onlyDistinct, setOnlyDistinct] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -92,9 +93,24 @@ export default function App() {
     });
   }, []);
 
+  const mapMeta = useMemo(() => resolveMap(mapCatalog, map), [mapCatalog, map]);
+
+  const mapSites: MapSiteMarker[] = useMemo(() => {
+    const labels = resolveSiteLabels(mapMeta, rawMapSites);
+    return rawMapSites.map((s) => {
+      const pt = resolvePoint(mapMeta, s.mx, s.my, s.x, s.y);
+      return {
+        site: s.site,
+        label: labels[s.site],
+        mx: pt.mx,
+        my: pt.my,
+        rounds: s.rounds,
+      };
+    });
+  }, [mapMeta, rawMapSites]);
+
   useEffect(() => {
-    loadMapShape(map).then(setOutline);
-    loadInterpret(map).then((res) => setMapSites(res.sites ?? []));
+    loadInterpret(map).then((res) => setRawMapSites(res.sites ?? []));
   }, [map]);
 
   useEffect(() => {
@@ -156,8 +172,17 @@ export default function App() {
   }, [baseShown]);
 
   const shown = useMemo(
-    () => (agentFilter === "all" ? baseShown : baseShown.filter((p) => p.agent === agentFilter)),
-    [baseShown, agentFilter],
+    () =>
+      (agentFilter === "all" ? baseShown : baseShown.filter((p) => p.agent === agentFilter)).map((p) => {
+        const pt = resolvePoint(mapMeta, p.x, p.y, p.gx, p.gy);
+        return {
+          ...p,
+          x: pt.mx,
+          y: pt.my,
+          callout: nearestCallout(mapMeta, p.gx, p.gy),
+        };
+      }),
+    [baseShown, agentFilter, mapMeta],
   );
 
   const current = shown.find((p) => p.id === selected) ?? shown[0] ?? null;
@@ -192,7 +217,13 @@ export default function App() {
         agent: hovered.agent,
         ability: hovered.ability,
         title: hovered.label,
-        subtitle: `${hovered.casts} casts · ${hovered.games} games · ${hovered.buyPhase ? "Buy phase" : "Live round"}`,
+        subtitle: [
+          hovered.callout,
+          `${hovered.casts} casts · ${hovered.games} games`,
+          hovered.buyPhase ? "Buy phase" : "Live round",
+        ]
+          .filter(Boolean)
+          .join(" · "),
         metric: hovered.teamTrials
           ? `${pct(hovered.teamHits / hovered.teamTrials)} vs ${pct(hovered.leagueRate)} league`
           : undefined,
@@ -356,14 +387,14 @@ export default function App() {
           team={team}
           map={map}
           side={side === "Attack" ? "attack" : "defense"}
-          outline={outline}
+          mapMeta={mapMeta}
           catalog={catalog}
           sites={mapSites}
         />
       )}
 
       {tab === "window" && (
-        <InterpretTab lowRate={lowRate} map={map} team={team} outline={outline} catalog={catalog} />
+        <InterpretTab lowRate={lowRate} map={map} team={team} mapMeta={mapMeta} catalog={catalog} />
       )}
 
       {tab === "scout" && (
@@ -478,7 +509,8 @@ export default function App() {
 
           <main className="workspace">
             <MapView
-              outline={outline}
+              mapMeta={mapMeta}
+              mapName={map}
               sites={mapSites}
               focusPoint={current ? { x: current.x, y: current.y } : null}
               hoverInfo={hoverHud}
@@ -602,7 +634,10 @@ export default function App() {
                               <span className={`pip ${p.games >= 2 ? "on" : ""}`} />
                               <span className={`pip ${p.games >= 3 ? "on" : ""}`} />
                             </span>
-                            <span>{p.casts} casts · {p.games}g</span>
+                            <span>
+                              {p.callout ? `${p.callout} · ` : ""}
+                              {p.casts} casts · {p.games}g
+                            </span>
                             {p.buyPhase && <span className="mini-tag">Buy</span>}
                             {!p.distinctive && <span className="mini-tag muted">Common</span>}
                           </span>
@@ -640,7 +675,7 @@ export default function App() {
       <footer className="app-footer">
         <p>
           PreRead isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or
-          anyone officially involved in producing or managing Riot Games properties. Agent visuals loaded live from valorant-api.com; map outlines rebuilt from player telemetry.
+          anyone officially involved in producing or managing Riot Games properties. Agent visuals and minimaps loaded live from valorant-api.com.
         </p>
         <button type="button" className="btn-link" onClick={() => setGuideOpen(true)}>
           Method and badges
@@ -652,7 +687,7 @@ export default function App() {
   );
 }
 
-function Evidence({ p, catalog }: { p: Placement | null; catalog: AgentCatalog }) {
+function Evidence({ p, catalog }: { p: (Placement & { callout?: string | null }) | null; catalog: AgentCatalog }) {
   const [expandedRounds, setExpandedRounds] = useState(false);
 
   useEffect(() => {
@@ -692,6 +727,7 @@ function Evidence({ p, catalog }: { p: Placement | null; catalog: AgentCatalog }
               <span className={`timing-tag ${p.buyPhase ? "buy" : "live"}`}>
                 {p.buyPhase ? "Buy phase setup" : "Live round cast"}
               </span>
+              {p.callout && <span className="timing-tag">{p.callout}</span>}
             </div>
             <h2>{p.label}</h2>
             <AbilityChip catalog={catalog} agentName={p.agent} abilityName={p.ability} showText />

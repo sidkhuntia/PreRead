@@ -6,7 +6,7 @@ export interface League { league: string; years: string[]; teams: number }
 interface ApiRef { series: string; game: string; round: number; clockMs: number }
 export interface ApiPlacement {
   id: number; ability: string; agent: string; abilityName?: string; agentName?: string; side: "attack" | "defense";
-  mx: number; my: number; aim?: [number, number, number] | null; casts: number; games: number; rounds: number; buyPhase: boolean; landing: Placement["landing"];
+  x?: number; y?: number; mx: number; my: number; aim?: [number, number, number] | null; casts: number; games: number; rounds: number; buyPhase: boolean; landing: Placement["landing"];
   teamRounds: number; leagueRate: number | null; teamRate?: number | null; interval?: [number, number] | null;
   distinctive?: boolean; lowRateSource?: boolean; rounds_refs: ApiRef[];
 }
@@ -22,7 +22,7 @@ export function fromApi(a: ApiPlacement): Placement {
   const agent = a.agentName ?? a.agent;
   return {
     id: a.id, label: `${agent} ${ability}`, agent, ability,
-    side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my, aim: a.aim ?? null,
+    side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my, gx: a.x ?? null, gy: a.y ?? null, aim: a.aim ?? null,
     casts: a.casts, games: a.games, rounds: a.rounds, buyPhase: a.buyPhase, landing: a.landing,
     teamHits: a.rounds, teamTrials: a.teamRounds, leagueRate: a.leagueRate ?? 0,
     interval: a.interval ?? null, distinctive: a.distinctive ?? true, lowRate: a.lowRateSource ?? false,
@@ -52,7 +52,6 @@ export const loadTeams = (map: string, league?: string, year?: string) => {
 };
 export const loadLeagues = () => getJson<League[]>("/api/leagues");
 export const loadMaps = () => getJson<string[]>("/api/maps");
-export const loadMapShape = async (map: string) => (await getJson<{ path: string }>(`/api/mapshape?map=${encodeURIComponent(map)}`))?.path ?? null;
 
 /** Real placements from the local API, or the labelled synthetic demo when no cache is running. */
 export async function loadPlacements(team: string, map: string, side: "attack" | "defense"):
@@ -66,13 +65,14 @@ export async function loadPlacements(team: string, map: string, side: "attack" |
 export interface TeamEvidence { teamRounds: number; teamWith: number; teamRate: number | null; interval: [number, number] | null; thin: boolean; games: number }
 export interface TellItem {
   feature: string; site: number; ability: string; agent: string; abilityName: string; agentName: string; side: string;
-  mx: number; my: number; roundsAtSite: number; withUtility: number; rateAtSite: number;
+  x?: number; y?: number; mx: number; my: number; roundsAtSite: number; withUtility: number; rateAtSite: number;
   roundsElsewhere: number; withUtilityElsewhere: number; rateElsewhere: number; uplift: number; team?: TeamEvidence;
 }
 export interface Gain { gainMap: number; ciMap: [number, number]; gainTeam: number; ciTeam: [number, number] }
+export interface InterpretSite { site: number; x?: number; y?: number; mx: number; my: number; rounds: number }
 export interface Interpret {
   synthetic?: boolean; map: string; status: string; rounds: number; games?: number; windowFrom?: number; windowTo?: number;
-  sites?: { site: number; mx: number; my: number; rounds: number }[]; evidence?: TellItem[]; gain?: Gain | null; reliable?: boolean;
+  sites?: InterpretSite[]; evidence?: TellItem[]; gain?: Gain | null; reliable?: boolean;
 }
 export const loadInterpret = async (map: string, team?: string) =>
   (await getInterpret(map, team)) ?? demoInterpret;
@@ -83,7 +83,7 @@ export interface WindowOpt { id: string; games: number; first: string }
 export interface WindowCount { rounds: number; games: number; casts: number; teamRounds: number; rate: number | null; interval: [number, number] | null }
 export interface RadarItem {
   ability: string; agent: string; abilityName: string; agentName: string; status: "new" | "dropped" | "more" | "less" | "kept";
-  mx: number; my: number; aim?: [number, number, number] | null; ref: WindowCount; cur: WindowCount; thin: boolean;
+  x?: number; y?: number; mx: number; my: number; aim?: [number, number, number] | null; ref: WindowCount; cur: WindowCount; thin: boolean;
 }
 export interface WindowInfo { rounds: number; games: number; thin: boolean }
 export interface Radar { synthetic?: boolean; lowRate?: boolean; reference: WindowInfo; current: WindowInfo; tooThin: boolean; items: RadarItem[]; reason?: string }

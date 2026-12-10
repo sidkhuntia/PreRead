@@ -19,6 +19,10 @@ function clampPct(x: number): number {
   return Math.max(0, Math.min(100, x * 100));
 }
 
+function lowerFirst(s: string): string {
+  return s ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
 /** Visual comparison bars with optional 95% Wilson confidence whiskers overlaid directly on the track. */
 export function ComparisonBar({
   primaryLabel,
@@ -39,12 +43,12 @@ export function ComparisonBar({
     <div className="compare-card">
       <div className="compare-head">
         <span className="compare-title">
-          {primaryLabel} vs {baselineLabel.toLowerCase()}
+          {primaryLabel} vs {lowerFirst(baselineLabel)}
         </span>
         {showDelta && (
           <InfoTip
             align="right"
-            tip={`Percentage-point difference between ${primaryLabel.toLowerCase()} (${pct(primaryRate)}) and ${baselineLabel.toLowerCase()} (${pct(baselineRate)}). Larger positive gaps highlight habits unique to this team.`}
+            tip={`Percentage-point difference between ${lowerFirst(primaryLabel)} (${pct(primaryRate)}) and ${lowerFirst(baselineLabel)} (${pct(baselineRate)}). Larger positive gaps highlight habits unique to this team.`}
           >
             <span className={`delta-pill ${deltaClass}`}>
               {formatGapPp(primaryRate, baselineRate)}

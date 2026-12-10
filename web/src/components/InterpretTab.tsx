@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { resolveAgent, ROLE_COLORS, type AgentCatalog } from "../agents";
 import { loadInterpret, type Interpret, type TellItem } from "../api";
 import { pct } from "../format";
+import { formatSiteName, nearestCallout, resolvePoint, resolveSiteLabels, type MapMeta } from "../maps";
 import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
 import { ComparisonBar } from "./ComparisonBar";
 import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
-import { MapView, type MapHoverInfo } from "./MapView";
+import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
 const nf = (x: number) => x.toFixed(2);
 
@@ -18,13 +19,13 @@ function liftMultiple(siteRate: number, otherRate: number): string {
 export function InterpretTab({
   map,
   team,
-  outline,
+  mapMeta,
   lowRate,
   catalog,
 }: {
   map: string;
   team: string;
-  outline: string | null;
+  mapMeta: MapMeta | null;
   lowRate?: boolean;
   catalog: AgentCatalog;
 }) {
@@ -44,14 +45,44 @@ export function InterpretTab({
 
   const reliable = !!data?.reliable;
   const items = data?.evidence ?? [];
+  const siteLabels = useMemo(
+    () => resolveSiteLabels(mapMeta, data?.sites ?? []),
+    [mapMeta, data?.sites],
+  );
+  const projectedSites: MapSiteMarker[] = useMemo(
+    () =>
+      (data?.sites ?? []).map((s) => {
+        const pt = resolvePoint(mapMeta, s.mx, s.my, s.x, s.y);
+        return {
+          site: s.site,
+          label: siteLabels[s.site],
+          mx: pt.mx,
+          my: pt.my,
+          rounds: s.rounds,
+        };
+      }),
+    [mapMeta, data?.sites, siteLabels],
+  );
   const visible = useMemo(
-    () => (reliable || showAll ? items : []).filter((e) => e.site === site),
-    [items, reliable, showAll, site],
+    () =>
+      (reliable || showAll ? items : [])
+        .filter((e) => e.site === site)
+        .map((e) => {
+          const pt = resolvePoint(mapMeta, e.mx, e.my, e.x, e.y);
+          return {
+            ...e,
+            mx: pt.mx,
+            my: pt.my,
+            callout: nearestCallout(mapMeta, e.x, e.y),
+          };
+        }),
+    [items, reliable, showAll, site, mapMeta],
   );
   const current = visible[sel] ?? visible[0] ?? null;
   const hoveredItem = hovered !== null ? visible[hovered] ?? null : null;
-  const activeSiteObj = data?.sites?.find((s) => s.site === site) ?? null;
-  const totalSiteRounds = (data?.sites ?? []).reduce((acc, s) => acc + s.rounds, 0);
+  const activeSiteObj = projectedSites.find((s) => s.site === site) ?? null;
+  const activeSiteName = formatSiteName(site, siteLabels[site]);
+  const totalSiteRounds = projectedSites.reduce((acc, s) => acc + s.rounds, 0);
 
   if (!data) return <p className="empty-state">Loading pre-execute utility tells for this map...</p>;
   if (data.status !== "ok") {
@@ -65,7 +96,13 @@ export function InterpretTab({
         agent: hoveredItem.agentName,
         ability: hoveredItem.abilityName,
         title: `${hoveredItem.agentName} ${hoveredItem.abilityName}`,
-        subtitle: `${hoveredItem.side === "attacker" ? "Attackers" : "Defenders"} · 10 to 20s before Site ${hoveredItem.site}`,
+        subtitle: [
+          hoveredItem.callout,
+          hoveredItem.side === "attacker" ? "Attackers" : "Defenders",
+          `10 to 20s before ${formatSiteName(hoveredItem.site, siteLabels[hoveredItem.site])}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         metric: `${pct(hoveredItem.rateAtSite)} vs ${pct(hoveredItem.rateElsewhere)}`,
       }
     : null;
@@ -95,7 +132,7 @@ export function InterpretTab({
 
         <div className="insight-card">
           <div className="insight-label">
-            <span>Strongest tell for Site {site}</span>
+            <span>Strongest tell for {activeSiteName}</span>
             <InfoTip
               align="center"
               tip="Utility with the biggest separation between rounds hitting this site versus rounds hitting other sites."
@@ -146,10 +183,10 @@ export function InterpretTab({
       <div className="site-bar" role="group" aria-label="Target plant site">
         <span className="site-bar-label">
           Attacked site
-          <InfoTip align="left" tip="Sites are numbered in map screen order from clustered spike plant positions, never guessed A/B/C labels." />
+          <InfoTip align="left" tip="Plant sites are clustered from spike plants and matched to official minimap site callouts." />
         </span>
         <div className="site-pills">
-          {data.sites?.map((x) => {
+          {projectedSites.map((x) => {
             const share = totalSiteRounds ? Math.round((x.rounds / totalSiteRounds) * 100) : 0;
             return (
               <button
@@ -163,7 +200,7 @@ export function InterpretTab({
                 }}
               >
                 <span className="site-pill-top">
-                  <strong>Site {x.site}</strong>
+                  <strong>{formatSiteName(x.site, x.label)}</strong>
                   <span>{x.rounds.toLocaleString()} rounds ({share}%)</span>
                 </span>
                 <span className="site-pill-track" aria-hidden="true">
@@ -177,8 +214,9 @@ export function InterpretTab({
 
       <main className="workspace">
         <MapView
-          outline={outline}
-          sites={data.sites}
+          mapMeta={mapMeta}
+          mapName={map}
+          sites={projectedSites}
           activeSite={site}
           focusPoint={current ? { x: current.mx, y: current.my } : null}
           hoverInfo={hoverHud}
@@ -249,7 +287,7 @@ export function InterpretTab({
 
         <section className="playbook" aria-label="Pre-execute utility tells">
           <div className="panel-head">
-            <h2>Tells before Site {site}</h2>
+            <h2>Tells before {activeSiteName}</h2>
             <span className="panel-count">{visible.length} found</span>
           </div>
           {data.synthetic && (
@@ -278,7 +316,8 @@ export function InterpretTab({
                         <AbilityChip catalog={catalog} agentName={e.agentName} abilityName={e.abilityName} interactive={false} />
                       </span>
                       <span className="row-meta">
-                        {e.side === "attacker" ? "Attackers" : "Defenders"} · {pct(e.rateAtSite)} on Site {site} vs {pct(e.rateElsewhere)} elsewhere
+                        {e.callout ? `${e.callout} · ` : ""}
+                        {e.side === "attacker" ? "Attackers" : "Defenders"} · {pct(e.rateAtSite)} on {activeSiteName} vs {pct(e.rateElsewhere)} elsewhere
                       </span>
                     </span>
                     <span className="row-stat">
@@ -290,14 +329,14 @@ export function InterpretTab({
               );
             })}
             {visible.length === 0 && (
-              <li className="empty-list">No utility tells passed the reliability filter for Site {site}.</li>
+              <li className="empty-list">No utility tells passed the reliability filter for {activeSiteName}.</li>
             )}
           </ul>
         </section>
 
         <aside className="inspector" aria-label="Tell evidence">
           {current ? (
-            <TellDetail e={current} lowRate={lowRate} catalog={catalog} />
+            <TellDetail e={current} siteName={activeSiteName} lowRate={lowRate} catalog={catalog} />
           ) : (
             <p className="empty-list">Select a utility tell to inspect site lift and team comparison.</p>
           )}
@@ -307,7 +346,17 @@ export function InterpretTab({
   );
 }
 
-function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; catalog: AgentCatalog }) {
+function TellDetail({
+  e,
+  siteName,
+  lowRate,
+  catalog,
+}: {
+  e: TellItem & { callout?: string | null };
+  siteName: string;
+  lowRate?: boolean;
+  catalog: AgentCatalog;
+}) {
   const t = e.team;
   return (
     <div className="inspector-body">
@@ -317,6 +366,7 @@ function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; c
           <div className="inspector-kicker">
             <RolePill catalog={catalog} agentName={e.agentName} />
             <span className="timing-tag">{e.side === "attacker" ? "Attacker utility" : "Defender utility"}</span>
+            {e.callout && <span className="timing-tag">{e.callout}</span>}
           </div>
           <h2>{e.agentName} {e.abilityName}</h2>
           <AbilityChip catalog={catalog} agentName={e.agentName} abilityName={e.abilityName} showText />
@@ -324,13 +374,13 @@ function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; c
       </div>
 
       <p className="coach-sentence">
-        Appeared in <strong>{e.withUtility} of {e.roundsAtSite}</strong> attacks on Site {e.site} ({pct(e.rateAtSite)}),
+        Appeared in <strong>{e.withUtility} of {e.roundsAtSite}</strong> attacks on {siteName} ({pct(e.rateAtSite)}),
         compared with <strong>{e.withUtilityElsewhere} of {e.roundsElsewhere}</strong> attacks on other sites ({pct(e.rateElsewhere)})
         in the 10 to 20 second window before site contact.
       </p>
 
       <ComparisonBar
-        primaryLabel={`Before Site ${e.site}`}
+        primaryLabel={`Before ${siteName}`}
         primaryRate={e.rateAtSite}
         primaryDetail={`${e.withUtility}/${e.roundsAtSite}`}
         baselineLabel="Before other sites"
@@ -341,11 +391,11 @@ function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; c
       {t && t.teamRounds > 0 ? (
         <div className="inspector-section">
           <ComparisonBar
-            primaryLabel="This team on Site"
+            primaryLabel={`This team on ${siteName}`}
             primaryRate={t.teamRate ?? 0}
             primaryDetail={`${t.teamWith}/${t.teamRounds} rounds, ${t.games} games`}
             primaryInterval={t.interval}
-            baselineLabel="League on Site"
+            baselineLabel={`League on ${siteName}`}
             baselineRate={e.rateAtSite}
             baselineDetail={`${e.withUtility}/${e.roundsAtSite}`}
           />
@@ -356,7 +406,7 @@ function TellDetail({ e, lowRate, catalog }: { e: TellItem; lowRate?: boolean; c
           )}
         </div>
       ) : (
-        <p className="muted-note">This team has no recorded attacks hitting Site {e.site} on this map.</p>
+        <p className="muted-note">This team has no recorded attacks hitting {siteName} on this map.</p>
       )}
 
       <div className="inspector-section">

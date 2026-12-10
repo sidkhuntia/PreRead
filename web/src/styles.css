@@ -938,19 +938,19 @@ ul {
   aspect-ratio: 1 / 1;
 }
 
-.map-outline {
-  fill: #202b3d;
-  stroke: none;
+.map-minimap-img {
+  opacity: 0.9;
+  pointer-events: none;
 }
 
 .site-anchor rect {
-  fill: #131b26;
-  stroke: #4d6280;
-  stroke-width: 0.45;
+  fill: rgba(11, 15, 21, 0.88);
+  stroke: #7f95b2;
+  stroke-width: 0.5;
 }
 
 .site-anchor text {
-  fill: #d0dae8;
+  fill: #e2eaf4;
   font-family: var(--font-display);
   font-size: 3.1px;
   font-weight: 700;
@@ -958,9 +958,9 @@ ul {
 }
 
 .site-anchor.active rect {
-  fill: #1b2d42;
+  fill: rgba(17, 37, 56, 0.94);
   stroke: var(--accent-intel);
-  stroke-width: 0.7;
+  stroke-width: 0.75;
 }
 
 .site-anchor.active text {

@@ -8,7 +8,7 @@ What PreRead computes, how, and where it stops being reliable. Every number belo
 - Derived tables (rounds, casts, kills, damages as Parquet) are written by `scripts/extract.py` to `PREREAD_CACHE` (default `~/.cache/preread`), outside the repository and ignored by git. Trained weights, if any, would count as derived data. There are none: no model weights are stored.
 - `scripts/check_no_data.sh` fails the build if a data or derived file is tracked or staged. CI runs it on every push. Tests use synthetic fixtures only.
 - Committed: code, tests, aggregate gate reports, and screenshots that show aggregate counts only.
-- No Riot art is shipped. The map outline is rebuilt from player positions (section 8).
+- No Riot art is committed to the repository. Agent visuals, official minimaps, and callout metadata are fetched live at runtime from `valorant-api.com` (section 8).
 
 ## 2. Pipeline
 
@@ -70,15 +70,15 @@ Limits: T depends on in-site events and plant times, so it is noisy; zones are c
 
 The same screens for Cloud9 GC (21 games) and Cloud9 VCT 2025 (45 games), framed as what an opponent scouting them can read. There is no separate model. VCT 2025 positions come from a 1 Hz feed (76 percent of Cloud9 VCT casts, against 0.1 percent for Cloud9 GC), so aim is blurred; the banner and the placement badges say "1 Hz positions (VCT 2025)". A placement is flagged when at least half of its casts are 1 Hz.
 
-## 8. Map outline
+## 8. Map rendering and coordinate projection
 
-Positions of every cast, kill and damage on a map are binned into a 64-cell grid (longer side); cells with at least 3 positions are walkable, one-cell holes are closed. Far-off sentinel positions (about 0.3 percent of kill and damage rows) are dropped before binning. One projection per map keeps teams comparable. Orientation follows the game's minimap convention (screen right is game +y, up is game +x).
+Official VALORANT top-down minimaps, coordinate transforms (`xMultiplier`, `yMultiplier`, `xScalarToAdd`, `yScalarToAdd`), and callout names are loaded at runtime from `valorant-api.com/v1/maps` in the browser (never committed to git). Game-space `(x, y)` positions in cm project onto the `0..100` SVG minimap via `mx = (y * xMultiplier + xScalarToAdd) * 100` and `my = (x * yMultiplier + yScalarToAdd) * 100` (screen right is game `+y`, screen up is game `+x`). Clustered plant sites are paired uniquely to official `Site` callouts (`A`, `B`, `C`), and cast spots resolve their nearest callout label.
 
 ## 9. Limits
 
 - **1 Hz VCT data.** Aim and position are blurred; VCT findings are leads.
 - **Cast position only.** We see where a utility was cast from and aimed, not where it triggered. Landing exists for 6 abilities, at low coverage.
-- **No site labels.** Sites are clusters of plants, numbered in screen order.
+- **Site labels.** Sites are clustered from spike plants and matched to official `valorant-api.com` `Site` callouts by nearest distance (unmatched outlier clusters keep numbered labels).
 - **Few games.** Most GC teams have 2 to 17 games per map. Reliability is counted in games and thin windows are flagged.
 - **Default spots.** Many placements are popular rather than rehearsed; the league baseline reduces but does not remove this.
 - **Interpret is retrospective.** At fixed round times it is weak (Gate 1).
@@ -86,4 +86,4 @@ Positions of every cast, kill and damage on a map are binned into a 64-cell grid
 
 ## 10. What we did not build
 
-VOD sync and "Watch rounds"; landing for abilities outside the six; live or in-game use; a hosted multi-team version (the architecture allows it, nothing is deployed); any use of Riot art; automatic recommendations of what to do about a finding.
+VOD sync and "Watch rounds"; landing for abilities outside the six; live or in-game use; a hosted multi-team version (the architecture allows it, nothing is deployed); committing Riot art to the repository; automatic recommendations of what to do about a finding.

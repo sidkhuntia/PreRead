@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-11 (official VALORANT minimaps)
+- Replaced the rebuilt player-position map outline with live official VALORANT minimaps loaded at runtime from `valorant-api.com/v1/maps` (`web/src/maps.ts`, cached in session storage, zero Riot images committed to git).
+- Exposed raw game `(x, y)` coordinates on `/api/interpret` sites and evidence (`src/preread/interpret.py`) alongside `/api/scout` and `/api/radar`, and projected all markers, aim rays, and site landmarks using each map's official `valorant-api.com` coordinate transform.
+- Matched clustered plant sites to official A/B/C site callouts with unique nearest-first pairing and surfaced nearest callout zone labels across Scout, Last 10 to 20 seconds, and Change Radar.
+- Added `web/src/maps.test.ts` and updated `tests/test_interpret.py` and `web/src/api.test.ts`; refreshed aggregate screenshots in `docs/screens/`.
+
 ## 2026-12-11 (Discord licence answers)
 - Recorded the organiser answers from `#hackathon-2026-general` in `docs/LICENCE_NOTES.md`: a password-protected judges' demo is allowed and encouraged, derived aggregates may be served but not committed, official minimaps and Riot API data are allowed, and GRID-only entries need no Riot registration.
 - PLAN v0.2: Q3, Q4 and Q7 closed; added section 0.2; updated hosting, the submission checklist and risk 8. The no-upload exception and the Cloud9 team-identity check remain open.

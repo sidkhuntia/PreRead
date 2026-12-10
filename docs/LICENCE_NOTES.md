@@ -36,7 +36,7 @@ Source: Cloud9 x JetBrains "Sky's The Limit" Discord, `#hackathon-2026-general`,
 - 20 Nov: the scouting clause "does not apply in this case. it reads to me like the policy is written to prevent apps and overlays you install on your computer to find out who you're playing against before the game shows it to you."
 - 4 Dec: public aggregates on a video and site are "covered"; agent, map and ability names and self-drawn outlines are allowed ("yes"). Read the Riot developer policies and include the applicable notice.
 
-**What PreRead relies on:** no Riot key is needed for a GRID-only entry. The non-endorsement footer stays. Official minimaps are allowed but are not shipped by default.
+**What PreRead relies on:** no Riot key is needed for a GRID-only entry. The non-endorsement footer stays. Agent visuals and official minimaps are fetched live at runtime from `valorant-api.com` and never committed to the repository.
 
 ## 4. Video and public artefacts
 

@@ -41,7 +41,9 @@ def test_tell_is_found_and_reliable():
     assert (1, "a") in abilities_by_site and (2, "b") in abilities_by_site
     e = next(e for e in p["evidence"] if e["ability"] == "a")
     assert e["rateAtSite"] > 0.95 and e["rateElsewhere"] < 0.05
+    assert isinstance(e["x"], float) and isinstance(e["y"], float)
     assert [s["site"] for s in p["sites"]] == [1, 2]
+    assert all(isinstance(s["x"], float) and isinstance(s["y"], float) for s in p["sites"])
 
 
 def test_no_tell_is_not_reliable():

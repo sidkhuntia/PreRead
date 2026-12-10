@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { AgentCatalog } from "../agents";
+import { formatSiteName, type MapMeta } from "../maps";
 import { AgentPortrait, AbilityChip } from "./AgentAvatar";
 
 export interface MapSiteMarker {
   site: number;
+  label?: string;
   mx: number;
   my: number;
   rounds: number;
@@ -18,7 +20,8 @@ export interface MapHoverInfo {
 }
 
 export interface MapViewProps {
-  outline: string | null;
+  mapMeta: MapMeta | null;
+  mapName: string;
   note: string;
   sites?: MapSiteMarker[];
   activeSite?: number | null;
@@ -29,9 +32,10 @@ export interface MapViewProps {
   children: ReactNode;
 }
 
-/** Shared tactical radar map: rebuilt player-position geometry, optional site anchors, zoom/focus, and hover HUD. */
+/** Shared tactical radar map: official VALORANT minimap, site anchors, zoom/focus, and hover HUD. */
 export function MapView({
-  outline,
+  mapMeta,
+  mapName,
   note,
   sites,
   activeSite,
@@ -77,6 +81,7 @@ export function MapView({
   };
 
   const isZoomed = zoom > 1.01 || focused;
+  const displayMap = mapMeta?.name ?? (mapName ? mapName[0].toUpperCase() + mapName.slice(1) : "Map");
 
   return (
     <section className="map-panel" aria-label="Tactical map">
@@ -120,43 +125,45 @@ export function MapView({
           </div>
         )}
 
-        <svg viewBox={viewBox} className="map-svg" role="img" aria-label="Rebuilt tactical map outline with utility markers">
+        <svg viewBox={viewBox} className="map-svg" role="img" aria-label={`${displayMap} tactical minimap with utility markers`}>
           <defs>
             <pattern id="tactical-grid" width="10" height="10" patternUnits="userSpaceOnUse">
               <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(148, 163, 184, 0.08)" strokeWidth="0.25" />
             </pattern>
-            <filter id="map-perimeter" x="-5%" y="-5%" width="110%" height="110%">
-              <feMorphology in="SourceAlpha" operator="dilate" radius="0.38" result="expanded" />
-              <feFlood floodColor="#465b78" result="edgeColor" />
-              <feComposite in="edgeColor" in2="expanded" operator="in" result="edge" />
-              <feMerge>
-                <feMergeNode in="edge" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
           <rect x="0" y="0" width="100" height="100" fill="url(#tactical-grid)" />
 
           {/* Corner alignment reticles */}
-          <path d="M 2 6 L 2 2 L 6 2 M 94 2 L 98 2 L 98 6 M 2 94 L 2 98 L 6 98 M 94 98 L 98 98 L 98 94"
-                fill="none" stroke="rgba(148, 163, 184, 0.25)" strokeWidth="0.4" />
+          <path
+            d="M 2 6 L 2 2 L 6 2 M 94 2 L 98 2 L 98 6 M 2 94 L 2 98 L 6 98 M 94 98 L 98 98 L 98 94"
+            fill="none"
+            stroke="rgba(148, 163, 184, 0.25)"
+            strokeWidth="0.4"
+          />
 
-          {outline ? (
-            <path className="map-outline" filter="url(#map-perimeter)" d={outline} />
-          ) : (
-            <path className="map-outline" filter="url(#map-perimeter)" d="M12 22 L44 10 L88 22 L90 72 L60 90 L16 78 Z" />
+          {mapMeta?.minimapUrl && (
+            <image
+              href={mapMeta.minimapUrl}
+              x="0"
+              y="0"
+              width="100"
+              height="100"
+              preserveAspectRatio="xMidYMid meet"
+              className="map-minimap-img"
+            />
           )}
 
-          {/* Optional plant-site landmarks anchored across all views */}
+          {/* Plant-site landmarks anchored across all views */}
           {sites?.map((s) => {
             const isActive = activeSite === s.site;
+            const badge = s.label ?? `S${s.site}`;
             return (
               <g key={`site-${s.site}`} className={`site-anchor ${isActive ? "active" : ""}`}>
-                <title>{`Site ${s.site} (${s.rounds.toLocaleString()} planted rounds)`}</title>
-                <rect x={s.mx - 3.4} y={s.my - 2.8} width="6.8" height="5.6" rx="1" />
-                <text x={s.mx} y={s.my + 1.1} textAnchor="middle">
-                  S{s.site}
+                <title>{`${formatSiteName(s.site, s.label)} (${s.rounds.toLocaleString()} planted rounds)`}</title>
+                <rect x={s.mx - 3.2} y={s.my - 2.7} width="6.4" height="5.4" rx="1" />
+                <text x={s.mx} y={s.my + 1.15} textAnchor="middle">
+                  {badge}
                 </text>
               </g>
             );
@@ -168,10 +175,7 @@ export function MapView({
 
       <div className="map-footer">
         {legend && <div className="map-legend">{legend}</div>}
-        <p className="map-note">
-          {outline ? "Map outline rebuilt from player positions. " : "Synthetic placeholder outline. "}
-          {note}
-        </p>
+        <p className="map-note">{note}</p>
       </div>
     </section>
   );

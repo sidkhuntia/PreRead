@@ -211,7 +211,10 @@ def analyse_map(rounds: pd.DataFrame, casts: pd.DataFrame, damages: pd.DataFrame
     rank = order_sites(km.cluster_centers_)
     for i, ctr in enumerate(km.cluster_centers_):
         mx, my = project(ctr[0], ctr[1]) if project else (50.0, 50.0)
-        sites_out.append({"site": int(rank[i]) + 1, "mx": mx, "my": my, "rounds": int(n_site.get(rank[i], 0))})
+        sites_out.append({
+            "site": int(rank[i]) + 1, "x": float(ctr[0]), "y": float(ctr[1]),
+            "mx": mx, "my": my, "rounds": int(n_site.get(rank[i], 0)),
+        })
     sites_out.sort(key=lambda d: d["site"])
 
     counts = pres.groupby(["feature", "site"]).size().unstack(fill_value=0)
@@ -237,7 +240,7 @@ def analyse_map(rounds: pd.DataFrame, casts: pd.DataFrame, damages: pd.DataFrame
             zmx, zmy = project(zx, zy) if project else (50.0, 50.0)
             evidence.append({
                 "feature": f, "site": int(s) + 1, "ability": str(m["ability"]), "agent": str(m["agent"]),
-                "side": str(m["side"]), "mx": zmx, "my": zmy,
+                "side": str(m["side"]), "x": float(zx), "y": float(zy), "mx": zmx, "my": zmy,
                 "roundsAtSite": int(n_s), "withUtility": a, "rateAtSite": p1,
                 "roundsElsewhere": int(n_o), "withUtilityElsewhere": b, "rateElsewhere": p0,
                 "uplift": p1 - p0,

@@ -3,6 +3,7 @@ import type { AgentCatalog } from "../agents";
 import { aimRayEndpoint } from "../aim";
 import { loadRadar, loadWindows, type Radar, type RadarItem, type WindowCount, type WindowOpt } from "../api";
 import { pct } from "../format";
+import { nearestCallout, resolvePoint, type MapMeta } from "../maps";
 import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
 import { ComparisonBar } from "./ComparisonBar";
 import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
@@ -23,7 +24,7 @@ export function RadarTab({
   team,
   map,
   side,
-  outline,
+  mapMeta,
   lowRate,
   catalog,
   sites,
@@ -32,7 +33,7 @@ export function RadarTab({
   team: string;
   map: string;
   side: "attack" | "defense";
-  outline: string | null;
+  mapMeta: MapMeta | null;
   catalog: AgentCatalog;
   sites?: MapSiteMarker[];
 }) {
@@ -69,7 +70,21 @@ export function RadarTab({
     }
   }, [team, map, side, ref, cur]);
 
-  const changed = useMemo(() => (data?.items ?? []).filter((i) => i.status !== "kept"), [data]);
+  const changed = useMemo(
+    () =>
+      (data?.items ?? [])
+        .filter((i) => i.status !== "kept")
+        .map((i) => {
+          const pt = resolvePoint(mapMeta, i.mx, i.my, i.x, i.y);
+          return {
+            ...i,
+            mx: pt.mx,
+            my: pt.my,
+            callout: nearestCallout(mapMeta, i.x, i.y),
+          };
+        }),
+    [data, mapMeta],
+  );
   const kept = (data?.items ?? []).length - changed.length;
   const counts = useMemo(() => {
     const c = { new: 0, dropped: 0, more: 0, less: 0 };
@@ -85,7 +100,8 @@ export function RadarTab({
   );
 
   // Keep a valid item selected whenever filter changes.
-  const active = sel && filtered.includes(sel) ? sel : filtered[0] ?? null;
+  const active = (sel && filtered.find((f) => f.ability === sel.ability && f.x === sel.x && f.y === sel.y && f.status === sel.status)) ?? filtered[0] ?? null;
+  const hoveredItem = hovered ? filtered.find((f) => f.ability === hovered.ability && f.x === hovered.x && f.y === hovered.y && f.status === hovered.status) ?? null : null;
   const visibleRows = showAllRows ? filtered : filtered.slice(0, 14);
 
   if (wins.length < 2) {
@@ -96,13 +112,18 @@ export function RadarTab({
     );
   }
 
-  const hoverHud: MapHoverInfo | null = hovered
+  const hoverHud: MapHoverInfo | null = hoveredItem
     ? {
-        agent: hovered.agentName,
-        ability: hovered.abilityName,
-        title: `${hovered.agentName} ${hovered.abilityName}`,
-        subtitle: `${STATUS_META[hovered.status as Exclude<RadarItem["status"], "kept">]?.short ?? hovered.status} · Ref ${shortCount(hovered.ref)}`,
-        metric: `Now ${shortCount(hovered.cur)}`,
+        agent: hoveredItem.agentName,
+        ability: hoveredItem.abilityName,
+        title: `${hoveredItem.agentName} ${hoveredItem.abilityName}`,
+        subtitle: [
+          hoveredItem.callout,
+          `${STATUS_META[hoveredItem.status as Exclude<RadarItem["status"], "kept">]?.short ?? hoveredItem.status} · Ref ${shortCount(hoveredItem.ref)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        metric: `Now ${shortCount(hoveredItem.cur)}`,
       }
     : null;
 
@@ -182,7 +203,8 @@ export function RadarTab({
 
       <main className="workspace">
         <MapView
-          outline={outline}
+          mapMeta={mapMeta}
+          mapName={map}
           sites={sites}
           focusPoint={active ? { x: active.mx, y: active.my } : null}
           hoverInfo={hoverHud}
@@ -207,10 +229,10 @@ export function RadarTab({
         >
           {/* Aim rays layer */}
           {filtered.map((item, idx) => {
-            const ray = aimRayEndpoint(item.mx, item.my, item.aim, item === active || item === hovered ? 14 : 8);
+            const isEmphasized = item === active || item === hoveredItem;
+            const ray = aimRayEndpoint(item.mx, item.my, item.aim, isEmphasized ? 14 : 8);
             if (!ray) return null;
             const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
-            const isEmphasized = item === active || item === hovered;
             return (
               <line
                 key={`ray-${idx}`}
@@ -231,14 +253,14 @@ export function RadarTab({
           {filtered
             .map((item, idx) => ({ item, idx }))
             .sort((a, b) => {
-              const pa = a.item === hovered ? 2 : a.item === active ? 1 : 0;
-              const pb = b.item === hovered ? 2 : b.item === active ? 1 : 0;
+              const pa = a.item === hoveredItem ? 2 : a.item === active ? 1 : 0;
+              const pb = b.item === hoveredItem ? 2 : b.item === active ? 1 : 0;
               return pa - pb;
             })
             .map(({ item, idx }) => {
               const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
               const isSelected = item === active;
-              const isHovered = item === hovered;
+              const isHovered = item === hoveredItem;
               const filled = item.status === "new" || item.status === "more";
               return (
                 <g
@@ -294,7 +316,7 @@ export function RadarTab({
                 {visibleRows.map((item, idx) => {
                   const meta = STATUS_META[item.status as Exclude<RadarItem["status"], "kept">];
                   const isSelected = item === active;
-                  const isHovered = item === hovered;
+                  const isHovered = item === hoveredItem;
                   return (
                     <li key={`${item.ability}-${idx}`}>
                       <button
@@ -312,6 +334,7 @@ export function RadarTab({
                             <AbilityChip catalog={catalog} agentName={item.agentName} abilityName={item.abilityName} interactive={false} />
                           </span>
                           <span className="row-meta">
+                            {item.callout ? `${item.callout} · ` : ""}
                             Ref {shortCount(item.ref)} to Now {shortCount(item.cur)}
                           </span>
                         </span>
@@ -352,7 +375,7 @@ function RadarDetail({
   lowRate,
   catalog,
 }: {
-  item: RadarItem;
+  item: RadarItem & { callout?: string | null };
   lowRate?: boolean;
   catalog: AgentCatalog;
 }) {
@@ -368,6 +391,7 @@ function RadarDetail({
           <div className="inspector-kicker">
             <span className={`radar-tag tone-${status}`}>{meta.short}</span>
             <RolePill catalog={catalog} agentName={item.agentName} />
+            {item.callout && <span className="timing-tag">{item.callout}</span>}
           </div>
           <h2>{item.agentName} {item.abilityName}</h2>
           <AbilityChip catalog={catalog} agentName={item.agentName} abilityName={item.abilityName} showText />

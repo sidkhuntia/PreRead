@@ -4,12 +4,14 @@ import { fromApi, loadInterpret, loadMirror, loadPlacements, loadRadar, loadWind
 describe("fromApi", () => {
   it("maps an API placement to the UI shape with counts and readable clocks", () => {
     const base = {
-      id: 1, ability: "toxic-screen", agent: "viper", side: "attack", mx: 40, my: 60, casts: 9, games: 3,
+      id: 1, ability: "toxic-screen", agent: "viper", side: "attack", x: 5288, y: 4160, mx: 40, my: 60, casts: 9, games: 3,
       rounds: 9, buyPhase: false, landing: "aim only", teamRounds: 20, leagueRate: 0.1,
       rounds_refs: [{ series: "s", game: "g0001", round: 4, clockMs: 61000 }, { series: "s", game: "g0001", round: 5, clockMs: -500 }],
     } as const;
     const p = fromApi({ ...base, rounds_refs: [...base.rounds_refs] });
     expect(p.label).toBe("viper toxic screen");
+    expect(p.gx).toBe(5288);
+    expect(p.gy).toBe(4160);
     expect(fromApi({ ...base, rounds_refs: [...base.rounds_refs], agentName: "Viper", abilityName: "Toxic Screen" }).label).toBe("Viper Toxic Screen");
     expect(p.teamHits).toBe(9);
     expect(p.teamTrials).toBe(20);

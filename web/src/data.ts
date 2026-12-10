@@ -8,8 +8,10 @@ export interface Placement {
   agent: string;
   ability: string;
   side: "Attack" | "Defense";
-  x: number; // 0..100 on the map outline
+  x: number; // 0..100 on the map canvas
   y: number;
+  gx?: number | null; // raw game-space x in cm (projected onto the official minimap)
+  gy?: number | null; // raw game-space y in cm
   aim?: [number, number, number] | null;
   casts: number;
   games: number;
@@ -29,7 +31,7 @@ export interface Placement {
 
 export const demoPlacements: Placement[] = [
   {
-    id: 1, label: "B main wall", agent: "Viper", ability: "Toxic Screen", side: "Attack", x: 68, y: 66,
+    id: 1, label: "B main wall", agent: "Viper", ability: "Toxic Screen", side: "Attack", x: 45, y: 57, gx: 4877, gy: -48,
     aim: [0.85, -0.45, 0.04],
     casts: 9, games: 4, rounds: 9, buyPhase: false, landing: "aim only", teamHits: 7, teamTrials: 9,
     leagueRate: 0.78, interval: [0.45, 0.94], distinctive: true, leadSeconds: 18, visibleFrom: "B site",
@@ -39,7 +41,7 @@ export const demoPlacements: Placement[] = [
     ],
   },
   {
-    id: 4, label: "A rubble haunt", agent: "Fade", ability: "Haunt", side: "Attack", x: 30, y: 68,
+    id: 4, label: "A rubble haunt", agent: "Fade", ability: "Haunt", side: "Attack", x: 81, y: 60, gx: 4401, gy: 4918,
     aim: [0.76, 0.34, 0.55],
     casts: 11, games: 5, rounds: 11, buyPhase: false, landing: "aim only", teamHits: 11, teamTrials: 24,
     leagueRate: 0.08, interval: [0.28, 0.65], distinctive: true, leadSeconds: 14, visibleFrom: "A main",
@@ -49,8 +51,8 @@ export const demoPlacements: Placement[] = [
     ],
   },
   {
-    id: 5, label: "C mound smoke", agent: "Omen", ability: "Dark Cover", side: "Attack", x: 74, y: 58,
-    aim: [0.92, 0.25, 0.02],
+    id: 5, label: "C mound smoke", agent: "Omen", ability: "Dark Cover", side: "Attack", x: 34, y: 64, gx: 3864, gy: -1577,
+    aim: [0.92, -0.25, 0.02],
     casts: 8, games: 4, rounds: 8, buyPhase: true, landing: "aim only", teamHits: 8, teamTrials: 24,
     leagueRate: 0.29, interval: [0.18, 0.53], distinctive: false, leadSeconds: null, visibleFrom: null,
     roundRefs: [
@@ -58,7 +60,7 @@ export const demoPlacements: Placement[] = [
     ],
   },
   {
-    id: 2, label: "A hall trapwire", agent: "Cypher", ability: "Trapwire", side: "Defense", x: 28, y: 48,
+    id: 2, label: "A link trapwire", agent: "Cypher", ability: "Trapwire", side: "Defense", x: 61, y: 48, gx: 6011, gy: 2088,
     aim: [-0.4, 0.9, -0.1],
     casts: 12, games: 5, rounds: 12, buyPhase: true, landing: "aim only", teamHits: 12, teamTrials: 22,
     leagueRate: 0.11, interval: [0.35, 0.73], distinctive: true, leadSeconds: null, visibleFrom: null,
@@ -68,7 +70,7 @@ export const demoPlacements: Placement[] = [
     ],
   },
   {
-    id: 3, label: "Mid snake bite", agent: "Viper", ability: "Snake Bite", side: "Defense", x: 52, y: 42,
+    id: 3, label: "C link snake bite", agent: "Viper", ability: "Snake Bite", side: "Defense", x: 36, y: 38, gx: 7504, gy: -1378,
     aim: [-0.72, -0.35, 0.58],
     casts: 5, games: 2, rounds: 5, buyPhase: false, landing: "damage-confirmed", teamHits: 5, teamTrials: 22,
     leagueRate: 0.04, interval: [0.1, 0.43], distinctive: true, leadSeconds: null, visibleFrom: null,
@@ -90,24 +92,31 @@ export const demoRadar: Radar = {
   synthetic: true, lowRate: false, tooThin: false,
   reference: { rounds: 52, games: 4, thin: false }, current: { rounds: 61, games: 5, thin: false },
   items: [
-    { ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", status: "new", mx: 62, my: 70, aim: [0.85, -0.45, 0.05], ref: wc(0, 52), cur: wc(21, 61), thin: false },
-    { ability: "trapwire", agent: "cypher", abilityName: "Trapwire", agentName: "Cypher", status: "dropped", mx: 30, my: 45, aim: [-0.3, 0.92, -0.15], ref: wc(17, 52), cur: wc(0, 61), thin: false },
-    { ability: "dark-cover", agent: "omen", abilityName: "Dark Cover", agentName: "Omen", status: "kept", mx: 45, my: 55, aim: [0.9, 0.2, 0.0], ref: wc(10, 52), cur: wc(11, 61), thin: false },
+    { ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", status: "new", x: 5288, y: 4160, mx: 75, my: 54, aim: [0.85, -0.45, 0.05], ref: wc(0, 52), cur: wc(21, 61), thin: false },
+    { ability: "trapwire", agent: "cypher", abilityName: "Trapwire", agentName: "Cypher", status: "dropped", x: 5311, y: -3148, mx: 23, my: 54, aim: [-0.3, 0.92, -0.15], ref: wc(17, 52), cur: wc(0, 61), thin: false },
+    { ability: "dark-cover", agent: "omen", abilityName: "Dark Cover", agentName: "Omen", status: "kept", x: 4877, y: -48, mx: 45, my: 57, aim: [0.9, 0.2, 0.0], ref: wc(10, 52), cur: wc(11, 61), thin: false },
   ],
 };
 
 export const demoMirror: MirrorTeam[] = [{ id: "demo", name: "Cloud9 Demo (synthetic)", games: 5, lowRate: true }];
 
 export const demoInterpret: Interpret = {
-  synthetic: true, map: "demo", status: "ok", rounds: 600, games: 40, windowFrom: 20, windowTo: 10, reliable: true,
+  synthetic: true, map: "lotus", status: "ok", rounds: 600, games: 40, windowFrom: 20, windowTo: 10, reliable: true,
   gain: { gainMap: 0.08, ciMap: [0.05, 0.11], gainTeam: 0.09, ciTeam: [0.06, 0.12] },
-  sites: [{ site: 1, mx: 20, my: 38, rounds: 300 }, { site: 2, mx: 78, my: 36, rounds: 300 }],
+  sites: [
+    { site: 1, x: 6677, y: -4266, mx: 15, my: 44, rounds: 200 },
+    { site: 2, x: 6368, y: 668, mx: 50, my: 46, rounds: 180 },
+    { site: 3, x: 7736, y: 5557, mx: 85, my: 36, rounds: 220 },
+  ],
   evidence: [
-    { feature: "d|1|attacker", site: 1, ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", side: "attacker", mx: 30, my: 62,
-      roundsAtSite: 300, withUtility: 90, rateAtSite: 0.3, roundsElsewhere: 300, withUtilityElsewhere: 15, rateElsewhere: 0.05, uplift: 0.25,
+    { feature: "d|1|attacker", site: 1, ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", side: "attacker", x: 3864, y: -1577, mx: 34, my: 64,
+      roundsAtSite: 200, withUtility: 60, rateAtSite: 0.3, roundsElsewhere: 400, withUtilityElsewhere: 20, rateElsewhere: 0.05, uplift: 0.25,
       team: { teamRounds: 20, teamWith: 8, teamRate: 0.4, interval: [0.22, 0.61], thin: false, games: 4 } },
-    { feature: "e|2|attacker", site: 2, ability: "flashpoint", agent: "breach", abilityName: "Flashpoint", agentName: "Breach", side: "attacker", mx: 68, my: 56,
-      roundsAtSite: 300, withUtility: 60, rateAtSite: 0.2, roundsElsewhere: 300, withUtilityElsewhere: 12, rateElsewhere: 0.04, uplift: 0.16,
+    { feature: "e|2|attacker", site: 2, ability: "flashpoint", agent: "breach", abilityName: "Flashpoint", agentName: "Breach", side: "attacker", x: 4877, y: -48, mx: 45, my: 57,
+      roundsAtSite: 180, withUtility: 36, rateAtSite: 0.2, roundsElsewhere: 420, withUtilityElsewhere: 17, rateElsewhere: 0.04, uplift: 0.16,
       team: { teamRounds: 18, teamWith: 5, teamRate: 0.28, interval: [0.12, 0.51], thin: false, games: 4 } },
+    { feature: "f|3|attacker", site: 3, ability: "haunt", agent: "fade", abilityName: "Haunt", agentName: "Fade", side: "attacker", x: 5288, y: 4160, mx: 75, my: 54,
+      roundsAtSite: 220, withUtility: 55, rateAtSite: 0.25, roundsElsewhere: 380, withUtilityElsewhere: 19, rateElsewhere: 0.05, uplift: 0.2,
+      team: { teamRounds: 22, teamWith: 7, teamRate: 0.32, interval: [0.16, 0.53], thin: false, games: 4 } },
   ],
 };

@@ -20,7 +20,7 @@ export function QuickCueStrip({
         ]
       : tab === "window"
         ? [
-            { glyph: "site", text: "S1 / S2 / S3 = plant sites from past spikes" },
+            { glyph: "site", text: "A / B / C = plant sites from past spikes" },
             { glyph: "pin", text: "Pins = casts 10 to 20s before site contact" },
             { glyph: "bar", text: "Compare site share vs other rounds" },
           ]
@@ -73,7 +73,7 @@ function CueGlyph({ kind }: { kind: string }) {
     return (
       <svg className="cue-svg" viewBox="0 0 20 16" aria-hidden="true">
         <rect x="3" y="2" width="12" height="12" rx="2" fill="var(--bg-elevated)" stroke="var(--accent-intel)" strokeWidth="1.5" />
-        <text x="9" y="11" textAnchor="middle" fontSize="8" fill="var(--text-primary)" fontWeight="700">S1</text>
+        <text x="9" y="11" textAnchor="middle" fontSize="8" fill="var(--text-primary)" fontWeight="700">A</text>
       </svg>
     );
   }
@@ -147,7 +147,7 @@ export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: ()
               <svg viewBox="0 0 120 52" aria-hidden="true">
                 <rect x="6" y="6" width="108" height="40" rx="4" fill="#0D1117" stroke="#263142" />
                 <rect x="18" y="16" width="18" height="18" rx="3" fill="#1C2431" stroke="#2CC8E8" strokeWidth="1.5" />
-                <text x="27" y="28" textAnchor="middle" fontSize="9" fill="#ECEFF4" fontWeight="700">S1</text>
+                <text x="27" y="28" textAnchor="middle" fontSize="9" fill="#ECEFF4" fontWeight="700">A</text>
                 <line x1="40" y1="25" x2="76" y2="30" stroke="#2CC8E8" strokeWidth="1.5" strokeDasharray="3 2" />
                 <circle cx="82" cy="31" r="7" fill="#2CC8E8" />
                 <text x="82" y="34" textAnchor="middle" fontSize="8" fill="#0D1117" fontWeight="700">1</text>

@@ -2,6 +2,9 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-11 (official minimaps via valorant-api.com)
+- **Official VALORANT minimaps and callouts replace rebuilt player-position outlines.** Following the 19 Nov organiser confirmation that official minimaps via `valorant-api.com` are allowed, the owner decided to use the live minimaps directly across Scout, Last 10 to 20 seconds, Change Radar, and Mirror without a rebuilt-outline fallback or toggle. Minimap PNGs, coordinate transforms (`xMultiplier`, `yMultiplier`, `xScalarToAdd`, `yScalarToAdd`), and callout names are fetched at runtime in the browser (`web/src/maps.ts`, cached in session storage, zero Riot images committed to git). Clustered plant sites are matched to official A/B/C Site callouts with unique nearest-first pairing, and cast markers show their nearest callout zone. Reason: official minimaps give coaches immediate room and choke-point context, and the Riot non-endorsement footer covers runtime asset display.
+
 ## 2026-12-11 (Discord licence answers)
 - **A judge-only hosted demo is allowed; local-first remains the default.** The organisers confirmed that a password-protected demo is encouraged and covered by the licence, with testing instructions visible only to judges. The optional demo serves small derived aggregates behind a password, never raw CSVs, and is removed after judging. Reason: it simplifies judging and is explicitly allowed. Any deployment needs a narrow owner exception to the `AGENTS.md` no-upload rule first.
 - **Aggregates are served, not committed.** Derived bundles stay out of git (gitignore, and rewrite history if they were ever committed); the demo reads them at runtime. Small curated examples only. Reason: the 10 Dec answer, and it matches the existing no-data rule.
