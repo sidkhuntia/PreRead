@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-11
+- Added the web build and synthetic demo fallback tests to GitHub Actions.
+- Recorded the Python dependency lockfile and JetBrains project configuration.
+
 ## 2026-12-10 (submission materials)
 - Added `docs/METHODOLOGY.md`, `docs/AI_WORKFLOW.md` (JetBrains rows left as TODO for the owner, nothing claimed), `docs/VIDEO_SCRIPT.md`, and a rewritten README (clean-machine steps, demo mode, screens, licence, legal line).
 - No-data demo mode: `npm run demo` (or the API being unreachable) shows labelled synthetic data on every tab and the mirror; `npm test` checks the fallback. The web CI job is in `docs/ci-web-job.yml.example` because the push token cannot update workflows yet (Note filed).
