@@ -8,6 +8,7 @@ license = { file = "LICENSE" }
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+serve = ["fastapi", "uvicorn", "pandas", "numpy", "pyarrow"]
 analysis = ["orjson", "pandas", "pyarrow", "numpy", "scikit-learn", "scipy"]
 
 [build-system]

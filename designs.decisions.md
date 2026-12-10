@@ -10,6 +10,8 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Site labels come from plant positions, no map art.** Site centres are clustered from plants per map. Reason: avoids Riot assets, silhouette 0.86-0.96 on all 12 maps.
 
 ## 2026-12-10
+- **League baseline for "rehearsed".** For each placement we count how often OTHER teams, on the same map and side, cast the same ability from the same spot and aim. Reason: Gate 3 showed about half of clusters may be default spots, so a placement only counts as distinctive when the league rarely does it. Placements are sorted by team rate minus league rate.
+- **The UI never invents numbers.** With no API running it shows the synthetic demo behind a visible badge; with the API it shows only real aggregates.
 - **Detect is the headline; Interpret is an evidence panel.** Gate 1 passes only close to the execute (10 to 20 s) and is weak at fixed round times. Reason: a headline we cannot defend to the ML judges would cost more than it earns.
 - **Landing shown for 6 abilities, aim ray for the rest.** Reason: only these passed the gate; coverage is low, so every other cast is labelled "aim only".
 - **UI shell layout:** filters on top, map left, placement list middle, evidence panel right. Selected rows use a tonal fill, not a side stripe. Material 3 style tokens, 8 px grid, 40 px controls, visible focus. Synthetic data badge always visible on demo data.

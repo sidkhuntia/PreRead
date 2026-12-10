@@ -1,13 +1,33 @@
-import { useState } from "react";
-import { demoPlacements, type Placement } from "./data";
+import { useEffect, useState } from "react";
+import { loadMaps, loadPlacements, loadTeams, type Team } from "./api";
+import { type Placement } from "./data";
 import { pct, reliability, sentence } from "./format";
 
 const SIDES = ["Attack", "Defense"] as const;
 
 export default function App() {
   const [side, setSide] = useState<(typeof SIDES)[number]>("Attack");
-  const [selected, setSelected] = useState<number | null>(1);
-  const items = demoPlacements.filter((p) => p.side === side);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [maps, setMaps] = useState<string[]>(["lotus"]);
+  const [map, setMap] = useState("lotus");
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [team, setTeam] = useState("demo");
+  const [items, setItems] = useState<Placement[]>([]);
+  const [synthetic, setSynthetic] = useState(true);
+
+  useEffect(() => {
+    loadMaps().then((m) => { if (m?.length) { setMaps(m); setMap(m.includes("lotus") ? "lotus" : m[0]); } });
+  }, []);
+  useEffect(() => {
+    loadTeams(map).then((t) => { if (t?.length) { setTeams(t); setTeam(t[0].id); } else { setTeams([]); setTeam("demo"); } });
+  }, [map]);
+  useEffect(() => {
+    loadPlacements(team, map, side === "Attack" ? "attack" : "defense").then((r) => {
+      setItems(r.placements);
+      setSynthetic(r.synthetic);
+      setSelected(r.placements[0]?.id ?? null);
+    });
+  }, [team, map, side]);
   const current = items.find((p) => p.id === selected) ?? null;
 
   return (
@@ -15,23 +35,30 @@ export default function App() {
       <header className="appbar">
         <h1>PreRead</h1>
         <p className="tagline">What their utility gives away, before the execute.</p>
-        <span className="badge" title="All numbers on this screen are made up for layout only">
-          Synthetic demo data
-        </span>
+        {synthetic && (
+          <span className="badge" title="All numbers on this screen are made up for layout only">
+            Synthetic demo data
+          </span>
+        )}
       </header>
 
       <section className="filters" aria-label="Filters">
         <label>
           Team
-          <select defaultValue="demo"><option value="demo">Demo opponent</option></select>
+          <select value={team} onChange={(e) => setTeam(e.target.value)}>
+            {teams.length === 0 && <option value="demo">Demo opponent</option>}
+            {teams.map((tm) => <option key={tm.id} value={tm.id}>{tm.name} ({tm.games} games)</option>)}
+          </select>
         </label>
         <label>
           Map
-          <select defaultValue="lotus"><option value="lotus">Lotus</option></select>
+          <select value={map} onChange={(e) => setMap(e.target.value)}>
+            {maps.map((m) => <option key={m} value={m}>{m[0].toUpperCase() + m.slice(1)}</option>)}
+          </select>
         </label>
         <div role="group" aria-label="Side" className="segmented">
           {SIDES.map((s) => (
-            <button key={s} aria-pressed={side === s} onClick={() => { setSide(s); setSelected(null); }}>
+            <button key={s} aria-pressed={side === s} onClick={() => setSide(s)}>
               {s}
             </button>
           ))}

@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { fromApi } from "./api";
+
+describe("fromApi", () => {
+  it("maps an API placement to the UI shape with counts and readable clocks", () => {
+    const p = fromApi({
+      id: 1, ability: "toxic-screen", agent: "viper", side: "attack", mx: 40, my: 60, casts: 9, games: 3,
+      rounds: 9, buyPhase: false, landing: "aim only", teamRounds: 20, leagueRate: 0.1,
+      rounds_refs: [{ series: "s", game: "g0001", round: 4, clockMs: 61000 }, { series: "s", game: "g0001", round: 5, clockMs: -500 }],
+    });
+    expect(p.label).toBe("viper toxic screen");
+    expect(p.teamHits).toBe(9);
+    expect(p.teamTrials).toBe(20);
+    expect(p.roundRefs.map((r) => r.clock)).toEqual(["1:01", "Buy phase"]);
+  });
+});

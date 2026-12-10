@@ -41,4 +41,4 @@ def test_describe_has_counts_and_league():
     ev = evidence_for_placement(make_placement(), compare(7, 9, 0.78))
     text = describe(ev)
     assert "9 casts in 9 rounds across 3 games" in text and "7 of 9" in text and "league: 78%" in text
-    assert "—" not in text
+    assert chr(8212) not in text
