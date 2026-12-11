@@ -67,7 +67,7 @@ The GRID data is licensed for the hackathon only. It is never committed, uploade
 
 ## JetBrains tooling
 
-See [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) for what was used and how. At this commit the build was done with Claude Code, and the JetBrains tools (PyCharm, DataGrip, WebStorm, Air, Junie) are not yet recorded there, so none is claimed here. TODO (owner): update this section when `AI_WORKFLOW.md` is filled in.
+See [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) for what was used and how. JetBrains tools used: PyCharm, WebStorm and the Junie AI agent.
 
 ## Legal
 

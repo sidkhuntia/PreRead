@@ -38,12 +38,10 @@ The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools w
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
 | PyCharm | Yes, repeatedly (owner's account) | Debugging | Committed `.idea` project files. **TODO (owner):** what you debugged, plus screenshots of the debugger or test runs |
-| DataGrip | **TODO (owner)** | e.g. exploring the Parquet cache with SQL | **TODO** |
 | WebStorm | **TODO (owner)** | e.g. working on `web/` | **TODO** |
-| Air | **TODO (owner)** | e.g. running an agent task | **TODO:** committed `.air` folder if used |
 | Junie | Yes, about two days (11 to 12 Dec) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan | Five commits with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
 
-When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`, `.air`) only if they hold no paths or secrets, and never any data.
+When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`) only if they hold no paths or secrets, and never any data.
 
 ## What we would tell another team
 
