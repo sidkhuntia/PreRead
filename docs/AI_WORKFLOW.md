@@ -27,15 +27,15 @@ Commits carry a `Co-Authored-By` line for the model that wrote them.
 
 ## JetBrains tools
 
-The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. As of this commit the repository contains no `.idea`, `.junie` or `.air` folder and no commit made through a JetBrains tool, so nothing is claimed.
+The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. The repository commits `.idea` (PyCharm project files, no workspace state) and `.junie/plans/replay-and-game-stats.md`, a plan written by Junie in session `session-261211-161656-rf5g` for the Replay & Stats tab. No commit has yet been made through a JetBrains tool. Claims below are limited to what the committed files show.
 
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
-| PyCharm | **TODO (owner)** | e.g. debugging the extractor or the detector, running pytest | **TODO:** screenshot or committed `.idea` run configurations |
+| PyCharm | Project opened (Python SDK and `src` source root configured) | **TODO (owner):** what you ran or debugged | Committed `.idea` project files. **TODO:** screenshots, run configurations |
 | DataGrip | **TODO (owner)** | e.g. exploring the Parquet cache with SQL | **TODO** |
 | WebStorm | **TODO (owner)** | e.g. working on `web/` | **TODO** |
 | Air | **TODO (owner)** | e.g. running an agent task | **TODO:** committed `.air` folder if used |
-| Junie | **TODO (owner)** | e.g. a task and its guidelines | **TODO:** committed `.junie` folder if used |
+| Junie | Yes | Planned the Replay & Stats tab (requirements, scope, file-level steps) | `.junie/plans/replay-and-game-stats.md`. **TODO (owner):** say which parts Junie itself implemented. |
 
 When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`, `.air`) only if they hold no paths or secrets, and never any data.
 

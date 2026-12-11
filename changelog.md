@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-12 (JetBrains evidence)
+- Committed `.junie/plans/replay-and-game-stats.md` and updated `docs/AI_WORKFLOW.md` to claim only what the committed `.idea` and `.junie` files show.
+
 ## 2026-12-12 (Gate 4 closed)
 - Gate 4 (VOD) closed as dropped by owner decision. Updated `docs/PLAN.md`, `docs/gates/SUMMARY.md`, `docs/gates/gate4_vod.md`, `docs/METHODOLOGY.md` and `designs.decisions.md`. Focus moves to deployment.
 
