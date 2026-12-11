@@ -15,9 +15,10 @@ from preread.config import cache_dir, data_dir
 from preread.ingest.series import extract_series
 
 
-def _work(sid: str):
+def _work(item: tuple[str, str | None]):
+    sid, event = item
     try:
-        return sid, extract_series(sid), None
+        return sid, extract_series(sid, event=event), None
     except Exception as exc:  # noqa: BLE001 - keep going, report at the end
         return sid, None, repr(exc)
 
@@ -28,12 +29,12 @@ def main() -> None:
     ap.add_argument("--procs", type=int, default=7)
     args = ap.parse_args()
     with open(data_dir() / "val" / "series.csv", encoding="utf-8", newline="") as fh:
-        series = [r["series_id"] for r in csv.DictReader(fh)]
+        series = [(r["series_id"], r.get("event")) for r in csv.DictReader(fh)]
     if args.limit:
         series = series[: args.limit]
     out = cache_dir()
     out.mkdir(parents=True, exist_ok=True)
-    tables: dict[str, list[dict]] = {"rounds": [], "casts": [], "kills": [], "damages": []}
+    tables: dict[str, list[dict]] = {"rounds": [], "casts": [], "kills": [], "damages": [], "player_games": []}
     errors = []
     with Pool(args.procs) as pool:
         for i, (sid, res, err) in enumerate(pool.imap_unordered(_work, series, chunksize=1), 1):

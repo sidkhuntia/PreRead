@@ -16,7 +16,9 @@ from preread.interpret import MapInterpret, analyse_map, team_view
 from preread.radar import radar
 from preread.service.geometry import MapShape, build_shape
 from preread.service.names import canonical_agents, display_name
+from preread.service.replay import ReplayUnavailableError, load_round_replay
 from preread.service.scout import scout
+from preread.service.stats import game_detail, list_games
 
 app = FastAPI(title="PreRead", version="0.0.1")
 
@@ -138,6 +140,18 @@ def _aux_table(name: str, cols: tuple[str, ...]) -> pd.DataFrame | None:
     return df[["series_id", "game_id", "round_no", *[c for c in df.columns if c not in ("series_id", "game_id", "round_no")]]]
 
 
+@lru_cache(maxsize=1)
+def _player_games_table() -> pd.DataFrame | None:
+    path = cache_dir() / "player_games.parquet"
+    if not path.exists():
+        return None
+    df = pd.read_parquet(path)
+    for col in ("series_id", "game_id", "team_id", "player_id"):
+        if col in df.columns:
+            df[col] = df[col].astype(str)
+    return df
+
+
 def _aux_for_map(name: str, keys: pd.DataFrame) -> pd.DataFrame:
     df = _aux_table(name, ())
     if df is None:
@@ -153,7 +167,7 @@ def shape_for(map_name: str) -> MapShape:
     xs = [casts.merge(keys, on=["series_id", "game_id"])[["x", "y"]].to_numpy()]
     for name, cols in (("kills", ["kx", "ky"]), ("damages", ["ax", "ay"])):
         df = _aux_for_map(name, keys)
-        if len(df):
+        if len(df) and all(c in df.columns for c in cols):
             xs.append(df[cols].dropna().to_numpy())
     pts = np.vstack(xs)
     return build_shape(pts[:, 0], pts[:, 1])
@@ -281,3 +295,64 @@ def mirror() -> list[dict]:
         out.append({"id": tid, "name": name, "games": int(games[tid]), "lowRate": share >= 0.5,
                     "lowRateShare": share})
     return sorted(out, key=lambda d: -d["games"])
+
+
+@app.get("/api/games")
+def games_endpoint(
+    map: str | None = None,
+    team: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+) -> list[dict]:
+    """List matches matching optional map and team filters, newest first."""
+    casts, rounds = tables()
+    return list_games(
+        rounds,
+        casts,
+        player_games=_player_games_table(),
+        team_meta=team_meta(),
+        series_events=series_events(),
+        map_name=map,
+        team_id=team,
+        limit=limit,
+    )
+
+
+@app.get("/api/games/{game_id}")
+def game_detail_endpoint(game_id: str) -> dict:
+    """Match scoreboard and round-by-round summary for one game."""
+    casts, rounds = tables()
+    detail = game_detail(
+        game_id,
+        rounds,
+        casts,
+        kills=_aux_table("kills", ()),
+        damages=_aux_table("damages", ()),
+        player_games=_player_games_table(),
+        team_meta=team_meta(),
+        series_events=series_events(),
+    )
+    if detail is None:
+        raise HTTPException(404, f"Unknown game: {game_id}")
+    return detail
+
+
+def _project_for_game(game_id: str):
+    try:
+        _, rounds = tables()
+        sub = rounds.loc[rounds["game_id"].astype(str) == str(game_id), "map"].dropna()
+        if not sub.empty:
+            return shape_for(str(sub.iloc[0])).project
+    except HTTPException:
+        return None
+    except Exception:  # noqa: BLE001 - fallback to raw coordinates
+        return None
+    return None
+
+
+@app.get("/api/replay/{series_id}/{game_id}/{round_no}")
+def replay_endpoint(series_id: str, game_id: str, round_no: int) -> dict:
+    """Return 10-player keyframes and discrete events for one round."""
+    try:
+        return load_round_replay(series_id, game_id, round_no, project=_project_for_game(game_id))
+    except ReplayUnavailableError as exc:
+        raise HTTPException(status_code=404, detail={"code": exc.code, "message": exc.message}) from exc

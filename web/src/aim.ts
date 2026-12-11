@@ -1,4 +1,4 @@
-import type { Placement } from "./data";
+import type { Placement, RoundRef } from "./data";
 
 export interface ScreenAim {
   dx: number;
@@ -58,18 +58,30 @@ export function formatGapPp(teamRate: number, leagueRate: number): string {
 
 export interface GroupedRounds {
   game: string;
-  rounds: { round: number; clock: string }[];
+  gameLabel: string;
+  gameId?: string;
+  seriesId?: string;
+  rounds: RoundRef[];
 }
 
 export function groupRoundsByGame(roundRefs: Placement["roundRefs"]): GroupedRounds[] {
-  const byGame = new Map<string, { round: number; clock: string }[]>();
+  const byGame = new Map<string, { gameLabel: string; gameId?: string; seriesId?: string; rounds: RoundRef[] }>();
   for (const ref of roundRefs) {
-    const list = byGame.get(ref.game) ?? [];
-    list.push({ round: ref.round, clock: ref.clock });
-    byGame.set(ref.game, list);
+    const key = ref.gameId || ref.game;
+    const existing = byGame.get(key) ?? {
+      gameLabel: ref.gameLabel ?? ref.game,
+      gameId: ref.gameId,
+      seriesId: ref.seriesId,
+      rounds: [],
+    };
+    existing.rounds.push(ref);
+    byGame.set(key, existing);
   }
-  return Array.from(byGame.entries()).map(([game, rounds]) => ({
-    game,
-    rounds: rounds.sort((a, b) => a.round - b.round),
+  return Array.from(byGame.values()).map((entry) => ({
+    game: entry.gameLabel,
+    gameLabel: entry.gameLabel,
+    gameId: entry.gameId,
+    seriesId: entry.seriesId,
+    rounds: [...entry.rounds].sort((a, b) => a.round - b.round),
   }));
 }

@@ -19,16 +19,20 @@ import { BADGE_TIPS, InfoTip, LimitBadge } from "./components/InfoTip";
 import { InterpretTab } from "./components/InterpretTab";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./components/MapView";
 import { RadarTab } from "./components/RadarTab";
+import { ReplayTab } from "./components/ReplayTab";
 import { QuickCueStrip, VisualGuideModal } from "./components/VisualGuide";
-import { type Placement } from "./data";
+import { type Placement, type RoundRef } from "./data";
+import { DEMO_GAME_ID, DEMO_SERIES_ID } from "./demoReplay";
 import { pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
+import { computeSeekForCast, type ReplayTarget } from "./replay";
 
-type Tab = "scout" | "window" | "radar";
+type Tab = "scout" | "window" | "radar" | "replay";
 const TABS: { id: Tab; label: string; tip: string }[] = [
   { id: "scout", label: "Rehearsed placements", tip: "Stationary lineups and setups repeated across games, ranked against the league." },
   { id: "window", label: "Last 10 to 20 seconds", tip: "Which casts appeared just before past site hits on this map." },
   { id: "radar", label: "Change Radar", tip: "Setups added or dropped between two tournament splits." },
+  { id: "replay", label: "Replay & Stats", tip: "Match scoreboards, round outcomes, and interactive 2D tactical minimap replay." },
 ];
 type Mode = "scout" | "mirror";
 const SIDES = ["Attack", "Defense"] as const;
@@ -49,7 +53,21 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(() => (readInitialParam("mode") === "mirror" ? "mirror" : "scout"));
   const [tab, setTab] = useState<Tab>(() => {
     const t = readInitialParam("tab");
-    return t === "window" || t === "radar" ? t : "scout";
+    return t === "window" || t === "radar" || t === "replay" ? t : "scout";
+  });
+  const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(() => {
+    const seriesId = readInitialParam("series");
+    const gameId = readInitialParam("game");
+    if (!seriesId || !gameId) return null;
+    const roundRaw = Number(readInitialParam("round"));
+    const tRaw = readInitialParam("t");
+    const tNum = tRaw != null ? Number(tRaw) : null;
+    return {
+      seriesId,
+      gameId,
+      roundNo: Number.isFinite(roundRaw) && roundRaw >= 1 ? Math.round(roundRaw) : 1,
+      seekMs: tNum != null && Number.isFinite(tNum) ? tNum : null,
+    };
   });
   const [side, setSide] = useState<(typeof SIDES)[number]>(() =>
     readInitialParam("side") === "defense" ? "Defense" : "Attack",
@@ -141,7 +159,7 @@ export default function App() {
     });
   }, [team, map, side]);
 
-  // Keep key scouting filters persisted in the URL so coaches can share direct views.
+  // Keep key scouting filters and replay selection persisted in the URL so coaches can share direct views.
   useEffect(() => {
     try {
       const params = new URLSearchParams();
@@ -150,12 +168,39 @@ export default function App() {
       params.set("map", map);
       params.set("side", side.toLowerCase());
       if (team && team !== "demo") params.set("team", team);
+      if (tab === "replay" && replayTarget) {
+        params.set("series", replayTarget.seriesId);
+        params.set("game", replayTarget.gameId);
+        params.set("round", String(replayTarget.roundNo));
+        if (replayTarget.seekMs != null && Number.isFinite(replayTarget.seekMs)) {
+          params.set("t", String(Math.round(replayTarget.seekMs)));
+        }
+      }
       const next = `${window.location.pathname}?${params.toString()}`;
       window.history.replaceState(null, "", next);
     } catch {
       // Ignore history errors in restricted frames.
     }
-  }, [mode, tab, map, side, team]);
+  }, [mode, tab, map, side, team, replayTarget]);
+
+  const openRoundInReplay = (p: Placement, ref: RoundRef) => {
+    const seekMs = computeSeekForCast(ref.clockMs);
+    setReplayTarget({
+      seriesId: ref.seriesId ?? DEMO_SERIES_ID,
+      gameId: ref.gameId ?? DEMO_GAME_ID,
+      roundNo: ref.round,
+      seekMs,
+      highlightAbility: p.abilitySlug ?? p.ability,
+      highlightAgent: p.agentSlug ?? p.agent,
+      highlightCastMs: ref.clockMs ?? null,
+    });
+    setTab("replay");
+    try {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      // Ignore scroll errors in non-browser test environments.
+    }
+  };
 
   const baseShown = useMemo(
     () => (onlyDistinct ? items.filter((p) => p.distinctive) : items),
@@ -326,7 +371,7 @@ export default function App() {
           </select>
         </label>
 
-        {tab !== "window" && (
+        {tab !== "window" && tab !== "replay" && (
           <div className="filter-field">
             <span>Side</span>
             <div role="group" aria-label="Side" className="side-switch">
@@ -395,6 +440,18 @@ export default function App() {
 
       {tab === "window" && (
         <InterpretTab lowRate={lowRate} map={map} team={team} mapMeta={mapMeta} catalog={catalog} />
+      )}
+
+      {tab === "replay" && (
+        <ReplayTab
+          map={map}
+          team={team}
+          mapCatalog={mapCatalog}
+          catalog={catalog}
+          sites={mapSites}
+          target={replayTarget}
+          onTargetChange={setReplayTarget}
+        />
       )}
 
       {tab === "scout" && (
@@ -667,7 +724,7 @@ export default function App() {
               </ul>
             </section>
 
-            <Evidence p={current} catalog={catalog} />
+            <Evidence p={current} catalog={catalog} onOpenRound={openRoundInReplay} />
           </main>
         </div>
       )}
@@ -687,7 +744,15 @@ export default function App() {
   );
 }
 
-function Evidence({ p, catalog }: { p: (Placement & { callout?: string | null }) | null; catalog: AgentCatalog }) {
+function Evidence({
+  p,
+  catalog,
+  onOpenRound,
+}: {
+  p: (Placement & { callout?: string | null }) | null;
+  catalog: AgentCatalog;
+  onOpenRound: (p: Placement, ref: RoundRef) => void;
+}) {
   const [expandedRounds, setExpandedRounds] = useState(false);
 
   useEffect(() => {
@@ -811,10 +876,16 @@ function Evidence({ p, catalog }: { p: (Placement & { callout?: string | null })
                 </div>
                 <div className="round-chips">
                   {g.rounds.map((r) => (
-                    <span key={`${g.game}-${r.round}`} className="round-chip">
+                    <button
+                      key={`${g.game}-${r.round}-${r.clock}`}
+                      type="button"
+                      className="round-chip-btn"
+                      onClick={() => onOpenRound(p, r)}
+                      title={`Open ${g.game} Round ${r.round} (${r.clock}) in 2D replay`}
+                    >
                       <strong>R{r.round}</strong>
                       <span>{r.clock}</span>
-                    </span>
+                    </button>
                   ))}
                 </div>
               </li>
@@ -833,17 +904,22 @@ function Evidence({ p, catalog }: { p: (Placement & { callout?: string | null })
           )}
         </div>
 
-        <div className="vod-box">
+        <div className="replay-cta-box">
           <button
             type="button"
             className="btn-primary"
-            disabled
-            title="VOD sync point not yet configured (Gate 4 open)"
+            disabled={p.roundRefs.length === 0}
+            onClick={() => {
+              const firstRef = p.roundRefs[0];
+              if (firstRef) onOpenRound(p, firstRef);
+            }}
           >
-            Watch rounds in VOD
+            Watch in 2D replay
           </button>
-          <span className="vod-note">
-            Disabled until match VOD timestamps are synced (Gate 4 open).
+          <span className="replay-cta-note">
+            {p.roundRefs[0]
+              ? `Opens ${p.roundRefs[0].game} R${p.roundRefs[0].round} (${p.roundRefs[0].clock}) with a 2s lead-in. Broadcast VOD timestamp sync remains gated (Gate 4 open).`
+              : "No round references available. Broadcast VOD timestamp sync remains gated (Gate 4 open)."}
           </span>
         </div>
       </div>

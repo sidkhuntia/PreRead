@@ -7,7 +7,7 @@ export function QuickCueStrip({
   onDismiss,
   onOpenGuide,
 }: {
-  tab: "scout" | "window" | "radar";
+  tab: "scout" | "window" | "radar" | "replay";
   onDismiss: () => void;
   onOpenGuide: () => void;
 }) {
@@ -16,7 +16,7 @@ export function QuickCueStrip({
       ? [
           { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
           { glyph: "bar", text: "+pp = gap vs league baseline" },
-          { glyph: "tip", text: "Hover pins, ability icons or badges for details" },
+          { glyph: "tip", text: "Click any round chip under Rounds to watch to open its 2D replay" },
         ]
       : tab === "window"
         ? [
@@ -24,11 +24,17 @@ export function QuickCueStrip({
             { glyph: "pin", text: "Pins = casts 10 to 20s before site contact" },
             { glyph: "bar", text: "Compare site share vs other rounds" },
           ]
-        : [
-            { glyph: "new", text: "Solid green = new setup in current split" },
-            { glyph: "drop", text: "Dashed red = dropped since reference split" },
-            { glyph: "tip", text: "Click status counters to filter map and list" },
-          ];
+        : tab === "replay"
+          ? [
+              { glyph: "pin", text: "Red = Attack, cyan = Defense, gold = scouted cast / spike" },
+              { glyph: "bar", text: "Scrubber ticks mark casts, kills, plants, and defuses" },
+              { glyph: "tip", text: "Space plays/pauses; Left/Right seeks 2s; click players to focus" },
+            ]
+          : [
+              { glyph: "new", text: "Solid green = new setup in current split" },
+              { glyph: "drop", text: "Dashed red = dropped since reference split" },
+              { glyph: "tip", text: "Click status counters to filter map and list" },
+            ];
 
   return (
     <div className="cue-strip" role="region" aria-label="Quick visual guide">

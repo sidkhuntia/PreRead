@@ -1,4 +1,6 @@
 import { demoInterpret, demoMirror, demoPlacements, demoRadar, demoWindows, type Placement } from "./data";
+import { DEMO_GAME_ID, DEMO_SERIES_ID, demoGameDetail, demoGames, getDemoReplay } from "./demoReplay";
+import type { GameDetail, GameSummary, RoundReplay } from "./replay";
 
 export interface Team { id: string; name: string; games: number }
 export interface League { league: string; years: string[]; teams: number }
@@ -21,13 +23,24 @@ export function fromApi(a: ApiPlacement): Placement {
   const ability = a.abilityName ?? a.ability.replace(/-/g, " ");
   const agent = a.agentName ?? a.agent;
   return {
-    id: a.id, label: `${agent} ${ability}`, agent, ability,
+    id: a.id, label: `${agent} ${ability}`, agent, ability, agentSlug: a.agent, abilitySlug: a.ability,
     side: a.side === "attack" ? "Attack" : "Defense", x: a.mx, y: a.my, gx: a.x ?? null, gy: a.y ?? null, aim: a.aim ?? null,
     casts: a.casts, games: a.games, rounds: a.rounds, buyPhase: a.buyPhase, landing: a.landing,
     teamHits: a.rounds, teamTrials: a.teamRounds, leagueRate: a.leagueRate ?? 0,
     interval: a.interval ?? null, distinctive: a.distinctive ?? true, lowRate: a.lowRateSource ?? false,
     leadSeconds: null, visibleFrom: null,
-    roundRefs: a.rounds_refs.map((r) => ({ game: `Game ${r.game.slice(-4)}`, round: r.round, clock: clock(r.clockMs) })),
+    roundRefs: a.rounds_refs.map((r) => {
+      const gameLabel = `Game ${r.game.slice(-4)}`;
+      return {
+        game: gameLabel,
+        gameLabel,
+        seriesId: r.series,
+        gameId: r.game,
+        round: r.round,
+        clockMs: r.clockMs,
+        clock: clock(r.clockMs),
+      };
+    }),
   };
 }
 
@@ -94,3 +107,72 @@ export const loadRadar = async (team: string, map: string, side: string, ref: st
 
 export interface MirrorTeam { id: string; name: string; games: number; lowRate: boolean }
 export const loadMirror = async () => (await getJson<MirrorTeam[]>("/api/mirror")) ?? demoMirror;
+
+export async function loadGames(opts: { map?: string; team?: string; limit?: number } = {}): Promise<{
+  games: GameSummary[];
+  synthetic: boolean;
+}> {
+  const q = new URLSearchParams();
+  if (opts.map) q.set("map", opts.map);
+  if (opts.team && opts.team !== "demo") q.set("team", opts.team);
+  if (opts.limit) q.set("limit", String(opts.limit));
+  const qs = q.toString();
+  const data = await getJson<GameSummary[]>(`/api/games${qs ? `?${qs}` : ""}`);
+  if (data) return { games: data, synthetic: false };
+  return { games: demoGames, synthetic: true };
+}
+
+export async function loadGameDetail(gameId: string): Promise<{
+  detail: GameDetail | null;
+  synthetic: boolean;
+}> {
+  if (FORCE_DEMO || gameId === DEMO_GAME_ID) {
+    return { detail: demoGameDetail, synthetic: true };
+  }
+  const data = await getJson<GameDetail>(`/api/games/${encodeURIComponent(gameId)}`);
+  if (data) return { detail: data, synthetic: false };
+  return { detail: demoGameDetail, synthetic: true };
+}
+
+export interface ReplayLoadResult {
+  replay: RoundReplay | null;
+  synthetic: boolean;
+  unavailableCode?: string;
+  unavailableMessage?: string;
+}
+
+export async function loadReplay(
+  seriesId: string,
+  gameId: string,
+  roundNo: number,
+): Promise<ReplayLoadResult> {
+  if (FORCE_DEMO || seriesId === DEMO_SERIES_ID || gameId === DEMO_GAME_ID) {
+    return { replay: getDemoReplay(roundNo), synthetic: true };
+  }
+  try {
+    const url = `/api/replay/${encodeURIComponent(seriesId)}/${encodeURIComponent(gameId)}/${encodeURIComponent(String(roundNo))}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      return { replay: (await res.json()) as RoundReplay, synthetic: false };
+    }
+    if (res.status === 404) {
+      let code = "replay_unavailable";
+      let message = "2D replay data is not available for this round.";
+      try {
+        const body = (await res.json()) as { detail?: { code?: string; message?: string } | string };
+        if (typeof body.detail === "string") {
+          message = body.detail;
+        } else if (body.detail && typeof body.detail === "object") {
+          code = body.detail.code ?? code;
+          message = body.detail.message ?? message;
+        }
+      } catch {
+        // Ignore malformed error JSON.
+      }
+      return { replay: null, synthetic: false, unavailableCode: code, unavailableMessage: message };
+    }
+    return { replay: getDemoReplay(roundNo), synthetic: true };
+  } catch {
+    return { replay: getDemoReplay(roundNo), synthetic: true };
+  }
+}

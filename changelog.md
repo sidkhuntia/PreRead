@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-11 (Replay & Stats: 2D tactical replay and match explorer)
+- Added per-game player box-score extraction (`player_games.parquet`) in `src/preread/ingest/series.py` and `scripts/extract.py`, plus `src/preread/service/stats.py` and FastAPI routes `GET /api/games` and `GET /api/games/{game_id}` (with graceful fallback when `player_games.parquet` is absent).
+- Added on-demand streaming 2D round replay extractor (`src/preread/ingest/replay.py`), LRU/disk/export cache loader (`src/preread/service/replay.py`), FastAPI route `GET /api/replay/{series_id}/{game_id}/{round_no}`, and static bundle exporter CLI `scripts/export_replays.py` (strictly inside `PREREAD_CACHE`).
+- Added frontend replay interpolation engine (`web/src/replay.ts`), labelled synthetic Lotus match and 10-player replay fixtures (`web/src/demoReplay.ts`), `ReplayLayers.tsx`, `ReplayPlayer.tsx`, `GameStatsPanel.tsx`, and the fourth top-level tab "Replay & Stats" (`ReplayTab.tsx`, synced via URL query parameters `tab`, `series`, `game`, `round`, `t`).
+- Converted static round chips in `PlacementInspector` (`web/src/App.tsx`) into clickable buttons and replaced the disabled VOD button with a working "Watch in 2D replay" CTA (2-second lead-in before the scouted cast, highlighting the cast on map and scrubber, while keeping Gate 4 VOD sync noted).
+- Added synthetic unit tests in `tests/test_stats.py`, `tests/test_replay.py`, `tests/test_series.py`, and `web/src/replay.test.ts`.
+
 ## 2026-12-11 (deployment guide)
 - Added `docs/DEPLOYMENT.md` covering local clean-machine setup, public synthetic Cloudflare Pages deployment (`VITE_DEMO=1`), password-gated judge hosting options (precomputed static aggregate JSON in private R2 behind a Cloudflare Worker vs dynamic FastAPI + private R2 Parquet vs local Cloudflare Tunnel), commercial multi-team architecture, and data-licence teardown checks.
 - Linked `docs/DEPLOYMENT.md` from `README.md`.
