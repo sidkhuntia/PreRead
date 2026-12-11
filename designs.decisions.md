@@ -43,7 +43,7 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Detect is the headline; Interpret is an evidence panel.** Gate 1 passes only close to the execute (10 to 20 s) and is weak at fixed round times. Reason: a headline we cannot defend to the ML judges would cost more than it earns.
 - **Landing shown for 6 abilities, aim ray for the rest.** Reason: only these passed the gate; coverage is low, so every other cast is labelled "aim only".
 - **UI shell layout:** filters on top, map left, placement list middle, evidence panel right. Selected rows use a tonal fill, not a side stripe. Material 3 style tokens, 8 px grid, 40 px controls, visible focus. Synthetic data badge always visible on demo data.
-- **Watch rounds is disabled until a VOD sync point exists.** Reason: Gate 4 is open; do not imply a feature that does not work.
+- **No VOD feature; Gate 4 closed (12 Dec 2026).** Owner decision. Rounds open in the built-in 2D replay. Reason: scope, and the replay already answers "show me the round".
 
 ## 2026-12-09
 - **Reliability is counted in games, not casts.** 3 or more games is reliable, 2 is an early signal, fewer is hidden by default. Reason: many casts from one game can be one day's habit.

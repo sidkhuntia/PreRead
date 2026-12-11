@@ -82,8 +82,8 @@ Official VALORANT top-down minimaps, coordinate transforms (`xMultiplier`, `yMul
 - **Few games.** Most GC teams have 2 to 17 games per map. Reliability is counted in games and thin windows are flagged.
 - **Default spots.** Many placements are popular rather than rehearsed; the league baseline reduces but does not remove this.
 - **Interpret is retrospective.** At fixed round times it is weak (Gate 1).
-- **Gate 4 (VOD) is open.** The "Watch rounds" button is disabled because no VOD sync point exists.
+- **Gate 4 (VOD) is closed and dropped.** PreRead has no VOD sync. Round lists open in the built-in 2D replay.
 
 ## 10. What we did not build
 
-VOD sync and "Watch rounds"; landing for abilities outside the six; live or in-game use; a hosted multi-team version (the architecture allows it, nothing is deployed); committing Riot art to the repository; automatic recommendations of what to do about a finding.
+VOD embedding or sync (dropped; rounds open in the 2D replay); landing for abilities outside the six; live or in-game use; a hosted multi-team version (the architecture allows it, nothing is deployed); committing Riot art to the repository; automatic recommendations of what to do about a finding.

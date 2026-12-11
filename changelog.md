@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 2026-12-12 (Gate 4 closed)
+- Gate 4 (VOD) closed as dropped by owner decision. Updated `docs/PLAN.md`, `docs/gates/SUMMARY.md`, `docs/gates/gate4_vod.md`, `docs/METHODOLOGY.md` and `designs.decisions.md`. Focus moves to deployment.
+
 ## 2026-12-11 (Replay & Stats: 2D tactical replay and match explorer)
 - Added per-game player box-score extraction (`player_games.parquet`) in `src/preread/ingest/series.py` and `scripts/extract.py`, plus `src/preread/service/stats.py` and FastAPI routes `GET /api/games` and `GET /api/games/{game_id}` (with graceful fallback when `player_games.parquet` is absent).
 - Added on-demand streaming 2D round replay extractor (`src/preread/ingest/replay.py`), LRU/disk/export cache loader (`src/preread/service/replay.py`), FastAPI route `GET /api/replay/{series_id}/{game_id}/{round_no}`, and static bundle exporter CLI `scripts/export_replays.py` (strictly inside `PREREAD_CACHE`).

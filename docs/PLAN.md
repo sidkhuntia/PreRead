@@ -11,7 +11,7 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 - Detect passes (median 21 rehearsed clusters per team and map). Half could be default spots, so the UI compares to league frequency. Buy-phase casts are included.
 - Landing passes for 6 abilities only (Snake Bite, Frag-ment, Nanoswarm, Hot Hands, Razorvine, Incendiary), with 3 to 27% coverage. All other abilities show an aim ray with an "aim only" badge.
 - Interpret passes the oracle test at 10 s before the execute but is weak at fixed round times. It is an evidence panel ("what appeared in the last 10 to 20 seconds"), not the hero and not an early warning.
-- VOD sync (Gate 4) is still open and needs the owner. The "Watch rounds" button stays disabled until a sync point exists.
+- VOD sync (Gate 4) is closed and dropped (owner decision, 12 Dec 2026). Round lists open in the 2D replay instead.
 - **The hero insight becomes the Detect one**: "Their Viper wall from this spot is rehearsed (n casts, k games), and the league rarely repeats it." The backup hero (Detect + Change Radar + Mirror) is now the main line.
 
 ## 0.2 Update after the Discord channel (11 Dec 2026)
@@ -91,7 +91,8 @@ Run **locally**, week 1 (10-16 Dec), against a clone at `STL_DATA_DIR`. Gate cod
 - **Buy-phase check.** Count placeables with `in_grid=false` versus true by ability, and their timing relative to round start and to the end of freeze time. Decide whether buy-phase casts are included in Detect (needed for the "trap set before the round" story).
 - **Fail ⇒** Detect narrows to attack lineups only, and the headline moves to Interpret; if both fail, stop and call the owner (this changes the concept).
 
-### Gate 4 - VOD
+### Gate 4 - VOD (closed, dropped 12 Dec 2026)
+Owner decision: no VOD feature. The text below is the original plan, kept for history.
 - Sample 5 GC NA 2026 matches including two Cloud9 matches: is a public full-match VOD on YouTube/Twitch available, are maps separable, and does one sync point per map hold within ±3 s through tactical pauses (check start, mid, and last rounds)? **Pass [P]:** ≥4/5 matches have VODs and ≥80% of checked rounds align within ±3 s on a single sync point; otherwise sync per round (more manual work, tell the user) or fall back to "round number + game clock" (no embedded video).
 
 ### Go / no-go and fallback
