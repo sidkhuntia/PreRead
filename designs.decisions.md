@@ -68,4 +68,4 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Thin windows are flagged, not hidden.** Under 40 rounds or under 3 games in either window shows "Window too thin" on the screen and on each row. A window with no rounds shows no rows.
 - **Mirror reuses the scout screens with a fixed team list and a banner.** The same code path shows Cloud9 as an opponent would see it. Reason: one implementation, and the mirror cannot drift from what a scout would actually see.
 - **The 1 Hz badge is per placement (at least half its casts from the 1 Hz feed) and per team on the mirror banner (at least half of all casts).** Reason: Cloud9 VCT Stage 2 is only partly 1 Hz, so a blanket flag would be wrong in both directions.
-
+- **Judges' demo runs the full FastAPI app on a free Hugging Face Docker Space behind a Cloudflare Worker, with derived data only.** Reason: a static snapshot would be a half app, and the Space is free. The host holds aggregate Parquet, stripped team and series lookups and gzipped replay bundles, never raw feeds or meta CSVs. Pending the owner's confirmation of the upload exception; teardown after 3 Feb 2027.

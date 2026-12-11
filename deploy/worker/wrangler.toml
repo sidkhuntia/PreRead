@@ -1,0 +1,10 @@
+name = "preread-judge"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SPACE_HOST = "REPLACE-WITH-SPACE-HOST.hf.space"
+
+[[routes]]
+pattern = "judge.preread.sidkhuntia.in/*"
+zone_name = "sidkhuntia.in"

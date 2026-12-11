@@ -2,12 +2,13 @@
 
 Lookup order:
 1. In-memory LRU cache (maxsize=16 games)
-2. Pre-exported static bundle: PREREAD_CACHE/export/replays/{series_id}_{game_id}.json
+2. Pre-exported static bundle: PREREAD_CACHE/export/replays/{series_id}_{game_id}.json[.gz]
 3. Local disk cache: PREREAD_CACHE/replays/{series_id}_{game_id}.json
 4. On-demand streaming extraction from STL_DATA_DIR via preread.ingest.replay
 """
 from __future__ import annotations
 
+import gzip
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -46,12 +47,19 @@ def export_bundle_path(series_id: str, game_id: str) -> Path:
     return cache_dir() / "export" / "replays" / replay_bundle_filename(series_id, game_id)
 
 
+def export_bundle_gz_path(series_id: str, game_id: str) -> Path:
+    return export_bundle_path(series_id, game_id).with_name(replay_bundle_filename(series_id, game_id) + ".gz")
+
+
 def cache_bundle_path(series_id: str, game_id: str) -> Path:
     return cache_dir() / "replays" / replay_bundle_filename(series_id, game_id)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
-    return orjson.loads(path.read_bytes())
+    raw = path.read_bytes()
+    if path.suffix == ".gz":
+        raw = gzip.decompress(raw)
+    return orjson.loads(raw)
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
@@ -89,7 +97,7 @@ def load_game_replay(
     if cached is not None:
         return cached
 
-    for candidate in (export_bundle_path(sid, gid), cache_bundle_path(sid, gid)):
+    for candidate in (export_bundle_gz_path(sid, gid), export_bundle_path(sid, gid), cache_bundle_path(sid, gid)):
         if candidate.exists():
             bundle = _read_json(candidate)
             _mem_put(key, bundle)

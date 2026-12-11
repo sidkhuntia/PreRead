@@ -1,6 +1,7 @@
 import orjson
 import pytest
 import zstandard
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from preread.ingest.replay import extract_game_replay
@@ -338,3 +339,38 @@ def test_replay_service_cache_and_static_export_and_api(monkeypatch, tmp_path):
     missing_feed = client.get("/api/replay/999999/UNKNOWN/1")
     assert missing_feed.status_code == 404
     assert missing_feed.json()["detail"]["code"] == "feed_missing"
+
+
+def test_gz_bundle_and_judge_auth(monkeypatch, tmp_path):
+    import base64
+    import gzip
+
+    from preread.service.auth import JudgeAuth
+    from preread.service.replay import export_bundle_gz_path
+
+    monkeypatch.setenv("STL_DATA_DIR", str(tmp_path / "none"))
+    monkeypatch.setenv("PREREAD_CACHE", str(tmp_path / "cache"))
+    clear_replay_cache()
+    gz = export_bundle_gz_path("5", "G")
+    gz.parent.mkdir(parents=True, exist_ok=True)
+    gz.write_bytes(gzip.compress(orjson.dumps({"seriesId": "5", "gameId": "G", "map": "lotus", "lowRate": False, "rounds": {"1": {"roundNo": 1}}})))
+    assert load_round_replay("5", "G", 1)["roundNo"] == 1
+
+    protected = FastAPI()
+    protected.add_middleware(JudgeAuth, user="judge", password="pw")
+
+    @protected.get("/api/health")
+    def _h():
+        return {"ok": True}
+
+    @protected.get("/x")
+    def _x():
+        return {"x": 1}
+
+    c = TestClient(protected)
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/x").status_code == 401
+    good = {"Authorization": "Basic " + base64.b64encode(b"judge:pw").decode()}
+    bad = {"Authorization": "Basic " + base64.b64encode(b"judge:no").decode()}
+    assert c.get("/x", headers=good).status_code == 200
+    assert c.get("/x", headers=bad).status_code == 401

@@ -46,6 +46,9 @@ def tables() -> tuple[pd.DataFrame, pd.DataFrame]:
 @lru_cache(maxsize=1)
 def team_meta() -> pd.DataFrame:
     """team_id, name, events (list) for VALORANT teams, from meta/teams.csv when present."""
+    derived = cache_dir() / "team_meta.parquet"
+    if derived.exists():
+        return pd.read_parquet(derived)
     path = data_dir() / "meta" / "teams.csv"
     if not path.exists():
         return pd.DataFrame(columns=["team_id", "name", "events"])
@@ -231,6 +234,9 @@ def interpret_endpoint(map: str, team: str | None = None) -> dict:
 @lru_cache(maxsize=1)
 def series_events() -> pd.DataFrame:
     """series_id, event, start (ISO string) from val/series.csv; empty when the data clone is absent."""
+    derived = cache_dir() / "series_events.parquet"
+    if derived.exists():
+        return pd.read_parquet(derived)
     path = data_dir() / "val" / "series.csv"
     if not path.exists():
         return pd.DataFrame(columns=["series_id", "event", "start"])
@@ -356,3 +362,21 @@ def replay_endpoint(series_id: str, game_id: str, round_no: int) -> dict:
         return load_round_replay(series_id, game_id, round_no, project=_project_for_game(game_id))
     except ReplayUnavailableError as exc:
         raise HTTPException(status_code=404, detail={"code": exc.code, "message": exc.message}) from exc
+
+
+def _install_hosting() -> None:
+    """Judges' demo: optional password gate and the built web app, both driven by env vars."""
+    import os
+    from pathlib import Path
+
+    from fastapi.staticfiles import StaticFiles
+
+    from preread.service.auth import install
+
+    web = os.environ.get("PREREAD_WEB_DIR")
+    if web and Path(web).is_dir():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
+    install(app)
+
+
+_install_hosting()
