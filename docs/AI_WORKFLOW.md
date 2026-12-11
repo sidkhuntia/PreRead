@@ -1,8 +1,8 @@
 # AI workflow
 
-An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; until they are filled in, this document makes no claim about JetBrains tool use.
+An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
 
-## What happened, from git history (9 to 10 December 2026)
+## What happened, from git history (9 to 12 December 2026)
 
 | Date | Commit | Work | Tool |
 |---|---|---|---|
@@ -13,6 +13,12 @@ An account of how PreRead was built and which tools were used. It lists only wha
 | 10 Dec | `8df9b95`, `c57836d` | Local API, real-data UI, map outline from positions | Claude Code |
 | 10 Dec | `dd060ce`, `f4c0f0f`, `6a51ea4` | Interpret panel, Change Radar, Mirror on Cloud9 | Claude Code |
 | 10 Dec | `3b40b56`, `cfe3e1c` | No-data demo mode, METHODOLOGY.md | Claude Code |
+| 11 Dec | `55aab4f` | Web CI and project setup | Junie (`Co-authored-by: Junie` trailer) |
+| 11 Dec | `36e2407` | UI revamp: tactical dark theme, aim rays, agent enrichment | Junie (trailer) |
+| 11 Dec | `b0e596e` | Discord licence answers, plan v0.2 | opencode (trailer) |
+| 11 Dec | `00487a4` | Live official minimaps and callouts | Junie (trailer) |
+| 11 Dec | `6d3ed50` | Deployment guide | Junie (trailer) |
+| 12 Dec | `2f3b138` | Replay & Stats tab, 2D replay, scoreboards (plan in `.junie/plans/`) | Junie (trailer) |
 
 Commits carry a `Co-Authored-By` line for the model that wrote them.
 
@@ -27,15 +33,15 @@ Commits carry a `Co-Authored-By` line for the model that wrote them.
 
 ## JetBrains tools
 
-The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. The repository commits `.idea` (PyCharm project files, no workspace state) and `.junie/plans/replay-and-game-stats.md`, a plan written by Junie in session `session-261211-161656-rf5g` for the Replay & Stats tab. No commit has yet been made through a JetBrains tool. Claims below are limited to what the committed files show.
+The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. The repository commits `.idea` (PyCharm project files, no workspace state) and `.junie/plans/replay-and-game-stats.md`, a plan written by Junie in session `session-261211-161656-rf5g` for the Replay & Stats tab. Five commits from 11 to 12 December carry a `Co-authored-by: Junie` trailer (table above). Per the owner, Junie was used for about two days of the build, and PyCharm was used many times for debugging.
 
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
-| PyCharm | Project opened (Python SDK and `src` source root configured) | **TODO (owner):** what you ran or debugged | Committed `.idea` project files. **TODO:** screenshots, run configurations |
+| PyCharm | Yes, repeatedly (owner's account) | Debugging | Committed `.idea` project files. **TODO (owner):** what you debugged, plus screenshots of the debugger or test runs |
 | DataGrip | **TODO (owner)** | e.g. exploring the Parquet cache with SQL | **TODO** |
 | WebStorm | **TODO (owner)** | e.g. working on `web/` | **TODO** |
 | Air | **TODO (owner)** | e.g. running an agent task | **TODO:** committed `.air` folder if used |
-| Junie | Yes | Planned the Replay & Stats tab (requirements, scope, file-level steps) | `.junie/plans/replay-and-game-stats.md`. **TODO (owner):** say which parts Junie itself implemented. |
+| Junie | Yes, about two days (11 to 12 Dec) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan | Five commits with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
 
 When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`, `.air`) only if they hold no paths or secrets, and never any data.
 
