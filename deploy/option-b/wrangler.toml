@@ -1,0 +1,28 @@
+# Judges' snapshot Worker (docs/DEPLOYMENT.md, Option B). No secrets in this file.
+# Secrets are set with `wrangler secret put JUDGE_PASS` (required) and optionally JUDGE_USER.
+# Name differs from deploy/worker (the Hugging Face proxy) so the two can never overwrite each other.
+name = "preread-judge-r2"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true       # https://preread-judge-r2.<your-subdomain>.workers.dev, password gated like everything else
+preview_urls = false     # no per-version preview URLs
+
+# The web build made with `pnpm build:judge` (VITE_JUDGE=1). The Worker runs first for every request,
+# so the password gate covers the static files too.
+[assets]
+directory = "../../web/dist-judge"
+binding = "ASSETS"
+run_worker_first = true
+
+# Private bucket. Never enable public access or a custom domain on it.
+[[r2_buckets]]
+binding = "SNAPSHOT"
+bucket_name = "preread-judge-aggregates"
+
+[vars]
+SNAPSHOT_PREFIX = "v1/"
+
+# Optional custom domain. Uncomment once the zone is on Cloudflare (then set workers_dev = false):
+# [[routes]]
+# pattern = "judge.preread.sidkhuntia.in/*"
+# zone_name = "sidkhuntia.in"

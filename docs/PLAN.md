@@ -14,6 +14,17 @@ Gate results are in `docs/gates/SUMMARY.md`. Decision: **Go, with Detect as the 
 - VOD sync (Gate 4) is closed and dropped (owner decision, 12 Dec 2026). Round lists open in the 2D replay instead.
 - **The hero insight becomes the Detect one**: "Their Viper wall from this spot is rehearsed (n casts, k games), and the league rarely repeats it." The backup hero (Detect + Change Radar + Mirror) is now the main line.
 
+## 0.3 Update after Gate 5, the Brief and Option B (13 Dec 2026)
+
+The sections below are the original plan and keep their wording, including placeholder numbers and the VOD idea. Where they conflict with this section, this section wins.
+
+- **Gate 5 (baselines, later-games persistence, sequences) is run.** Results in [docs/gates/gate5_sequences.md](gates/gate5_sequences.md). The strictest baseline cuts distinctive placements from 79% to 62%. Of placements with a later-games count, 38% were seen again and 17% clear every baseline. 11 sequences survived the correction and none could be tested on later games (0 validated, 0 not confirmed, 11 not testable). A shuffled-site control produced a finding in 1% of runs. **No sequence claim is made anywhere.**
+- **The hero insight now has real numbers.** [docs/gates/lotus_case.md](gates/lotus_case.md): Cloud9 GC on Lotus attacking, the Viper Toxic Screen from one spot and aim in 42 of 76 rounds across 7 games (55.3%, range 44.1% to 65.9%). League 2.1%, teams with a Viper 4.7% (149 of 3,201), same-competition peers 0 of 33 (thin). Later games: 10 of 20 rounds. 18 placements, none with a sequence. The "66 of 76" figure in earlier files is superseded. The hero is repetition evidence, not a prediction and not a destination claim, and it is not a Gate 5 result because Cloud9 GC has 7 games on Lotus and Gate 5 needs 8.
+- **Built.** The Brief (up to three habits per team, map and side), the Mirror Audit (repetition and destination as separate verdicts per setup), fair baselines, the later-games check, sequence analysis (with no validated result), Change Radar, the last-10-to-20-seconds panel, Replay & Stats. The Brief and Audit show only the backend's `repeated` and `sequence.validated` flags (true, false, or null for not checked); the web app has no thresholds of its own. 99 Python and 75 web tests, independently verified, all on synthetic fixtures.
+- **Option B (judges' build) is built locally and not deployed.** Worker password gate, private bucket with an aggregate snapshot, no replay and no synthetic fallback. Rehearsed on a synthetic league only: the full `deploy/option-b/rehearse.sh` passes with no typecheck bypass, including 569 local synthetic requests. Nothing is hosted. Deploying it needs the owner's exception to the no-upload rule. This replaces the private Hugging Face Space as the judges' plan; the Space code stays in the repo and is not planned.
+- **Video.** The storyboard in section 8 is superseded by [docs/VIDEO_SCRIPT.md](VIDEO_SCRIPT.md) (about 320 words of voiceover, built on the Lotus case, the Audit and a synthetic replay cut, matched to the screens as built).
+- **Still open.** Screenshots must be retaken (the committed ones show superseded figures). No analyst has evaluated the tool. The owner's JetBrains verdicts are not written.
+
 ## 0.2 Update after the Discord channel (11 Dec 2026)
 
 The organisers answered the licence, hosting and data questions in `#hackathon-2026-general` between 18 Nov and 10 Dec. Verbatim quotes and dates are in [LICENCE_NOTES.md](LICENCE_NOTES.md). What changes:
@@ -65,7 +76,7 @@ Q3, Q4 and Q7 are answered in Discord (see 0.2). They stay in the table so the t
 
 ## 2. Feasibility gates
 
-**Results (10 Dec 2026):** see [docs/gates/SUMMARY.md](gates/SUMMARY.md). Gates 1 to 3 run: Detect passes, Landing passes for 6 abilities, Interpret passes at 10 s before the execute but not as a fixed-time early warning (downgrade to evidence panel). Gate 4 open.
+**Results (10 Dec 2026):** see [docs/gates/SUMMARY.md](gates/SUMMARY.md). Gates 1 to 3 run: Detect passes, Landing passes for 6 abilities, Interpret passes at 10 s before the execute but not as a fixed-time early warning (downgrade to evidence panel). Gate 4 is closed and dropped (12 Dec). Gate 5 (13 Dec) is in [docs/gates/gate5_sequences.md](gates/gate5_sequences.md): see 0.3.
 
 Run **locally**, week 1 (10-16 Dec), against a clone at `STL_DATA_DIR`. Gate code is throwaway and results are written only as aggregate tables into `docs/gates/` (no event-level data). A gate that fails must be reported with its number, not re-tuned until it passes.
 
@@ -200,6 +211,8 @@ Owner decision: no VOD feature. The text below is the original plan, kept for hi
 Order of work: gates first, then a thin end-to-end slice (one opponent, one map), then depth, then packaging (video, write-up, README, AI workflow story). The only fixed date is the 12 January 2027, 11:00 PST deadline. Cut order if time runs short: Landing breadth, Lens, VCT mirror, second map, Interpret (use the backup hero).
 
 ## 8. Demo video storyboard (≤3:00, written for non-specialists)
+
+*Superseded 13 Dec by [docs/VIDEO_SCRIPT.md](VIDEO_SCRIPT.md), which has no VOD and no sequence claim. Kept for history.*
 
 | Time | Scene | Voiceover idea |
 |---|---|---|

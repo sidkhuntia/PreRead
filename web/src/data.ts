@@ -1,5 +1,9 @@
 // SYNTHETIC demo data. Not from GRID. The real app reads aggregates from the local API.
-import type { Interpret, MirrorTeam, Radar, WindowOpt } from "./api";
+// One story across every screen: Cloud9 Demo vs Rivals Demo on Lotus, three games (see demoReplay.ts).
+// Cloud9 attacks rounds 1-12 and defends 13-22; Rivals attacks 13-22 and defends 1-12.
+import type { Interpret, League, MirrorTeam, Radar, Team, WindowOpt } from "./api";
+import { DEMO_C9_ID, DEMO_RIVALS_ID } from "./demoReplay";
+import { clockLabel } from "./format";
 export type Reliability = "reliable" | "early signal" | "not enough";
 
 export interface RoundRef {
@@ -32,95 +36,225 @@ export interface Placement {
   landing: "damage-confirmed" | "estimated" | "aim only";
   teamHits: number;
   teamTrials: number;
-  leagueRate: number;
+  /** Other teams' rate over all their rounds on this map and side. Null when the backend has no rounds to count. */
+  leagueRate: number | null;
   interval: [number, number] | null;
   distinctive: boolean;
   lowRate?: boolean;
   leadSeconds: number | null;
   visibleFrom: string | null;
   roundRefs: RoundRef[];
+  /** Plain place name for synthetic demo rows; real rows resolve a callout from the map catalogue. */
+  place?: string;
+  /** Rate for peer teams (fraction) when the API provides it. */
+  peerRate?: number | null;
+  /** Rate among rounds where the setup was possible (fraction) when the API provides it. */
+  eligibleRate?: number | null;
+  /** Rounds behind each baseline rate (denominators). A null entry means that baseline could not be built. */
+  baselineRounds?: BaselineRounds | null;
+  /** Counts on the later games that were not used to find the spot. Null when there is no later game. */
+  heldOut?: HeldOut | null;
+  /** Backend verdict on the later games: true, false, or null when it was not checked. The UI never recomputes it. */
+  repeated?: boolean | null;
+  /** The cast chain this spot belongs to and the site the spike was then planted on. */
+  sequence?: SequenceEvidence | null;
 }
 
-export const demoPlacements: Placement[] = [
-  {
-    id: 1, label: "B main wall", agent: "Viper", ability: "Toxic Screen", agentSlug: "viper", abilitySlug: "toxic-screen", side: "Attack", x: 45, y: 57, gx: 4877, gy: -48,
-    aim: [0.85, -0.45, 0.04],
-    casts: 9, games: 4, rounds: 9, buyPhase: false, landing: "aim only", teamHits: 7, teamTrials: 9,
-    leagueRate: 0.78, interval: [0.45, 0.94], distinctive: true, leadSeconds: 18, visibleFrom: "B site",
-    roundRefs: [
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 3, clock: "0:06", clockMs: 6000 },
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 9, clock: "0:08", clockMs: 8000 },
-      { game: "Game 2", gameLabel: "Game 2", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 5, clock: "0:07", clockMs: 7000 },
-      { game: "Game 3", gameLabel: "Game 3", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 2, clock: "0:09", clockMs: 9000 },
-    ],
-  },
-  {
-    id: 4, label: "A rubble haunt", agent: "Fade", ability: "Haunt", agentSlug: "fade", abilitySlug: "haunt", side: "Attack", x: 81, y: 60, gx: 4401, gy: 4918,
-    aim: [0.76, 0.34, 0.55],
-    casts: 11, games: 5, rounds: 11, buyPhase: false, landing: "aim only", teamHits: 11, teamTrials: 24,
-    leagueRate: 0.08, interval: [0.28, 0.65], distinctive: true, leadSeconds: 14, visibleFrom: "A main",
-    roundRefs: [
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 2, clock: "0:12", clockMs: 12000 },
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 6, clock: "0:11", clockMs: 11000 },
-      { game: "Game 2", gameLabel: "Game 2", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 4, clock: "0:10", clockMs: 10000 },
-      { game: "Game 3", gameLabel: "Game 3", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 7, clock: "0:12", clockMs: 12000 },
-    ],
-  },
-  {
-    id: 5, label: "C mound smoke", agent: "Omen", ability: "Dark Cover", agentSlug: "omen", abilitySlug: "dark-cover", side: "Attack", x: 34, y: 64, gx: 3864, gy: -1577,
-    aim: [0.92, -0.25, 0.02],
-    casts: 8, games: 4, rounds: 8, buyPhase: true, landing: "aim only", teamHits: 8, teamTrials: 24,
-    leagueRate: 0.29, interval: [0.18, 0.53], distinctive: false, leadSeconds: null, visibleFrom: null,
-    roundRefs: [
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 4, clock: "Buy phase", clockMs: -3500 },
-      { game: "Game 2", gameLabel: "Game 2", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 8, clock: "Buy phase", clockMs: -3500 },
-    ],
-  },
-  {
-    id: 2, label: "A link trapwire", agent: "Cypher", ability: "Trapwire", agentSlug: "cypher", abilitySlug: "trapwire", side: "Defense", x: 61, y: 48, gx: 6011, gy: 2088,
-    aim: [-0.4, 0.9, -0.1],
-    casts: 12, games: 5, rounds: 12, buyPhase: true, landing: "aim only", teamHits: 12, teamTrials: 22,
-    leagueRate: 0.11, interval: [0.35, 0.73], distinctive: true, leadSeconds: null, visibleFrom: null,
-    roundRefs: [
-      { game: "Game 1", gameLabel: "Game 1", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 14, clock: "Buy phase", clockMs: -4000 },
-      { game: "Game 2", gameLabel: "Game 2", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 16, clock: "Buy phase", clockMs: -4000 },
-      { game: "Game 3", gameLabel: "Game 3", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 13, clock: "Buy phase", clockMs: -4000 },
-    ],
-  },
-  {
-    id: 3, label: "C link snake bite", agent: "Viper", ability: "Snake Bite", agentSlug: "viper", abilitySlug: "snake-bite", side: "Defense", x: 36, y: 38, gx: 7504, gy: -1378,
-    aim: [-0.72, -0.35, 0.58],
-    casts: 5, games: 2, rounds: 5, buyPhase: false, landing: "damage-confirmed", teamHits: 5, teamTrials: 22,
-    leagueRate: 0.04, interval: [0.1, 0.43], distinctive: true, leadSeconds: null, visibleFrom: null,
-    roundRefs: [
-      { game: "Game 2", gameLabel: "Game 2", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 18, clock: "0:14", clockMs: 14000 },
-      { game: "Game 3", gameLabel: "Game 3", seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 19, clock: "0:15", clockMs: 15000 },
-    ],
-  },
+export interface BaselineRounds {
+  league: number | null;
+  eligible: number | null;
+  peer: number | null;
+}
+
+export interface HeldOut {
+  hits: number;
+  rounds: number;
+  games: number;
+}
+
+/** Later-games support for a chain: planted rounds that had the chain, and how many of them were on `site`. */
+export interface LaterSupport {
+  hits: number;
+  rounds: number;
+  games: number;
+}
+
+/**
+ * A bounded chain of rehearsed casts (a pair or triple, in cast order) and the site the spike was then planted on.
+ * `rounds` counts planted rounds that had the chain before the plant, `hits` those planted on `site`. `teamRate`
+ * is the team's baseline: its share of ALL planted rounds on `site`, not the chain's own rate.
+ * `validated` is the backend's verdict on the later games: true, false, or null when too few later rounds had the chain.
+ */
+export interface SequenceEvidence {
+  label: string;
+  hits: number;
+  rounds: number;
+  site: number;
+  teamRate: number | null;
+  validated: boolean | null;
+  adjustedP: number | null;
+  later: LaterSupport | null;
+  /** Ids of the placements that make up the chain. The same chain is attached to each member. */
+  members: number[];
+  roundRefs: RoundRef[];
+}
+
+
+const SERIES = ["demo-series-1", "demo-series-2", "demo-series-3"];
+const GAMES = ["demo-lotus-1", "demo-lotus-2", "demo-lotus-3"];
+
+/** Build refs from "game:round" pairs, all with the same cast clock. */
+function refs(pairs: [1 | 2 | 3, number][], clockMs: number): RoundRef[] {
+  return pairs.map(([g, round]) => ({
+    game: `Game ${g}`, gameLabel: `Game ${g}`, seriesId: SERIES[g - 1], gameId: GAMES[g - 1], round, clock: clockLabel(clockMs), clockMs,
+  }));
+}
+
+type Base = Pick<Placement, "id" | "label" | "agent" | "ability" | "agentSlug" | "abilitySlug" | "side" | "place" | "x" | "y" | "gx" | "gy" | "aim" | "buyPhase" | "landing">;
+function make(
+  b: Base, refList: RoundRef[], teamTrials: number, leagueRate: number, interval: [number, number] | null,
+  extra: Partial<Placement> = {},
+): Placement {
+  return {
+    ...b, casts: refList.length, games: new Set(refList.map((r) => r.gameId)).size, rounds: refList.length,
+    teamHits: refList.length, teamTrials, leagueRate, interval, distinctive: true,
+    leadSeconds: null, visibleFrom: null, roundRefs: refList, ...extra,
+  };
+}
+
+const R1: [1 | 2 | 3, number][] = [[1, 13], [1, 15], [1, 18], [1, 21], [2, 14], [2, 17], [2, 20], [2, 22], [3, 13], [3, 16], [3, 19], [3, 21]];
+const toxicRefs = refs(R1, 6000);
+const reconRefs = refs([[1, 14], [1, 20], [1, 22], [2, 13], [2, 16], [2, 19], [3, 15], [3, 18], [3, 22]], 11500);
+const coverRefs = refs([[1, 14], [1, 19], [2, 15], [2, 21], [2, 22], [3, 14], [3, 17], [3, 20]], -3500);
+const alarmRefs = refs([[1, 2], [1, 5], [1, 8], [1, 11], [2, 1], [2, 4], [2, 9], [3, 3], [3, 6], [3, 10]], -4000);
+const biteOppRefs = refs([[2, 3], [2, 7], [2, 12], [3, 2], [3, 9], [3, 11]], 14500);
+
+/** Scouting story: Rivals Demo. */
+export const demoOpponentPlacements: Placement[] = [
+  make(
+    { id: 1, label: "Viper Toxic Screen", agent: "Viper", ability: "Toxic Screen", agentSlug: "viper", abilitySlug: "toxic-screen", side: "Attack",
+      place: "B main wall", x: 45, y: 57, gx: 4877, gy: -48, aim: [0.85, -0.45, 0.04], buyPhase: false, landing: "aim only" },
+    toxicRefs, 30, 0.14, [0.25, 0.58],
+    { peerRate: 0.2, eligibleRate: 0.18, baselineRounds: { league: 640, eligible: 410, peer: 220 },
+      heldOut: { hits: 6, rounds: 10, games: 1 }, repeated: true, visibleFrom: "B site", leadSeconds: 14,
+      sequence: { label: "Dark Cover then Toxic Screen", hits: 10, rounds: 12, site: 2, teamRate: 0.4, validated: true, adjustedP: 0.01,
+        later: { hits: 3, rounds: 4, games: 1 }, members: [5, 1], roundRefs: toxicRefs } },
+  ),
+  make(
+    { id: 4, label: "Sova Recon Bolt", agent: "Sova", ability: "Recon Bolt", agentSlug: "sova", abilitySlug: "recon-bolt", side: "Attack",
+      place: "A rubble", x: 81, y: 60, gx: 4401, gy: 4918, aim: [0.76, 0.34, 0.55], buyPhase: false, landing: "aim only" },
+    reconRefs, 30, 0.06, [0.17, 0.48],
+    { peerRate: 0.14, eligibleRate: 0.1, baselineRounds: { league: 640, eligible: 380, peer: 220 },
+      heldOut: { hits: 2, rounds: 10, games: 1 }, repeated: false, visibleFrom: "A main", leadSeconds: 11,
+      sequence: { label: "Recon Bolt then Toxic Screen", hits: 5, rounds: 9, site: 3, teamRate: 0.3, validated: false, adjustedP: 0.03,
+        later: { hits: 1, rounds: 4, games: 1 }, members: [4, 1], roundRefs: reconRefs } },
+  ),
+  make(
+    { id: 5, label: "Omen Dark Cover", agent: "Omen", ability: "Dark Cover", agentSlug: "omen", abilitySlug: "dark-cover", side: "Attack",
+      place: "C mound", x: 34, y: 64, gx: 3864, gy: -1577, aim: [0.92, -0.25, 0.02], buyPhase: true, landing: "aim only" },
+    coverRefs, 30, 0.31, [0.14, 0.44],
+    { distinctive: false, baselineRounds: { league: 640, eligible: 300, peer: 220 }, heldOut: { hits: 3, rounds: 10, games: 1 }, repeated: false,
+      sequence: { label: "Dark Cover then Toxic Screen", hits: 10, rounds: 12, site: 2, teamRate: 0.4, validated: true, adjustedP: 0.01,
+        later: { hits: 3, rounds: 4, games: 1 }, members: [5, 1], roundRefs: toxicRefs } },
+  ),
+  make(
+    { id: 2, label: "Killjoy Alarmbot", agent: "Killjoy", ability: "Alarmbot", agentSlug: "killjoy", abilitySlug: "alarmbot", side: "Defense",
+      place: "A link", x: 61, y: 48, gx: 6011, gy: 2088, aim: [-0.4, 0.9, -0.1], buyPhase: true, landing: "aim only" },
+    alarmRefs, 36, 0.04, [0.16, 0.43],
+    { peerRate: 0.09, eligibleRate: 0.07, baselineRounds: { league: 700, eligible: 520, peer: 240 }, heldOut: { hits: 5, rounds: 12, games: 1 }, repeated: true },
+  ),
+  make(
+    { id: 3, label: "Viper Snake Bite", agent: "Viper", ability: "Snake Bite", agentSlug: "viper", abilitySlug: "snake-bite", side: "Defense",
+      place: "C link", x: 36, y: 38, gx: 7504, gy: -1378, aim: [-0.72, -0.35, 0.58], buyPhase: false, landing: "damage-confirmed" },
+    biteOppRefs, 36, 0.03, [0.08, 0.31],
+    { peerRate: null, eligibleRate: 0.05, baselineRounds: { league: 700, eligible: 330, peer: null }, heldOut: null, repeated: null },
+  ),
 ];
 
+const hauntRefs = refs([[1, 2], [1, 5], [1, 8], [1, 11], [2, 3], [2, 6], [2, 9], [2, 12], [3, 1], [3, 4], [3, 7], [3, 10]], 11500);
+const c9ToxicRefs = refs([[1, 3], [1, 9], [2, 5], [2, 10], [2, 12], [3, 2], [3, 6], [3, 8], [3, 11]], 6000);
+const c9CoverRefs = refs([[1, 4], [1, 7], [1, 10], [2, 1], [2, 8], [2, 11], [3, 3], [3, 5], [3, 9], [3, 12]], -3500);
+const trapRefs = refs([[1, 14], [1, 16], [1, 19], [1, 22], [2, 13], [2, 15], [2, 18], [3, 14], [3, 17], [3, 20], [3, 21]], -4000);
+const c9BiteRefs = refs([[2, 18], [2, 19], [3, 16], [3, 18], [3, 22]], 14500);
+
+/** Mirror story: Cloud9 Demo as seen by an opponent. */
+export const demoCloud9Placements: Placement[] = [
+  make(
+    { id: 11, label: "Fade Haunt", agent: "Fade", ability: "Haunt", agentSlug: "fade", abilitySlug: "haunt", side: "Attack",
+      place: "A rubble", x: 81, y: 60, gx: 4401, gy: 4918, aim: [0.76, 0.34, 0.55], buyPhase: false, landing: "aim only" },
+    hauntRefs, 36, 0.08, [0.2, 0.5],
+    { peerRate: 0.16, eligibleRate: 0.13, baselineRounds: { league: 700, eligible: 450, peer: 240 },
+      heldOut: { hits: 7, rounds: 12, games: 1 }, repeated: true, visibleFrom: "A main", leadSeconds: 11,
+      sequence: { label: "Haunt then Dark Cover", hits: 10, rounds: 12, site: 3, teamRate: 0.28, validated: true, adjustedP: 0.02,
+        later: { hits: 4, rounds: 5, games: 1 }, members: [11, 13], roundRefs: hauntRefs } },
+  ),
+  make(
+    { id: 12, label: "Viper Toxic Screen", agent: "Viper", ability: "Toxic Screen", agentSlug: "viper", abilitySlug: "toxic-screen", side: "Attack",
+      place: "B main wall", x: 45, y: 57, gx: 4877, gy: -48, aim: [0.85, -0.45, 0.04], buyPhase: false, landing: "aim only" },
+    c9ToxicRefs, 36, 0.12, [0.14, 0.41],
+    { peerRate: 0.22, eligibleRate: 0.2, baselineRounds: { league: 700, eligible: 480, peer: 240 },
+      heldOut: { hits: 1, rounds: 12, games: 1 }, repeated: false,
+      sequence: { label: "Toxic Screen then Haunt", hits: 4, rounds: 9, site: 2, teamRate: 0.3, validated: false, adjustedP: 0.04,
+        later: { hits: 1, rounds: 4, games: 1 }, members: [12, 11], roundRefs: c9ToxicRefs } },
+  ),
+  make(
+    { id: 13, label: "Omen Dark Cover", agent: "Omen", ability: "Dark Cover", agentSlug: "omen", abilitySlug: "dark-cover", side: "Attack",
+      place: "C mound", x: 34, y: 64, gx: 3864, gy: -1577, aim: [0.92, -0.25, 0.02], buyPhase: true, landing: "aim only" },
+    c9CoverRefs, 36, 0.3, [0.16, 0.44],
+    { distinctive: false, baselineRounds: { league: 700, eligible: 320, peer: 240 }, heldOut: null, repeated: null,
+      sequence: { label: "Haunt then Dark Cover", hits: 10, rounds: 12, site: 3, teamRate: 0.28, validated: true, adjustedP: 0.02,
+        later: { hits: 4, rounds: 5, games: 1 }, members: [11, 13], roundRefs: hauntRefs } },
+  ),
+  make(
+    { id: 14, label: "Cypher Trapwire", agent: "Cypher", ability: "Trapwire", agentSlug: "cypher", abilitySlug: "trapwire", side: "Defense",
+      place: "A link", x: 61, y: 48, gx: 6011, gy: 2088, aim: [-0.4, 0.9, -0.1], buyPhase: true, landing: "aim only" },
+    trapRefs, 30, 0.11, [0.22, 0.55],
+    { peerRate: 0.22, eligibleRate: 0.18, baselineRounds: { league: 700, eligible: 410, peer: 240 }, heldOut: { hits: 6, rounds: 10, games: 1 }, repeated: true },
+  ),
+  make(
+    { id: 15, label: "Viper Snake Bite", agent: "Viper", ability: "Snake Bite", agentSlug: "viper", abilitySlug: "snake-bite", side: "Defense",
+      place: "C link", x: 36, y: 38, gx: 7504, gy: -1378, aim: [-0.72, -0.35, 0.58], buyPhase: false, landing: "damage-confirmed" },
+    c9BiteRefs, 30, 0.04, [0.07, 0.34],
+    { peerRate: 0.09, eligibleRate: 0.06, baselineRounds: { league: 700, eligible: 360, peer: 240 }, heldOut: null, repeated: null },
+  ),
+];
+
+/** Every demo placement, for tests and tooling. */
+export const demoPlacements: Placement[] = [...demoOpponentPlacements, ...demoCloud9Placements];
+
+/** Synthetic placements for a demo team id; unknown ids get the opponent story. */
+export function demoPlacementsFor(team: string, side: "attack" | "defense"): Placement[] {
+  const set = team === DEMO_C9_ID ? demoCloud9Placements : demoOpponentPlacements;
+  return set.filter((p) => p.side.toLowerCase() === side);
+}
+
+export const demoLeagues: League[] = [{ league: "Game Changers NA", years: ["2026"], teams: 2 }];
+export const demoTeams: Team[] = [{ id: DEMO_RIVALS_ID, name: "Rivals Demo (synthetic)", games: 3 }];
+export const demoMaps: string[] = ["lotus"];
+
 const wc = (rounds: number, teamRounds: number) => ({
-  rounds, games: Math.min(rounds, 4), casts: rounds, teamRounds, rate: teamRounds ? rounds / teamRounds : null,
+  rounds, games: Math.min(rounds, 3), casts: rounds, teamRounds, rate: teamRounds ? rounds / teamRounds : null,
   interval: teamRounds ? ([Math.max(0, rounds / teamRounds - 0.15), Math.min(1, rounds / teamRounds + 0.15)] as [number, number]) : null,
 });
 
 export const demoWindows: WindowOpt[] = [
-  { id: "Demo Kickoff", games: 4, first: "2026-02-01" },
-  { id: "Demo Split 1", games: 5, first: "2026-04-01" },
+  { id: "Demo Kickoff", games: 3, first: "2026-02-01" },
+  { id: "Demo Split 1", games: 3, first: "2026-04-01" },
 ];
 
 export const demoRadar: Radar = {
   synthetic: true, lowRate: false, tooThin: false,
-  reference: { rounds: 52, games: 4, thin: false }, current: { rounds: 61, games: 5, thin: false },
+  reference: { rounds: 30, games: 3, thin: false }, current: { rounds: 30, games: 3, thin: false },
   items: [
-    { ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", status: "new", x: 5288, y: 4160, mx: 75, my: 54, aim: [0.85, -0.45, 0.05], ref: wc(0, 52), cur: wc(21, 61), thin: false },
-    { ability: "trapwire", agent: "cypher", abilityName: "Trapwire", agentName: "Cypher", status: "dropped", x: 5311, y: -3148, mx: 23, my: 54, aim: [-0.3, 0.92, -0.15], ref: wc(17, 52), cur: wc(0, 61), thin: false },
-    { ability: "dark-cover", agent: "omen", abilityName: "Dark Cover", agentName: "Omen", status: "kept", x: 4877, y: -48, mx: 45, my: 57, aim: [0.9, 0.2, 0.0], ref: wc(10, 52), cur: wc(11, 61), thin: false },
+    { ability: "recon-bolt", agent: "sova", abilityName: "Recon Bolt", agentName: "Sova", status: "new", x: 4401, y: 4918, mx: 81, my: 60, aim: [0.76, 0.34, 0.55], ref: wc(0, 30), cur: wc(9, 30), thin: false },
+    { ability: "nanoswarm", agent: "killjoy", abilityName: "Nanoswarm", agentName: "Killjoy", status: "dropped", x: 5311, y: -3148, mx: 23, my: 54, aim: [-0.3, 0.92, -0.15], ref: wc(8, 30), cur: wc(0, 30), thin: false },
+    { ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", status: "kept", x: 4877, y: -48, mx: 45, my: 57, aim: [0.85, -0.45, 0.04], ref: wc(11, 30), cur: wc(12, 30), thin: false },
   ],
 };
 
-export const demoMirror: MirrorTeam[] = [{ id: "demo", name: "Cloud9 Demo (synthetic)", games: 5, lowRate: true }];
+export const demoMirror: MirrorTeam[] = [{ id: DEMO_C9_ID, name: "Cloud9 Demo (synthetic)", games: 3, lowRate: true }];
 
+/** Pre-site window for the Rivals Demo story: each setup lines up with a placement above. */
 export const demoInterpret: Interpret = {
   synthetic: true, map: "lotus", status: "ok", rounds: 600, games: 40, windowFrom: 20, windowTo: 10, reliable: true,
   gain: { gainMap: 0.08, ciMap: [0.05, 0.11], gainTeam: 0.09, ciTeam: [0.06, 0.12] },
@@ -130,14 +264,14 @@ export const demoInterpret: Interpret = {
     { site: 3, x: 7736, y: 5557, mx: 85, my: 36, rounds: 220 },
   ],
   evidence: [
-    { feature: "d|1|attacker", site: 1, ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", side: "attacker", x: 3864, y: -1577, mx: 34, my: 64,
+    { feature: "d|1|attacker", site: 1, ability: "dark-cover", agent: "omen", abilityName: "Dark Cover", agentName: "Omen", side: "attacker", x: 3864, y: -1577, mx: 34, my: 64,
       roundsAtSite: 200, withUtility: 60, rateAtSite: 0.3, roundsElsewhere: 400, withUtilityElsewhere: 20, rateElsewhere: 0.05, uplift: 0.25,
-      team: { teamRounds: 20, teamWith: 8, teamRate: 0.4, interval: [0.22, 0.61], thin: false, games: 4 } },
-    { feature: "e|2|attacker", site: 2, ability: "flashpoint", agent: "breach", abilityName: "Flashpoint", agentName: "Breach", side: "attacker", x: 4877, y: -48, mx: 45, my: 57,
+      team: { teamRounds: 30, teamWith: 8, teamRate: 0.27, interval: [0.14, 0.44], thin: false, games: 3 } },
+    { feature: "e|2|attacker", site: 2, ability: "toxic-screen", agent: "viper", abilityName: "Toxic Screen", agentName: "Viper", side: "attacker", x: 4877, y: -48, mx: 45, my: 57,
       roundsAtSite: 180, withUtility: 36, rateAtSite: 0.2, roundsElsewhere: 420, withUtilityElsewhere: 17, rateElsewhere: 0.04, uplift: 0.16,
-      team: { teamRounds: 18, teamWith: 5, teamRate: 0.28, interval: [0.12, 0.51], thin: false, games: 4 } },
-    { feature: "f|3|attacker", site: 3, ability: "haunt", agent: "fade", abilityName: "Haunt", agentName: "Fade", side: "attacker", x: 5288, y: 4160, mx: 75, my: 54,
+      team: { teamRounds: 30, teamWith: 12, teamRate: 0.4, interval: [0.25, 0.58], thin: false, games: 3 } },
+    { feature: "f|3|attacker", site: 3, ability: "recon-bolt", agent: "sova", abilityName: "Recon Bolt", agentName: "Sova", side: "attacker", x: 4401, y: 4918, mx: 81, my: 60,
       roundsAtSite: 220, withUtility: 55, rateAtSite: 0.25, roundsElsewhere: 380, withUtilityElsewhere: 19, rateElsewhere: 0.05, uplift: 0.2,
-      team: { teamRounds: 22, teamWith: 7, teamRate: 0.32, interval: [0.16, 0.53], thin: false, games: 4 } },
+      team: { teamRounds: 30, teamWith: 9, teamRate: 0.3, interval: [0.17, 0.48], thin: false, games: 3 } },
   ],
 };

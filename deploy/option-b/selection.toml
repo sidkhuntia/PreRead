@@ -1,0 +1,41 @@
+# Which teams, maps and games go into the judges' snapshot (docs/DEPLOYMENT.md, Option B).
+# The exporter reads only your local cache (PREREAD_CACHE) and writes only aggregates.
+# Run `uv run python scripts/export_aggregates.py --list-candidates` to see the leagues, years and
+# teams your cache offers, then edit this file. Unknown keys are errors, so typos are caught.
+
+name = "judges-2026"
+
+# Scouting is offered for these league and year combinations. League names are the part of an
+# event name before " - " (see /api/leagues). `top_teams` keeps the teams with the most games.
+[[league]]
+name = "Game Changers NA"
+years = ["2026"]
+top_teams = 10
+
+[[league]]
+name = "VCT Americas"
+years = ["2025"]
+top_teams = 8
+
+# More majors can be added the same way, for example:
+# [[league]]
+# name = "VCT EMEA"
+# years = ["2025"]
+# top_teams = 6
+
+[teams]
+# Team names starting with any of these are always included (Cloud9 GC and Cloud9 VCT), even when
+# they would fall outside top_teams, and they power the "Mirror on Cloud9" view.
+always_include = ["Cloud9"]
+include_ids = []   # extra team ids to force in
+exclude_ids = []   # team ids to drop
+
+[maps]
+include = []       # empty means every map the selected teams played
+
+[limits]
+max_teams = 24                 # export fails above this instead of silently dropping teams
+max_games_per_team = 12        # newest games per team that get a scoreboard and round summary
+radar_windows = 4              # most recent splits offered in Change Radar
+max_refs_per_placement = 25    # rounds listed behind each placement (counts stay complete)
+max_total_mb = 60              # export fails above this size

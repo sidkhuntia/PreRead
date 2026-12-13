@@ -1,0 +1,9 @@
+{
+  "name": "preread-judge-r2",
+  "private": true,
+  "type": "module",
+  "description": "Judges' snapshot Worker (Option B). No dependencies; wrangler is installed globally or run with pnpm dlx.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

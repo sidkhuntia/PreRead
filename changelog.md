@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-13 (Brief, Audit, fair baselines, sequences, Option B, documents reconciled)
+- Added the Brief (up to three habits per team, map and side) and the Mirror Audit ("Do you repeat it?" and "Is it followed by one site?" as separate verdicts), with an evidence panel and a short round review (`web/src/brief.ts`, `BriefTab`, `AuditTab`, `FindingEvidence`, `RoundReview`, `BriefMap`).
+- `web/src/brief.ts` takes `distinctive`, `repeated` and `sequence.validated` from the backend as sent: true is held, false is not held, null or missing is not checked and never shown as held. The looser Audit repetition rule and the frontend chain thresholds are removed, so the Audit tiles now count the same flags as `docs/gates/lotus_case.md`.
+- Backend: fair baselines (`baselines.py`), later-games validation (`validation.py`), sequence analysis (`sequences.py`), a synthetic league generator (`synthetic.py`), Gate 5 (`scripts/gates/gate5_sequences.py`, `docs/gates/gate5_sequences.md`) and the Lotus case (`docs/gates/lotus_case.md`).
+- Option B (judges' snapshot): `scripts/export_aggregates.py`, `src/preread/service/snapshot.py` and the Worker in `deploy/option-b/`. The full `deploy/option-b/rehearse.sh` passes without a typecheck bypass, including 569 local synthetic requests. Nothing is hosted and nothing was uploaded.
+- Tests independently verified: 99 Python and 75 web, all on synthetic fixtures. `scripts/check_no_data.sh` passes.
+- README, `docs/METHODOLOGY.md`, `docs/PLAN.md` (new section 0.3), `docs/DEVPOST.md`, `docs/VIDEO_SCRIPT.md`, `docs/AI_SHOWCASE.md`, `docs/AI_WORKFLOW.md` and `designs.decisions.md` agree with `docs/gates/lotus_case.md`, `docs/gates/gate5_sequences.md` and the shipped screens.
+- Corrected the Cloud9 GC Lotus headline from 66 of 76 rounds (87 percent) to 42 of 76 (55.3 percent), 18 placements, with baselines (2.1, 4.7 percent, 0 of 33) and the later check (10 of 20). The old figure is recorded as superseded.
+- README and DEVPOST list the Brief, Mirror Audit, fair baselines and later-match check as built, not "in progress". Sequence analysis is built with no validated result: 11 sequences, 0 testable on later games. No sequence claim is made.
+- Removed the stale screenshot embeds from the README. Methodology now describes the Brief and Audit verdicts as the backend's flags and has a section on the judges' snapshot.
+- Option B (Worker, aggregate snapshot, `VITE_JUDGE=1` build) is described as built, rehearsed on a synthetic league and not deployed. The judges' build has no replay and no synthetic fallback; the public demo has a labelled synthetic replay.
+- Rewrote the video script around the Lotus case and the Audit (about 320 words of voiceover, under three minutes) and matched its shots and wording to the actual screens: the evidence panel for baselines and the later games, and the Audit's two questions. The later-games range is no longer spoken because it is not on screen.
+- Recorded the real Junie (Sonnet 5.5) work of 13 Dec in `docs/AI_WORKFLOW.md` and `docs/AI_SHOWCASE.md`: web integration, the Option B rehearsal and tests, documents and the final consistency pass. No screenshots were taken and nothing was hosted.
+
 ## 2026-12-13 (public demo live, submission pack)
 - Public synthetic demo deployed to Cloudflare Pages (`preread`, https://preread-ilg.pages.dev).
 - Worker now enforces judge Basic Auth and adds the Hugging Face token for a private Space.

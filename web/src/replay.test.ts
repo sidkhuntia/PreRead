@@ -232,7 +232,8 @@ describe("roundRefs deep-link preservation and offline replay loaders", () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     const gRes = await loadGames({ map: "lotus" });
     expect(gRes.synthetic).toBe(true);
-    expect(gRes.games[0].gameId).toBe(DEMO_GAME_ID);
+    expect(gRes.games.map((g) => g.gameId)).toContain(DEMO_GAME_ID);
+    expect(gRes.games).toHaveLength(3);
 
     const dRes = await loadGameDetail(DEMO_GAME_ID);
     expect(dRes.synthetic).toBe(true);

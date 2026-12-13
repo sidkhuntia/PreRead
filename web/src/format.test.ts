@@ -10,8 +10,8 @@ describe("format", () => {
   });
   it("puts counts first and never uses an em dash", () => {
     const s = sentence(demoPlacements[0]);
-    expect(s.startsWith("Viper Toxic Screen from the same spot: 9 casts")).toBe(true);
-    expect(s).toContain("Used in 7 of 9 rounds");
+    expect(s.startsWith("Viper Toxic Screen from the same spot: 12 casts")).toBe(true);
+    expect(s).toContain("Used in 12 of 30 rounds");
     expect(s).not.toContain(String.fromCharCode(8212));
   });
 });

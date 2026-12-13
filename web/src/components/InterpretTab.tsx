@@ -5,6 +5,7 @@ import { pct } from "../format";
 import { formatSiteName, nearestCallout, resolvePoint, resolveSiteLabels, type MapMeta } from "../maps";
 import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
 import { ComparisonBar } from "./ComparisonBar";
+import { SnapshotNotice } from "./SnapshotNotice";
 import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
@@ -35,13 +36,23 @@ export function InterpretTab({
   const [site, setSite] = useState(1);
   const [showAll, setShowAll] = useState(false);
 
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    let live = true;
     setData(null);
+    setError(null);
     setSel(0);
     setHovered(null);
     setSite(1);
-    loadInterpret(map, team).then(setData);
-  }, [map, team]);
+    loadInterpret(map, team)
+      .then((d) => live && setData(d))
+      .catch((e) => live && setError(e));
+    return () => {
+      live = false;
+    };
+  }, [map, team, attempt]);
 
   const reliable = !!data?.reliable;
   const items = data?.evidence ?? [];
@@ -84,6 +95,7 @@ export function InterpretTab({
   const activeSiteName = formatSiteName(site, siteLabels[site]);
   const totalSiteRounds = projectedSites.reduce((acc, s) => acc + s.rounds, 0);
 
+  if (error) return <SnapshotNotice error={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!data) return <p className="empty-state">Loading pre-execute utility tells for this map...</p>;
   if (data.status !== "ok") {
     return <p className="empty-state">Not enough planted rounds on this map ({data.rounds}) to evaluate pre-execute tells.</p>;

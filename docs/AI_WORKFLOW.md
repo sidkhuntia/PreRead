@@ -4,7 +4,7 @@ See also the one-page summary in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
 
-## What happened, from git history (9 to 12 December 2026)
+## What happened, from git history (9 to 13 December 2026)
 
 | Date | Commit | Work | Tool |
 |---|---|---|---|
@@ -24,24 +24,26 @@ An account of how PreRead was built and which tools were used. It lists only wha
 
 Commits carry a `Co-Authored-By` line for the model that wrote them.
 
+**13 Dec, one integration commit.** Fair baselines, the later-games check, sequence analysis and Gate 5 (`src/preread/baselines.py`, `sequences.py`, `validation.py`, `scripts/gates/gate5_sequences.py`), the Brief and Audit views, a synthetic league generator, the judges' snapshot exporter, and the Option B Worker (`deploy/option-b/`) were written by several agents editing one working tree in parallel under the shared-checkout rules in `AGENTS.md`. Which agent wrote which file is not recorded, and nothing beyond the Junie work below is claimed for Junie. Junie (Sonnet 5.5) did three things on 13 Dec. Web integration: the Brief, Audit and evidence views read only the backend's `repeated` and `sequence.validated` flags, with no thresholds in the web app. Option B rehearsal and tests: the full `deploy/option-b/rehearse.sh` passed with no typecheck bypass, including 569 local synthetic requests, on a synthetic league, nothing hosted. Documents and a final consistency pass: test counts, the video script against the real screens, the stale looser Audit rule removed. The integration commit carries the Junie trailer.
+
 ## How Claude was used
 
 - **Division of labour.** A project-level Claude session kept the plan and the owner's decisions and handed coding tasks to Claude Code sessions. The coding sessions read `AGENTS.md` first and followed it: push to `main`, no data in git, no em dashes, decisions in `designs.decisions.md`, a changelog entry per push.
-- **Gates before building.** Before the UI went further, the four feasibility gates were written as scripts and run on the real data. Results, including the ones that disappointed (Interpret at fixed round times, Landing for 17 of 23 abilities), are in `docs/gates/` and changed the product: Detect became the headline and Interpret became an evidence panel with a "no reliable tell" state.
-- **Checks on the model's own work.** Claims were tested rather than trusted. Examples that changed the code: a shuffled-label check on Interpret; seeing that the Haven map outline had collapsed to a blob and tracing it to far-off sentinel positions in kill and damage rows; finding that the 1 Hz flag fired on Cloud9 GC and replacing "any cast" with "at least half of the casts"; correcting UI copy that said a placement "led to a hit on this site" when the data only supports "used in X of Y rounds".
-- **Tests.** 40 Python tests and 4 web tests, all on synthetic fixtures. The licence rule is enforced by `scripts/check_no_data.sh`.
+- **Gates before building.** Before the UI went further, the feasibility gates were written as scripts and run on the real data (Gate 4, VOD, was closed and dropped by the owner; Gate 5 on baselines, later-games persistence and sequences came later). Results, including the ones that disappointed (Interpret at fixed round times, Landing for 17 of 23 abilities, no utility sequence testable on later games), are in `docs/gates/` and changed the product: Detect became the headline, Interpret became an evidence panel with a "no reliable tell" state, and no sequence claim is made.
+- **Checks on the model's own work.** Claims were tested rather than trusted. Examples that changed the code: a shuffled-label check on Interpret; seeing that the Haven map outline had collapsed to a blob and tracing it to far-off sentinel positions in kill and damage rows; finding that the 1 Hz flag fired on Cloud9 GC and replacing "any cast" with "at least half of the casts"; correcting UI copy that said a placement "led to a hit on this site" when the data only supports "used in X of Y rounds". On 13 Dec the Lotus case was re-run and gave 42 of 76 rounds where the documents said 66 of 76, so every file was changed to the new figure and the old one is recorded as superseded in `docs/gates/lotus_case.md`. Gate 5 added a shuffled-site control for sequences (3 of 402 runs found anything).
+- **Tests.** 99 Python tests and 75 web tests passed when independently verified on 13 Dec, all on synthetic fixtures, and the full Option B rehearsal script passed. The licence rule is enforced by `scripts/check_no_data.sh`.
 - **Privacy.** The data licence forbids uploading it. The data clone and the derived cache stayed on the owner's Mac; the only things that left it are code, aggregate reports and screenshots.
 - **Opt-out.** AGENTS.md asks for the "do not train on or retain my inputs" setting in every AI tool. **TODO (owner):** confirm it is on for each tool you used and say so here.
 
 ## JetBrains tools
 
-The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. The repository commits `.idea` (PyCharm project files, no workspace state) and `.junie/plans/replay-and-game-stats.md`, a plan written by Junie in session `session-261211-161656-rf5g` for the Replay & Stats tab. Five commits from 11 to 12 December carry a `Co-authored-by: Junie` trailer (table above). Per the owner, Junie was used for about two days of the build, and PyCharm was used many times for debugging.
+The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools where practical and to record real use. The repository commits `.idea` (PyCharm project files, no workspace state) and `.junie/plans/replay-and-game-stats.md`, a plan written by Junie in session `session-261211-161656-rf5g` for the Replay & Stats tab. Five commits from 11 to 12 December carry a `Co-authored-by: Junie` trailer (table above). Per the owner, Junie was used for about two days of the build, and PyCharm was used many times for debugging. On 13 Dec Junie (Sonnet 5.5) was also used for the web integration, the Option B rehearsal and tests, and the documentation and consistency pass described above (the integration commit carries the trailer).
 
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
 | PyCharm | Yes, repeatedly (owner's account) | Debugging | Committed `.idea` project files. **TODO (owner):** what you debugged, plus screenshots of the debugger or test runs |
 | WebStorm | **TODO (owner)** | e.g. working on `web/` | **TODO** |
-| Junie | Yes, about two days (11 to 12 Dec) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan | Five commits with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
+| Junie | Yes, about two days (11 to 12 Dec), plus 13 Dec integration work (Sonnet 5.5) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan. On 13 Dec: web integration of the Brief and Audit on backend flags, the Option B rehearsal and tests, the submission documents and the final consistency pass | Five earlier commits and the 13 Dec integration commit with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
 
 When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`) only if they hold no paths or secrets, and never any data.
 

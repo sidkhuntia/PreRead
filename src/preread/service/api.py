@@ -184,7 +184,7 @@ def mapshape(map: str) -> dict:
 @lru_cache(maxsize=512)
 def _scout_cached(team: str, map_name: str, side: str) -> tuple:
     casts, rounds = tables()
-    found = scout(casts, rounds, team, map_name, side, landing_ok=LANDING_OK)
+    found = scout(casts, rounds, team, map_name, side, landing_ok=LANDING_OK, series_events=series_events())
     shape = shape_for(map_name)
     for d in found:
         d["mx"], d["my"] = shape.project(d["x"], d["y"])

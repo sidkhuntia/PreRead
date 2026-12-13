@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
-import { loadGameDetail, loadGames, loadReplay } from "../api";
+import { loadGameDetail, loadGames, loadReplay, replaysAvailable } from "../api";
 import { resolveMap, type MapCatalog } from "../maps";
 import type { GameDetail, GameSummary, ReplayTarget, RoundReplay } from "../replay";
 import type { MapSiteMarker } from "./MapView";
 import { GameStatsPanel } from "./GameStatsPanel";
+import { SnapshotNotice } from "./SnapshotNotice";
 import { ReplayPlayer } from "./ReplayPlayer";
 
 export interface ReplayTabProps {
@@ -36,11 +37,18 @@ export function ReplayTab({
   const [replay, setReplay] = useState<RoundReplay | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
   const [unavailableMessage, setUnavailableMessage] = useState<string | null>(null);
+  const [gamesError, setGamesError] = useState<unknown>(null);
+  const [detailError, setDetailError] = useState<unknown>(null);
+  const [replayError, setReplayError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** False in the judges' build: the snapshot has scoreboards and round results but no replay frames to request. */
+  const replays = replaysAvailable();
 
   // Load filtered games whenever map or team changes
   useEffect(() => {
     let active = true;
     setGamesLoading(true);
+    setGamesError(null);
     loadGames({ map, team: team && team !== "demo" ? team : undefined, limit: 40 }).then((res) => {
       if (!active) return;
       setGames(res.games);
@@ -62,13 +70,18 @@ export function ReplayTab({
           });
         }
       }
+    }).catch((e) => {
+      if (!active) return;
+      setGames([]);
+      setGamesError(e);
+      setGamesLoading(false);
     });
     return () => {
       active = false;
     };
     // Intentionally scoped to map/team changes; target changes are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, team]);
+  }, [map, team, attempt]);
 
   const activeGameId = target?.gameId ?? games[0]?.gameId ?? null;
   const activeSeriesId =
@@ -86,35 +99,52 @@ export function ReplayTab({
     }
     let active = true;
     setDetailLoading(true);
-    loadGameDetail(activeGameId).then((res) => {
-      if (!active) return;
-      setDetail(res.detail);
-      setDetailLoading(false);
-    });
+    setDetailError(null);
+    loadGameDetail(activeGameId)
+      .then((res) => {
+        if (!active) return;
+        setDetail(res.detail);
+        setDetailLoading(false);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setDetail(null);
+        setDetailError(e);
+        setDetailLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [activeGameId]);
+  }, [activeGameId, attempt]);
 
   // Load RoundReplay whenever (activeSeriesId, activeGameId, activeRoundNo) changes
   useEffect(() => {
-    if (!activeSeriesId || !activeGameId) {
+    if (!replays || !activeSeriesId || !activeGameId) {
       setReplay(null);
+      setReplayLoading(false);
       return;
     }
     let active = true;
     setReplayLoading(true);
+    setReplayError(null);
     setUnavailableMessage(null);
-    loadReplay(activeSeriesId, activeGameId, activeRoundNo).then((res) => {
-      if (!active) return;
-      setReplay(res.replay);
-      setUnavailableMessage(res.unavailableMessage ?? null);
-      setReplayLoading(false);
-    });
+    loadReplay(activeSeriesId, activeGameId, activeRoundNo)
+      .then((res) => {
+        if (!active) return;
+        setReplay(res.replay);
+        setUnavailableMessage(res.unavailableMessage ?? null);
+        setReplayLoading(false);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setReplay(null);
+        setReplayError(e);
+        setReplayLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [activeSeriesId, activeGameId, activeRoundNo]);
+  }, [replays, activeSeriesId, activeGameId, activeRoundNo, attempt]);
 
   const teamNames = useMemo(() => {
     const out: Record<string, string> = {};
@@ -140,31 +170,40 @@ export function ReplayTab({
     };
   }, [target?.highlightAbility, target?.highlightAgent, target?.highlightCastMs]);
 
+  const failure = gamesError ?? replayError ?? detailError;
+  if (failure) return <SnapshotNotice error={failure} onRetry={() => setAttempt((n) => n + 1)} />;
+
   return (
     <div className="tab-body replay-tab-body">
-      <ReplayPlayer
-        replay={replay}
-        loading={replayLoading}
-        unavailableMessage={unavailableMessage}
-        mapMeta={replayMapMeta}
-        catalog={catalog}
-        sites={replaySites}
-        teamNames={teamNames}
-        initialSeekMs={target?.seekMs ?? null}
-        highlight={highlight}
-        onTimeCommit={(tMs) => {
-          if (!activeSeriesId || !activeGameId) return;
-          onTargetChange({
-            seriesId: activeSeriesId,
-            gameId: activeGameId,
-            roundNo: activeRoundNo,
-            seekMs: tMs,
-            highlightAbility: target?.highlightAbility ?? null,
-            highlightAgent: target?.highlightAgent ?? null,
-            highlightCastMs: target?.highlightCastMs ?? null,
-          });
-        }}
-      />
+      {replays ? (
+        <ReplayPlayer
+          replay={replay}
+          loading={replayLoading}
+          unavailableMessage={unavailableMessage}
+          mapMeta={replayMapMeta}
+          catalog={catalog}
+          sites={replaySites}
+          teamNames={teamNames}
+          initialSeekMs={target?.seekMs ?? null}
+          highlight={highlight}
+          onTimeCommit={(tMs) => {
+            if (!activeSeriesId || !activeGameId) return;
+            onTargetChange({
+              seriesId: activeSeriesId,
+              gameId: activeGameId,
+              roundNo: activeRoundNo,
+              seekMs: tMs,
+              highlightAbility: target?.highlightAbility ?? null,
+              highlightAgent: target?.highlightAgent ?? null,
+              highlightCastMs: target?.highlightCastMs ?? null,
+            });
+          }}
+        />
+      ) : (
+        <p className="quiet replay-absent" role="note">
+          2D replays are not part of this snapshot. Game scoreboards and round results are shown; replays are only available in the local build.
+        </p>
+      )}
 
       <GameStatsPanel
         games={games}

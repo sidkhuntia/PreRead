@@ -6,6 +6,7 @@ import { pct } from "../format";
 import { nearestCallout, resolvePoint, type MapMeta } from "../maps";
 import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
 import { ComparisonBar } from "./ComparisonBar";
+import { SnapshotNotice } from "./SnapshotNotice";
 import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
@@ -46,29 +47,49 @@ export function RadarTab({
   const [filter, setFilter] = useState<ChangeFilter>("all");
   const [showAllRows, setShowAllRows] = useState(false);
 
-  useEffect(() => {
-    loadWindows(team, map).then((w) => {
-      const list = w ?? [];
-      setWins(list);
-      setCur(list.length ? list[list.length - 1].id : "");
-      setRef(list.length > 1 ? list[list.length - 2].id : "");
-    });
-  }, [team, map]);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let live = true;
+    setError(null);
+    setWins([]);
+    if (!team) return;
+    loadWindows(team, map)
+      .then((w) => {
+        if (!live) return;
+        const list = w ?? [];
+        setWins(list);
+        setCur(list.length ? list[list.length - 1].id : "");
+        setRef(list.length > 1 ? list[list.length - 2].id : "");
+      })
+      .catch((e) => live && setError(e));
+    return () => {
+      live = false;
+    };
+  }, [team, map, attempt]);
+
+  useEffect(() => {
+    let live = true;
     setData(null);
     setSel(null);
     setHovered(null);
     setFilter("all");
     setShowAllRows(false);
-    if (ref && cur) {
-      loadRadar(team, map, side, ref, cur).then((res) => {
-        setData(res);
-        const firstChanged = res.items.find((i) => i.status !== "kept") ?? null;
-        setSel(firstChanged);
-      });
+    if (team && ref && cur) {
+      loadRadar(team, map, side, ref, cur)
+        .then((res) => {
+          if (!live) return;
+          setData(res);
+          const firstChanged = res.items.find((i) => i.status !== "kept") ?? null;
+          setSel(firstChanged);
+        })
+        .catch((e) => live && setError(e));
     }
-  }, [team, map, side, ref, cur]);
+    return () => {
+      live = false;
+    };
+  }, [team, map, side, ref, cur, attempt]);
 
   const changed = useMemo(
     () =>
@@ -103,6 +124,8 @@ export function RadarTab({
   const active = (sel && filtered.find((f) => f.ability === sel.ability && f.x === sel.x && f.y === sel.y && f.status === sel.status)) ?? filtered[0] ?? null;
   const hoveredItem = hovered ? filtered.find((f) => f.ability === hovered.ability && f.x === hovered.x && f.y === hovered.y && f.status === hovered.status) ?? null : null;
   const visibleRows = showAllRows ? filtered : filtered.slice(0, 14);
+
+  if (error) return <SnapshotNotice error={error} onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (wins.length < 2) {
     return (

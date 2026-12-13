@@ -16,3 +16,6 @@ web/dist/
 .DS_Store
 discord.txt
 .wrangler/
+# Judges' snapshot deployment (docs/DEPLOYMENT.md, Option B): build output and local secrets
+web/dist-judge/
+.dev.vars

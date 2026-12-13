@@ -13,23 +13,36 @@ import type {
 
 export const DEMO_SERIES_ID = "demo-series-1";
 export const DEMO_GAME_ID = "demo-lotus-1";
+export const DEMO_C9_ID = "demo";
+export const DEMO_RIVALS_ID = "demo-opp";
 
-export const demoGames: GameSummary[] = [
-  {
-    synthetic: true,
-    seriesId: DEMO_SERIES_ID,
-    gameId: DEMO_GAME_ID,
-    map: "lotus",
-    event: "Demo Split 1 2026 (synthetic)",
-    startedAt: "2026-04-12T20:19:00Z",
-    rounds: 22,
-    lowRate: false,
-    teams: [
-      { id: "demo", name: "Cloud9 Demo (synthetic)", score: 13, won: true },
-      { id: "demo-opp", name: "Rivals Demo (synthetic)", score: 9, won: false },
-    ],
-  },
+/** Demo ids are never real GRID ids; judge builds refuse them. */
+export const isDemoId = (id: string): boolean => id.startsWith("demo-");
+
+/**
+ * One synthetic story across every screen: Cloud9 Demo plays Rivals Demo on Lotus for three games.
+ * Cloud9 attacks rounds 1 to 12 and Rivals attacks rounds 13 to 22 in every game.
+ */
+const demoGameMeta: { n: number; startedAt: string; c9: number; opp: number }[] = [
+  { n: 1, startedAt: "2026-04-12T20:19:00Z", c9: 13, opp: 9 },
+  { n: 2, startedAt: "2026-04-12T21:08:00Z", c9: 11, opp: 13 },
+  { n: 3, startedAt: "2026-04-12T22:01:00Z", c9: 13, opp: 7 },
 ];
+
+export const demoGames: GameSummary[] = demoGameMeta.map((g) => ({
+  synthetic: true,
+  seriesId: `demo-series-${g.n}`,
+  gameId: `demo-lotus-${g.n}`,
+  map: "lotus",
+  event: "Demo Split 1 2026 (synthetic)",
+  startedAt: g.startedAt,
+  rounds: 22,
+  lowRate: false,
+  teams: [
+    { id: DEMO_C9_ID, name: "Cloud9 Demo (synthetic)", score: g.c9, won: g.c9 > g.opp },
+    { id: DEMO_RIVALS_ID, name: "Rivals Demo (synthetic)", score: g.opp, won: g.opp > g.c9 },
+  ],
+})).reverse();
 
 const demoScoreboardPlayers: PlayerGameStat[] = [
   { playerId: "dp1", name: "ViperDemo", teamId: "demo", agent: "viper", agentName: "Viper", kills: 21, deaths: 13, assists: 7, adr: 162.4, hsPct: 29.4, firstKills: 3, casts: 42 },
@@ -77,12 +90,12 @@ const demoRoundsSummary: RoundSummary[] = demoRoundWinners.map((winner, idx) => 
   };
 });
 
-export const demoGameDetail: GameDetail = {
-  synthetic: true,
-  summary: demoGames[0],
-  players: demoScoreboardPlayers,
-  rounds: demoRoundsSummary,
-};
+export function demoGameDetailFor(gameId: string): GameDetail {
+  const summary = demoGames.find((g) => g.gameId === gameId) ?? demoGames[demoGames.length - 1];
+  return { synthetic: true, summary, players: demoScoreboardPlayers, rounds: demoRoundsSummary };
+}
+
+export const demoGameDetail: GameDetail = demoGameDetailFor(DEMO_GAME_ID);
 
 function makeP(
   id: string,
@@ -113,7 +126,8 @@ function makeP(
 }
 
 /** Build a playable 10-player synthetic Lotus round replay aligned with real Lotus coordinates. */
-export function getDemoReplay(roundNo = 3): RoundReplay {
+export function getDemoReplay(roundNo = 3, gameId = DEMO_GAME_ID): RoundReplay {
+  const game = demoGames.find((g) => g.gameId === gameId) ?? demoGames[demoGames.length - 1];
   const safeRound = Math.max(1, Math.min(22, Math.round(roundNo)));
   const rSum = demoRoundsSummary[safeRound - 1] ?? demoRoundsSummary[2];
   const demoAttacks = rSum.attackerId === "demo";
@@ -247,6 +261,21 @@ export function getDemoReplay(roundNo = 3): RoundReplay {
   ];
 
   const events: ReplayEvent[] = [
+    {
+      type: "cast",
+      tMs: -4000,
+      playerId: def[4],
+      teamId: rSum.defenderId,
+      agent: demoAttacks ? "killjoy" : "cypher",
+      ability: demoAttacks ? "alarmbot" : "trapwire",
+      abilityName: demoAttacks ? "Alarmbot" : "Trapwire",
+      x: 6011,
+      y: 2088,
+      mx: 61,
+      my: 48,
+      aim: [-0.4, 0.9, -0.1],
+      inGrid: true,
+    },
     {
       type: "cast",
       tMs: -3500,
@@ -456,8 +485,8 @@ export function getDemoReplay(roundNo = 3): RoundReplay {
 
   return {
     synthetic: true,
-    seriesId: DEMO_SERIES_ID,
-    gameId: DEMO_GAME_ID,
+    seriesId: game.seriesId,
+    gameId: game.gameId,
     map: "lotus",
     roundNo: safeRound,
     lowRate: false,

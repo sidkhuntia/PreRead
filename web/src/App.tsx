@@ -1,38 +1,47 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveAgent, ROLE_COLORS, useAgentCatalog, type AgentCatalog } from "./agents";
 import { aimRayEndpoint, formatGapPp, gapPp, groupRoundsByGame } from "./aim";
 import {
+  isJudge,
+  replaysAvailable,
   loadInterpret,
   loadLeagues,
   loadMaps,
   loadMirror,
   loadPlacements,
   loadTeams,
+  SnapshotError,
   type InterpretSite,
   type League,
   type MirrorTeam,
   type Team,
 } from "./api";
 import { AbilityChip, AgentPortrait, RolePill } from "./components/AgentAvatar";
+import { AuditTab } from "./components/AuditTab";
+import { BriefTab, type ExploreTarget } from "./components/BriefTab";
 import { ComparisonBar } from "./components/ComparisonBar";
 import { BADGE_TIPS, InfoTip, LimitBadge } from "./components/InfoTip";
 import { InterpretTab } from "./components/InterpretTab";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./components/MapView";
 import { RadarTab } from "./components/RadarTab";
 import { ReplayTab } from "./components/ReplayTab";
+import { SnapshotNotice } from "./components/SnapshotNotice";
 import { QuickCueStrip, VisualGuideModal } from "./components/VisualGuide";
+import type { Located } from "./brief";
 import { type Placement, type RoundRef } from "./data";
 import { DEMO_GAME_ID, DEMO_SERIES_ID } from "./demoReplay";
 import { pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
 import { computeSeekForCast, type ReplayTarget } from "./replay";
+import { pickLeagueYear } from "./selection";
 
-type Tab = "scout" | "window" | "radar" | "replay";
-const TABS: { id: Tab; label: string; tip: string }[] = [
-  { id: "scout", label: "Rehearsed placements", tip: "Stationary lineups and setups repeated across games, ranked against the league." },
-  { id: "window", label: "Last 10 to 20 seconds", tip: "Which casts appeared just before past site hits on this map." },
-  { id: "radar", label: "Change Radar", tip: "Setups added or dropped between two tournament splits." },
-  { id: "replay", label: "Replay & Stats", tip: "Match scoreboards, round outcomes, and interactive 2D tactical minimap replay." },
+type Tab = "brief" | "scout" | "window" | "radar" | "replay";
+const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
+const EXPLORE_TABS: { id: Tab; label: string; tip: string }[] = [
+  { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
+  { id: "window", label: "Before site hits", tip: "Which casts appeared in the 10 to 20 seconds before past site hits on this map." },
+  { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
+  { id: "replay", label: "Replay and stats", tip: "Scoreboards, round outcomes and the 2D minimap replay." },
 ];
 type Mode = "scout" | "mirror";
 const SIDES = ["Attack", "Defense"] as const;
@@ -53,7 +62,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(() => (readInitialParam("mode") === "mirror" ? "mirror" : "scout"));
   const [tab, setTab] = useState<Tab>(() => {
     const t = readInitialParam("tab");
-    return t === "window" || t === "radar" || t === "replay" ? t : "scout";
+    return t === "scout" || t === "window" || t === "radar" || t === "replay" ? t : "brief";
   });
   const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(() => {
     const seriesId = readInitialParam("series");
@@ -80,10 +89,19 @@ export default function App() {
   const [leagues, setLeagues] = useState<League[]>([]);
   const [league, setLeague] = useState("Game Changers NA");
   const [year, setYear] = useState("2026");
+  const wanted = useRef({ league, year });
+  wanted.current = { league, year };
   const [teams, setTeams] = useState<Team[]>([]);
-  const [team, setTeam] = useState(() => readInitialParam("team") || "demo");
+  const [team, setTeam] = useState(() => readInitialParam("team") || "");
   const [items, setItems] = useState<Placement[]>([]);
-  const [synthetic, setSynthetic] = useState(true);
+  const [synthetic, setSynthetic] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [bootError, setBootError] = useState<unknown>(null);
+  const [teamsError, setTeamsError] = useState<unknown>(null);
+  const [placeError, setPlaceError] = useState<unknown>(null);
+  const [placeLoading, setPlaceLoading] = useState(true);
+  const [sitesError, setSitesError] = useState<unknown>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [rawMapSites, setRawMapSites] = useState<InterpretSite[]>([]);
   const [mirror, setMirror] = useState<MirrorTeam[]>([]);
   const [onlyDistinct, setOnlyDistinct] = useState(true);
@@ -97,19 +115,28 @@ export default function App() {
   });
 
   useEffect(() => {
-    loadMaps().then((m) => {
-      if (m?.length) {
-        setMaps(m);
-        setMap((cur) => (m.includes(cur) ? cur : m.includes("lotus") ? "lotus" : m[0]));
-      }
-    });
-    loadLeagues().then((l) => {
-      if (l?.length) setLeagues(l);
-    });
-    loadMirror().then((m) => {
-      if (m?.length) setMirror(m);
-    });
-  }, []);
+    let live = true;
+    setBootError(null);
+    Promise.all([loadMaps(), loadLeagues(), loadMirror()])
+      .then(([m, l, mi]) => {
+        if (!live) return;
+        if (m.length) {
+          setMaps(m);
+          setMap((cur) => (m.includes(cur) ? cur : m.includes("lotus") ? "lotus" : m[0]));
+        }
+        if (l.length) {
+          setLeagues(l);
+          const pick = pickLeagueYear(l, wanted.current);
+          setLeague(pick.league);
+          setYear(pick.year);
+        }
+        setMirror(mi);
+      })
+      .catch((e) => live && setBootError(e));
+    return () => {
+      live = false;
+    };
+  }, [reload]);
 
   const mapMeta = useMemo(() => resolveMap(mapCatalog, map), [mapCatalog, map]);
 
@@ -128,36 +155,75 @@ export default function App() {
   }, [mapMeta, rawMapSites]);
 
   useEffect(() => {
-    loadInterpret(map).then((res) => setRawMapSites(res.sites ?? []));
-  }, [map]);
+    let live = true;
+    setSitesError(null);
+    loadInterpret(map)
+      .then((res) => live && setRawMapSites(res.sites ?? []))
+      .catch((e) => {
+        if (!live) return;
+        setRawMapSites([]);
+        setSitesError(e);
+      });
+    return () => {
+      live = false;
+    };
+  }, [map, reload]);
 
   useEffect(() => {
+    let live = true;
+    setTeamsError(null);
     if (mode === "mirror") {
       const own = mirror.filter((m) => m.games > 0);
       setTeams(own.map((m) => ({ id: m.id, name: m.name, games: m.games })));
-      setTeam((cur) => (own.some((m) => m.id === cur) ? cur : own[0]?.id ?? "demo"));
+      setTeam((cur) => (own.some((m) => m.id === cur) ? cur : own[0]?.id ?? ""));
       return;
     }
-    loadTeams(map, league, year).then((t) => {
-      if (t?.length) {
+    loadTeams(map, league, year)
+      .then((t) => {
+        if (!live) return;
         setTeams(t);
-        setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0].id));
-      } else {
+        setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0]?.id ?? ""));
+      })
+      .catch((e) => {
+        if (!live) return;
         setTeams([]);
-        setTeam("demo");
-      }
-    });
-  }, [map, league, year, mode, mirror]);
+        setTeam("");
+        setTeamsError(e);
+      });
+    return () => {
+      live = false;
+    };
+  }, [map, league, year, mode, mirror, reload]);
 
   useEffect(() => {
-    loadPlacements(team, map, side === "Attack" ? "attack" : "defense").then((r) => {
-      setItems(r.placements);
-      setSynthetic(r.synthetic);
-      setSelected(null);
-      setHoveredId(null);
-      setAgentFilter("all");
-    });
-  }, [team, map, side]);
+    let live = true;
+    setSelected(null);
+    setHoveredId(null);
+    setAgentFilter("all");
+    setPlaceError(null);
+    if (!team) {
+      setItems([]);
+      setPlaceLoading(false);
+      return;
+    }
+    setPlaceLoading(true);
+    loadPlacements(team, map, side === "Attack" ? "attack" : "defense")
+      .then((r) => {
+        if (!live) return;
+        setItems(r.placements);
+        setSynthetic(r.synthetic);
+        setPlaceLoading(false);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setItems([]);
+        setPlaceError(e);
+        setPlaceLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [team, map, side, reload]);
 
   // Keep key scouting filters and replay selection persisted in the URL so coaches can share direct views.
   useEffect(() => {
@@ -167,7 +233,7 @@ export default function App() {
       params.set("tab", tab);
       params.set("map", map);
       params.set("side", side.toLowerCase());
-      if (team && team !== "demo") params.set("team", team);
+      if (team && !team.startsWith("demo")) params.set("team", team);
       if (tab === "replay" && replayTarget) {
         params.set("series", replayTarget.seriesId);
         params.set("game", replayTarget.gameId);
@@ -184,6 +250,11 @@ export default function App() {
   }, [mode, tab, map, side, team, replayTarget]);
 
   const openRoundInReplay = (p: Placement, ref: RoundRef) => {
+    if (isJudge() && (!ref.seriesId || !ref.gameId)) {
+      setActionError(`Round ${ref.round} has no replay link in this snapshot, so it cannot be opened. Nothing synthetic is shown instead.`);
+      return;
+    }
+    setActionError(null);
     const seekMs = computeSeekForCast(ref.clockMs);
     setReplayTarget({
       seriesId: ref.seriesId ?? DEMO_SERIES_ID,
@@ -197,6 +268,19 @@ export default function App() {
     setTab("replay");
     try {
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      // Ignore scroll errors in non-browser test environments.
+    }
+  };
+
+  const exploreFrom = (next: ExploreTarget, placementId?: number) => {
+    if (placementId !== undefined) {
+      setOnlyDistinct(false);
+      setSelected(placementId);
+    }
+    setTab(next);
+    try {
+      window.scrollTo({ top: 0 });
     } catch {
       // Ignore scroll errors in non-browser test environments.
     }
@@ -216,36 +300,35 @@ export default function App() {
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
   }, [baseShown]);
 
+  const located: Located[] = useMemo(
+    () =>
+      items.map((p) => {
+        const pt = resolvePoint(mapMeta, p.x, p.y, p.gx, p.gy);
+        return { ...p, x: pt.mx, y: pt.my, callout: nearestCallout(mapMeta, p.gx, p.gy) };
+      }),
+    [items, mapMeta],
+  );
   const shown = useMemo(
     () =>
-      (agentFilter === "all" ? baseShown : baseShown.filter((p) => p.agent === agentFilter)).map((p) => {
-        const pt = resolvePoint(mapMeta, p.x, p.y, p.gx, p.gy);
-        return {
-          ...p,
-          x: pt.mx,
-          y: pt.my,
-          callout: nearestCallout(mapMeta, p.gx, p.gy),
-        };
-      }),
-    [baseShown, agentFilter, mapMeta],
+      located.filter(
+        (p) => (!onlyDistinct || p.distinctive) && (agentFilter === "all" || p.agent === agentFilter),
+      ),
+    [located, onlyDistinct, agentFilter],
   );
 
   const current = shown.find((p) => p.id === selected) ?? shown[0] ?? null;
   const hovered = shown.find((p) => p.id === hoveredId) ?? null;
   const lowRate = mode === "mirror" && !!mirror.find((m) => m.id === team)?.lowRate;
   const years = leagues.find((l) => l.league === league)?.years ?? [year];
-  const activeTeamName = teams.find((t) => t.id === team)?.name ?? (mode === "mirror" ? "Cloud9" : "Demo opponent");
+  const activeTeamName = teams.find((t) => t.id === team)?.name ?? (mode === "mirror" ? "Cloud9" : "No team selected");
 
   // Summary metrics for the scouting brief strip.
   const buyCount = shown.filter((p) => p.buyPhase).length;
   const liveCount = shown.length - buyCount;
   const topRead = useMemo(() => {
     if (!shown.length) return null;
-    return [...shown].sort((a, b) => {
-      const ra = a.teamTrials ? a.teamHits / a.teamTrials - a.leagueRate : 0;
-      const rb = b.teamTrials ? b.teamHits / b.teamTrials - b.leagueRate : 0;
-      return rb - ra;
-    })[0];
+    const gap = (p: Placement) => (p.teamTrials && p.leagueRate !== null ? p.teamHits / p.teamTrials - p.leagueRate : -Infinity);
+    return [...shown].sort((a, b) => gap(b) - gap(a))[0];
   }, [shown]);
 
   const dismissCue = () => {
@@ -270,10 +353,18 @@ export default function App() {
           .filter(Boolean)
           .join(" · "),
         metric: hovered.teamTrials
-          ? `${pct(hovered.teamHits / hovered.teamTrials)} vs ${pct(hovered.leagueRate)} league`
+          ? hovered.leagueRate === null
+            ? `${pct(hovered.teamHits / hovered.teamTrials)} team, no league comparison`
+            : `${pct(hovered.teamHits / hovered.teamTrials)} vs ${pct(hovered.leagueRate)} league`
           : undefined,
       }
     : null;
+
+  const sideKey = side === "Attack" ? "attack" : "defense";
+  const blocking = bootError ?? teamsError;
+  const explore = tab !== "brief";
+  const needsSide = tab === "brief" || tab === "scout" || tab === "radar";
+  const retry = () => setReload((n) => n + 1);
 
   return (
     <div className="app" data-mode={mode}>
@@ -289,9 +380,7 @@ export default function App() {
           <div className="brand-text">
             <h1>PreRead</h1>
             <p className="tagline">
-              {mode === "mirror"
-                ? "Self-scout mirror: what opponents read from Cloud9 utility."
-                : "What their utility gives away, before the execute."}
+              {mode === "mirror" ? "What opponents can read from your utility." : "What their utility gives away before the execute."}
             </p>
           </div>
         </div>
@@ -302,7 +391,7 @@ export default function App() {
               Scout opponent
             </button>
             <button type="button" aria-pressed={mode === "mirror"} onClick={() => setMode("mirror")}>
-              Mirror on Cloud9
+              Audit Cloud9
             </button>
           </div>
 
@@ -316,45 +405,13 @@ export default function App() {
       </header>
 
       <section className="filter-rail" aria-label="Match scope">
-        {mode === "scout" && (
-          <>
-            <label className="filter-field">
-              <span>League</span>
-              <select
-                value={league}
-                onChange={(e) => {
-                  setLeague(e.target.value);
-                  setYear(leagues.find((l) => l.league === e.target.value)?.years[0] ?? year);
-                }}
-              >
-                {leagues.length === 0 && <option>{league}</option>}
-                {leagues.map((l) => (
-                  <option key={l.league} value={l.league}>
-                    {l.league}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="filter-field narrow">
-              <span>Season</span>
-              <select value={year} onChange={(e) => setYear(e.target.value)}>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-
         <label className="filter-field wide">
-          <span>{mode === "mirror" ? "Cloud9 roster" : "Team"}</span>
-          <select value={team} onChange={(e) => setTeam(e.target.value)}>
-            {teams.length === 0 && <option value="demo">Demo opponent</option>}
+          <span>{mode === "mirror" ? "Cloud9 roster" : "Opponent"}</span>
+          <select value={team} onChange={(e) => setTeam(e.target.value)} disabled={teams.length === 0}>
+            {teams.length === 0 && <option value="">No teams for this selection</option>}
             {teams.map((tm) => (
               <option key={tm.id} value={tm.id}>
-                {tm.name} ({tm.games} games)
+                {tm.name} ({tm.games} {tm.games === 1 ? "game" : "games"})
               </option>
             ))}
           </select>
@@ -371,7 +428,7 @@ export default function App() {
           </select>
         </label>
 
-        {tab !== "window" && tab !== "replay" && (
+        {needsSide && (
           <div className="filter-field">
             <span>Side</span>
             <div role="group" aria-label="Side" className="side-switch">
@@ -382,6 +439,43 @@ export default function App() {
               ))}
             </div>
           </div>
+        )}
+
+        {mode === "scout" && (
+          <details className="scope-more">
+            <summary>
+              {league}, {year}
+            </summary>
+            <div className="scope-more-body">
+              <label className="filter-field">
+                <span>League</span>
+                <select
+                  value={league}
+                  onChange={(e) => {
+                    setLeague(e.target.value);
+                    setYear(leagues.find((l) => l.league === e.target.value)?.years[0] ?? year);
+                  }}
+                >
+                  {leagues.length === 0 && <option>{league}</option>}
+                  {leagues.map((l) => (
+                    <option key={l.league} value={l.league}>
+                      {l.league}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="filter-field narrow">
+                <span>Season</span>
+                <select value={year} onChange={(e) => setYear(e.target.value)}>
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </details>
         )}
 
         {tab === "scout" && (
@@ -397,33 +491,89 @@ export default function App() {
         )}
       </section>
 
-      <nav className="tab-bar" role="tablist" aria-label="Scouting views">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            title={t.tip}
-          >
-            <span>{t.label}</span>
+      <nav className="tab-bar" role="tablist" aria-label="Views">
+        <button type="button" role="tab" aria-selected={tab === BRIEF_TAB.id} onClick={() => setTab(BRIEF_TAB.id)} title={BRIEF_TAB.tip}>
+          <span>{mode === "mirror" ? "Audit" : "Brief"}</span>
+        </button>
+        <span className="tab-group-label" aria-hidden="true">
+          Explore
+        </span>
+        {EXPLORE_TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} title={t.tip}>
+            <span>{t.id === "replay" && !replaysAvailable() ? "Games and scoreboards" : t.label}</span>
             {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
           </button>
         ))}
       </nav>
 
-      {mode === "mirror" && (
+      {mode === "mirror" && explore && (
         <div className="mirror-banner">
           <span>
-            Mirror view: showing what an opponent prepping for <strong>{activeTeamName}</strong> on <strong>{cap(map)}</strong> can read from the exact same match data.
+            Audit view: showing what an opponent prepping for <strong>{activeTeamName}</strong> on <strong>{cap(map)}</strong> can read from the exact same match data.
           </span>
           {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
         </div>
       )}
 
-      {showCue && (
-        <QuickCueStrip tab={tab} onDismiss={dismissCue} onOpenGuide={() => setGuideOpen(true)} />
+      {explore && showCue && (
+        <QuickCueStrip tab={tab as "scout" | "window" | "radar" | "replay"} onDismiss={dismissCue} onOpenGuide={() => setGuideOpen(true)} />
+      )}
+
+      {actionError && (
+        <div className="snapshot-notice inline" role="alert">
+          <p>{actionError}</p>
+          <button type="button" className="btn-link" onClick={() => setActionError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {blocking ? (
+        <SnapshotNotice error={blocking} onRetry={retry} />
+      ) : (
+        <>
+      {(tab === "brief" || tab === "scout") && placeError ? <SnapshotNotice error={placeError} onRetry={retry} /> : null}
+      {(tab === "brief" || tab === "scout") && sitesError && !placeError ? (
+        <div className="snapshot-notice inline" role="alert">
+          <p>
+            {sitesError instanceof SnapshotError ? sitesError.message : "Site markers could not be loaded."} Placements below are real; site names and markers are unavailable.
+          </p>
+          <button type="button" className="btn-link" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {tab === "brief" && !placeError && placeLoading && <p className="empty-state">Loading the brief...</p>}
+
+      {tab === "brief" && !placeError && !placeLoading && mode === "scout" && (
+        <BriefTab
+          items={located}
+          teamName={activeTeamName}
+          map={map}
+          side={side}
+          catalog={catalog}
+          mapMeta={mapMeta}
+          sites={mapSites}
+          lowRate={lowRate}
+          onOpenRound={openRoundInReplay}
+          onExplore={exploreFrom}
+        />
+      )}
+
+      {tab === "brief" && !placeError && !placeLoading && mode === "mirror" && (
+        <AuditTab
+          items={located}
+          teamName={activeTeamName}
+          map={map}
+          side={side}
+          catalog={catalog}
+          mapMeta={mapMeta}
+          sites={mapSites}
+          lowRate={lowRate}
+          onOpenRound={openRoundInReplay}
+          onExplore={exploreFrom}
+        />
       )}
 
       {tab === "radar" && (
@@ -431,7 +581,7 @@ export default function App() {
           lowRate={lowRate}
           team={team}
           map={map}
-          side={side === "Attack" ? "attack" : "defense"}
+          side={sideKey}
           mapMeta={mapMeta}
           catalog={catalog}
           sites={mapSites}
@@ -454,7 +604,7 @@ export default function App() {
         />
       )}
 
-      {tab === "scout" && (
+      {tab === "scout" && !placeError && (
         <div className="tab-body">
           <section className="insight-strip" aria-label="Scouting brief">
             <div className="insight-card">
@@ -494,7 +644,9 @@ export default function App() {
                     <strong>{topRead.label}</strong>
                     <span>
                       {topRead.teamTrials
-                        ? `${pct(topRead.teamHits / topRead.teamTrials)} vs ${pct(topRead.leagueRate)} league (${formatGapPp(topRead.teamHits / topRead.teamTrials, topRead.leagueRate)})`
+                        ? topRead.leagueRate === null
+                          ? `${pct(topRead.teamHits / topRead.teamTrials)} team, no league comparison`
+                          : `${pct(topRead.teamHits / topRead.teamTrials)} vs ${pct(topRead.leagueRate)} league (${formatGapPp(topRead.teamHits / topRead.teamTrials, topRead.leagueRate)})`
                         : `${topRead.casts} casts in ${topRead.games} games`}
                     </span>
                   </span>
@@ -667,7 +819,7 @@ export default function App() {
                   const isSelected = p.id === current?.id;
                   const isHovered = p.id === hoveredId;
                   const rate = p.teamTrials ? p.teamHits / p.teamTrials : null;
-                  const pp = rate !== null ? gapPp(rate, p.leagueRate) : null;
+                  const pp = rate !== null && p.leagueRate !== null ? gapPp(rate, p.leagueRate) : null;
                   const rel = reliability(p.games);
                   return (
                     <li key={p.id}>
@@ -699,7 +851,7 @@ export default function App() {
                             {!p.distinctive && <span className="mini-tag muted">Common</span>}
                           </span>
                         </span>
-                        {rate !== null && pp !== null && (
+                        {rate !== null && pp !== null && p.leagueRate !== null && (
                           <span className="row-stat">
                             <strong className={pp >= 15 ? "stat-strong" : pp > 0 ? "stat-pos" : "stat-flat"}>
                               {formatGapPp(rate, p.leagueRate)}
@@ -727,6 +879,8 @@ export default function App() {
             <Evidence p={current} catalog={catalog} onOpenRound={openRoundInReplay} />
           </main>
         </div>
+      )}
+        </>
       )}
 
       <footer className="app-footer">
@@ -822,7 +976,7 @@ function Evidence({
           )}
         </dl>
 
-        {rate !== null && (
+        {rate !== null && p.leagueRate !== null && (
           <ComparisonBar
             primaryLabel="This team"
             primaryRate={rate}
@@ -881,7 +1035,7 @@ function Evidence({
                       type="button"
                       className="round-chip-btn"
                       onClick={() => onOpenRound(p, r)}
-                      title={`Open ${g.game} Round ${r.round} (${r.clock}) in 2D replay`}
+                      title={`Open ${g.game} Round ${r.round} (${r.clock}) ${replaysAvailable() ? "in 2D replay" : "in the game scoreboard"}`}
                     >
                       <strong>R{r.round}</strong>
                       <span>{r.clock}</span>

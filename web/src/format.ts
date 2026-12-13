@@ -16,5 +16,14 @@ export function sentence(p: Placement): string {
   if (!p.teamTrials) return base;
   const ci = p.interval ? ` (${pct(p.interval[0])} to ${pct(p.interval[1])})` : "";
   const lead = p.leadSeconds ? ` It shows about ${p.leadSeconds} seconds before the execute.` : "";
-  return `${base} Used in ${p.teamHits} of ${p.teamTrials} rounds on this map and side${ci}, against ${pct(p.leagueRate)} of rounds for other teams.${lead}`;
+  const used = `Used in ${p.teamHits} of ${p.teamTrials} rounds on this map and side${ci}`;
+  const versus = p.leagueRate === null ? ", with no other-team comparison available." : `, against ${pct(p.leagueRate)} of rounds for other teams.`;
+  return `${base} ${used}${versus}${lead}`;
+}
+
+/** Round clock for a cast: negative means the buy phase before the barrier drops. */
+export function clockLabel(ms: number): string {
+  if (ms < 0) return "Buy phase";
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
