@@ -15,3 +15,4 @@ web/dist/
 *.egg-info/
 .DS_Store
 discord.txt
+.wrangler/
