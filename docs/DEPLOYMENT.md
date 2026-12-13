@@ -212,15 +212,15 @@ When PreRead moves beyond hackathon data to commercial team-licensed or scrim da
 | Piece | State |
 |---|---|
 | Public synthetic demo (Option A) | Live at https://preread-ilg.pages.dev (Cloudflare Pages project `preread`). Custom domain `preread.sidkhuntia.in` not yet attached. |
-| Judges' snapshot (Option B: Worker, private R2, password) | Code, tests and a full local rehearsal on a synthetic league pass (section 3.3, step 3). Nothing is uploaded or deployed: it needs the `AGENTS.md` exception and owner accounts, see section 6. |
+| Judges' snapshot (Option B: Worker, private R2, password) | **Not live.** The owner exception is recorded in `AGENTS.md` and `designs.decisions.md` (13 Dec 2026). The real snapshot (2883 entries, 10.17 MB, 18 teams including Cloud9 and Cloud9 GC, 13 maps, 156 games; Cloud9 GC Lotus attack 42 of 76 rounds) is exported and verified in `$PREREAD_CACHE/judge-snapshot`. The judge web build passes with the type check. The real snapshot passed a local rehearsal (Wrangler local R2 and Worker, throwaway password): 401 without or with a wrong password for page, assets and API, all 2883 exported requests answered, replay 404. **Blocked at the bucket:** R2 is not enabled on the owner's Cloudflare account (`wrangler r2 bucket list` fails with error 10042), and enabling it is a dashboard action that asks for a payment method. Nothing was uploaded, no bucket or Worker exists. The judge password is in `~/.config/preread/judge-password` (mode 600). Remaining steps are in the Notes item "ACTION: enable R2 on Cloudflare, then finish the judges' deploy". |
 | Hugging Face Space plan (`Dockerfile`, `deploy/worker/`, `scripts/export_host_bundle.py`) | Superseded by Option B. Not to be uploaded. |
 
 ## 6. Judges' build: owner steps
 
 The Worker enforces the password on the web files and on `/api/*`, and R2 stays private, so the derived aggregates in it are never public.
 
-1. Record the narrow exception in `AGENTS.md` and `designs.decisions.md` (step 0 in section 3.3).
-2. Run section 3.3 steps 1 and 2 (selection and export), then 4 to 8 (build, bucket, upload, deploy, secrets, smoke test).
+1. Done (13 Dec 2026): the narrow exception is recorded in `AGENTS.md` and `designs.decisions.md` (step 0 in section 3.3).
+2. Steps 1 to 4 of section 3.3 (selection, export, local rehearsal, judge build) are done for the real snapshot. Enable R2 in the Cloudflare dashboard, then run steps 5 to 8 (bucket, upload, secret, deploy, smoke test). Set the secret before `wrangler deploy` so the Worker never runs without a password, and use `wrangler secret put JUDGE_PASS < ~/.config/preread/judge-password` so the password is never typed or printed.
 3. Test from a private window: 401 without the password, the app with it, and `390x844` mobile.
 4. After winners are announced: run the teardown in section 3.3 and remove the password from Devpost.
 

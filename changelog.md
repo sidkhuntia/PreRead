@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13 (judges' snapshot: exception recorded, real export rehearsed locally, deploy blocked on R2)
+- Recorded the narrow owner exception in `AGENTS.md` and `designs.decisions.md`: the curated aggregate snapshot may go to one private R2 bucket behind the password-gated Worker, with teardown after judging.
+- Exported the real snapshot locally (2883 entries, 10.17 MB, 18 teams including Cloud9 and Cloud9 GC, 13 maps, 156 games) and verified it. Cloud9 GC Lotus attack reads 42 of 76 rounds, 18 placements. Built the judge web app (type-checked) and passed the Worker and snapshot tests.
+- Rehearsed the real snapshot on Wrangler's local R2 and Worker with a throwaway password: the gate, 2883 requests, replay 404 and the judge loaders passed.
+- Not deployed: R2 is not enabled on the owner's Cloudflare account (error 10042). Nothing was uploaded and no bucket or Worker was created. `docs/DEPLOYMENT.md` section 5 has the status; the owner steps are in the Notes.
+
 ## 2026-12-13 (Brief, Audit, fair baselines, sequences, Option B, documents reconciled)
 - Added the Brief (up to three habits per team, map and side) and the Mirror Audit ("Do you repeat it?" and "Is it followed by one site?" as separate verdicts), with an evidence panel and a short round review (`web/src/brief.ts`, `BriefTab`, `AuditTab`, `FindingEvidence`, `RoundReview`, `BriefMap`).
 - `web/src/brief.ts` takes `distinctive`, `repeated` and `sequence.validated` from the backend as sent: true is held, false is not held, null or missing is not checked and never shown as held. The looser Audit repetition rule and the frontend chain thresholds are removed, so the Audit tiles now count the same flags as `docs/gates/lotus_case.md`.

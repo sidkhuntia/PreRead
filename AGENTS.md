@@ -18,6 +18,7 @@ Standing instructions for every agent and subagent working on PreRead. The owner
 - Tests use synthetic fixtures only. `scripts/check_no_data.sh` must pass before every push.
 - Code, charts, screenshots and aggregate results may be committed.
 - Turn on the "do not train on or retain my inputs" opt-out in every AI tool.
+- **Narrow owner exception (recorded 13 Dec 2026, explicit owner instruction):** the curated aggregate snapshot made by `scripts/export_aggregates.py` (one JSON pack plus `index.json`, bounded by `deploy/option-b/selection.toml`) may be uploaded to ONE private Cloudflare R2 bucket (`preread-judge-aggregates`, no public access, no custom domain) on the owner's own Cloudflare account, and served only through the password-gated Worker `preread-judge-r2` for judging. Nothing else is covered: no raw GRID files, no Parquet, no frames or keyframes, no replays, no weights, no cache or database files, no data to AI tools or logs. The snapshot, bucket, Worker and password are torn down (`deploy/option-b/teardown.sh`) when winners are announced or the licence ends. The judge password lives outside the repo and cache and is never printed, committed or put in Notes.
 
 ## Decisions and manual actions go to Notes, not chat
 - Use the Notes MCP, folder `projects/preread`. One note per item.
