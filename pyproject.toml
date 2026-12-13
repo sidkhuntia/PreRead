@@ -7,7 +7,7 @@ dependencies = ["zstandard>=0.22"]
 license = { file = "LICENSE" }
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5"]
+dev = ["pytest>=8", "ruff>=0.5", "httpx2"]
 serve = ["fastapi", "uvicorn", "pandas", "numpy", "pyarrow"]
 analysis = ["orjson", "pandas", "pyarrow", "numpy", "scikit-learn", "scipy"]
 
