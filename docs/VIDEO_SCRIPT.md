@@ -25,7 +25,7 @@ Recording setup: 1280 x 800 browser window, API running, League "Game Changers N
 5. "Last 10 to 20 seconds", Bind (any team): "No reliable tell on this map".
 6. "Change Radar", Ghost Gaming, Haven, Attack, Kickoff 2026 as reference and Split 1 2026 as current: thin-window box, New and Dropped lists, one New row selected.
 7. Mirror on Cloud9, "Cloud9 (45 games)", Lotus, Attack: banner with the 1 Hz badge.
-8. Optional, for the "judges can run it" line: a terminal with `npm run demo` and the page showing the "Synthetic demo data" badge.
+8. Optional, for the "judges can run it" line: a terminal with `pnpm demo` and the page showing the "Synthetic demo data" badge.
 
 Check before recording: the numbers on screen match the voiceover (66 of 76, 87 percent, 2 percent, 15 new, 3 dropped, 24 rounds). If the cache is rebuilt they may move; update the script, not the screen.
 

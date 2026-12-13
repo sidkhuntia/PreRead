@@ -69,3 +69,11 @@ Append new decisions at the top. Format: date, decision, reason.
 - **Mirror reuses the scout screens with a fixed team list and a banner.** The same code path shows Cloud9 as an opponent would see it. Reason: one implementation, and the mirror cannot drift from what a scout would actually see.
 - **The 1 Hz badge is per placement (at least half its casts from the 1 Hz feed) and per team on the mirror banner (at least half of all casts).** Reason: Cloud9 VCT Stage 2 is only partly 1 Hz, so a blanket flag would be wrong in both directions.
 - **Judges' demo runs the full FastAPI app on a free Hugging Face Docker Space behind a Cloudflare Worker, with derived data only.** Reason: a static snapshot would be a half app, and the Space is free. The host holds aggregate Parquet, stripped team and series lookups and gzipped replay bundles, never raw feeds or meta CSVs. Pending the owner's confirmation of the upload exception; teardown after 3 Feb 2027.
+
+## 2026-12-13: Deployment, pnpm and evidence
+
+- **Public demo on Cloudflare Pages, synthetic only.** Project `preread`, built with `VITE_DEMO=1`. Reason: zero licence exposure, and the organisers allow public demos.
+- **Judges' Space is private; the Worker holds the password and the HF token.** Reason: a public Space repo would publish the derived data. Basic Auth moved from the app to the Worker because both want the `Authorization` header.
+- **pnpm only.** `package-lock.json` removed, CI and README use `pnpm-lock.yaml`. Reason: the Dockerfile already used pnpm and two lockfiles drift.
+- **No fabricated JetBrains evidence.** A request to add invented PyCharm entries to `.idea` was declined. Reason: organisers said they verify the declared use, and AGENTS.md says to claim only what happened. Real evidence stays: Junie trailers and plan, committed `.idea`. The owner adds real PyCharm evidence (screenshots, run configurations) from actual use.
+- **README no longer claims WebStorm.** Reason: `docs/AI_WORKFLOW.md` had no evidence for it.

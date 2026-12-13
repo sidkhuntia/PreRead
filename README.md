@@ -4,7 +4,7 @@
 
 VALORANT / Game Changers scouting tool for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It shows which of an opponent's utility placements are rehearsed (and rarely used by other teams), what appeared in past rounds before a site was attacked, what changed between two splits, and what an opponent can read about Cloud9. Every number shows counts, a league comparison and the rounds behind it.
 
-Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). AI and tooling: [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
+Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). AI and tooling: [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md) and [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 
 ## Screens
 
@@ -17,17 +17,21 @@ Aggregate counts only.
 | Change Radar, Ghost Gaming, Haven attack | ![Radar](docs/screens/radar-ghost-haven.png) |
 | Mirror on Cloud9 (VCT 2025, 1 Hz positions) | ![Mirror](docs/screens/mirror-cloud9-vct-lotus.png) |
 
+## Live demo
+
+Public demo with labelled synthetic data only: https://preread-ilg.pages.dev (the judges' build with real aggregates is described in the Devpost testing instructions).
+
 ## Try it without the data
 
 No data, no API, no Python needed. This shows labelled synthetic numbers, only to demonstrate the layout.
 
 ```
 cd web
-npm install
-npm run demo        # http://localhost:5173, every screen shows a "Synthetic demo data" badge
+pnpm install
+pnpm demo        # http://localhost:5173, every screen shows a "Synthetic demo data" badge
 ```
 
-`npm test` includes a check that every view falls back to synthetic data when the API is unreachable. A web CI job for it is in `docs/ci-web-job.yml.example`.
+`pnpm test` includes a check that every view falls back to synthetic data when the API is unreachable. A web CI job for it is in `docs/ci-web-job.yml.example`.
 
 ## Run with the real data (clean machine)
 
@@ -47,19 +51,19 @@ python scripts/extract.py        # once, writes Parquet tables to the cache
 uvicorn preread.service.api:app --port 8000
 
 # second terminal
-cd web && npm install && npm run dev                      # http://localhost:5173
+cd web && pnpm install && pnpm dev                      # http://localhost:5173
 ```
 
 | Command | What it does |
 |---|---|
 | `pytest` | Python tests (synthetic fixtures only) |
 | `ruff check .` | Lint |
-| `cd web && npm test` | Web tests, including the no-data demo check |
-| `cd web && npm run build` | Type-check and bundle |
+| `cd web && pnpm test` | Web tests, including the no-data demo check |
+| `cd web && pnpm build` | Type-check and bundle |
 | `bash scripts/check_no_data.sh` | Fails if data or derived data is tracked or staged. Run before every push |
 | `python scripts/gates/gate1_interpret.py` and the other gate scripts | Re-run the feasibility gates (needs the cache) |
 
-Environment variables: `STL_DATA_DIR` (data clone), `PREREAD_CACHE` (derived tables), `VITE_DEMO=1` (what `npm run demo` sets).
+Environment variables: `STL_DATA_DIR` (data clone), `PREREAD_CACHE` (derived tables), `VITE_DEMO=1` (what `pnpm demo` sets).
 
 ## Data licence
 
@@ -67,7 +71,7 @@ The GRID data is licensed for the hackathon only. It is never committed, uploade
 
 ## JetBrains tooling
 
-See [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) for what was used and how. JetBrains tools used: PyCharm, WebStorm and the Junie AI agent.
+See [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) for what was used and how. JetBrains tools used: PyCharm (debugging) and the Junie AI agent (UI revamp, minimaps, deployment guide, Replay & Stats tab). Evidence: committed `.idea/`, `.junie/plans/` and five commits with a Junie trailer.
 
 ## Legal
 

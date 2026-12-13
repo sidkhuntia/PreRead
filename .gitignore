@@ -13,3 +13,5 @@ __pycache__/
 .env
 web/dist/
 *.egg-info/
+.DS_Store
+discord.txt

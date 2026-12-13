@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13 (public demo live, submission pack)
+- Public synthetic demo deployed to Cloudflare Pages (`preread`, https://preread-ilg.pages.dev).
+- Worker now enforces judge Basic Auth and adds the Hugging Face token for a private Space.
+- Added `docs/AI_SHOWCASE.md` and `docs/DEVPOST.md`; deployment status and owner steps in `docs/DEPLOYMENT.md`.
+- Standardised on pnpm (CI, README, lockfile); README no longer claims WebStorm; `.gitignore` covers `.DS_Store` and `discord.txt`.
+
 ## 2026-12-12 (judges' demo hosting, local code only)
 - Replay loader reads gzipped bundles (`export/replays/*.json.gz`); team and series lookups come from derived `team_meta.parquet` and `series_events.parquet` in the cache when present, so the host needs no raw meta CSVs.
 - Added optional Basic Auth middleware (`JUDGE_PASS`), optional static web serving (`PREREAD_WEB_DIR`), `scripts/export_host_bundle.py`, a Dockerfile for a Hugging Face Docker Space, and a Cloudflare Worker proxy in `deploy/worker/`. Nothing is uploaded until the owner confirms the AGENTS.md exception.

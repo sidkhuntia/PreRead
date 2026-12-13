@@ -1,5 +1,7 @@
 # AI workflow
 
+See also the one-page summary in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
 An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
 
 ## What happened, from git history (9 to 12 December 2026)

@@ -165,7 +165,25 @@ When PreRead moves beyond hackathon data to commercial team-licensed or scrim da
 
 ---
 
-## 5. Pre-Deployment Checklist
+## 5. Status (13 Dec 2026)
+
+| Piece | State |
+|---|---|
+| Public synthetic demo (Option A) | Live at https://preread-ilg.pages.dev (Cloudflare Pages project `preread`). Custom domain `preread.sidkhuntia.in` not yet attached. |
+| Judges' build (private Hugging Face Space + Worker) | Code ready: `Dockerfile`, `deploy/worker/`, `scripts/export_host_bundle.py`. Not uploaded: needs the AGENTS.md exception and owner accounts, see section 6. |
+
+## 6. Judges' build: owner steps
+
+The Worker enforces Basic Auth and adds the Hugging Face token, so the Space can stay private and the derived data in it is never public.
+
+1. Record the narrow exception in `AGENTS.md` and `designs.decisions.md`: derived aggregate tables may be uploaded to a private Hugging Face Space for judging and deleted when winners are announced.
+2. `uv run python scripts/export_host_bundle.py` (writes `~/.cache/preread/host/`).
+3. Create a **private** Docker Space. In its repo put `Dockerfile`, `pyproject.toml`, `src/`, `web/` from this repo, and the contents of `~/.cache/preread/host/` as `data/`. Add a Space README header with `sdk: docker` and `app_port: 7860`.
+4. In `deploy/worker/wrangler.toml` set `SPACE_HOST` to the Space host. Then from `deploy/worker/`: `wrangler secret put JUDGE_PASS`, `wrangler secret put HF_TOKEN` (read token), optionally `JUDGE_USER`, then `wrangler deploy`.
+5. Test from a private window: 401 without the password, app with it, and 390x844 mobile.
+6. After winners are announced: delete the Space, run `wrangler delete`, and remove the Pages preview if it carried real data (it does not).
+
+## 7. Pre-Deployment Checklist
 
 - [ ] `bash scripts/check_no_data.sh` passes with zero matches.
 - [ ] `pytest` and `cd web && pnpm test && pnpm build` pass cleanly.
