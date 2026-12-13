@@ -10,7 +10,7 @@ This pack claims two kinds of things. First, what `README.md` and `docs/METHODOL
 
 | Requirement | Status | Where |
 |---|---|---|
-| Working project judges can access | Public synthetic demo live. The judges' build (Option B: Worker password gate, private bucket holding a snapshot of aggregates for selected games, no replay and no synthetic fallback) is built and rehearsed locally on a synthetic league, and is **not deployed**. Deploying it needs the owner's exception to the no-upload rule. See the testing instructions below for what to submit in each case | https://preread-ilg.pages.dev, `docs/DEPLOYMENT.md` section 3.3, `deploy/option-b/` |
+| Working project judges can access | Public synthetic demo live. The judges' build (Option B: Worker password gate, private Workers KV namespace holding a snapshot of aggregates for selected games, no replay and no synthetic fallback) is **deployed** (13 Dec 2026) under a narrow owner exception to the no-upload rule. See the testing instructions below: Case 1 applies | https://preread-ilg.pages.dev, `docs/DEPLOYMENT.md` section 3.3, `deploy/option-b/` |
 | Public code repository with source | Done | https://github.com/sidkhuntia/preread |
 | Open-source licence at repo root | Done (MIT) | `LICENSE` |
 | Methodology write-up | Written, covers baselines, later-games check, sequences, Audit and Option B | `docs/METHODOLOGY.md` |
@@ -64,13 +64,13 @@ Used: Junie (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab, 
 
 Judge credentials and any private judge URL belong only in the Devpost "testing instructions" field, which only judges see. They never go in this repository, the README, the video or any screenshot. Pick one case and enter it in that field. Do not mix them.
 
-**Case 1: the judges' build is deployed (Option B).** In the Devpost field: the judge URL, then the sign-in details. Also say:
+**Case 1: the judges' build is deployed (Option B), current state.** In the Devpost field: the judge URL (`https://preread-judge-r2.<account-subdomain>.workers.dev`, shown in the owner's Notes, not here), then the sign-in details (user `judge`, password from `~/.config/preread/judge-password` on the owner's machine). Also say:
 
 - This build serves precomputed aggregates for selected teams and maps only. It has no replay frames and no synthetic fallback: a round link that cannot open says so, and a view outside the snapshot shows an error instead of numbers.
 - Suggested path: the Brief for Cloud9 GC on Lotus attacking, then "All placements", then "Last 10 to 20 seconds before site hits", then Mirror on Cloud9 (the Audit).
 - The hosted data is small derived aggregates. It will be deleted when winners are announced.
 
-**Case 2: the judges' build is not deployed (current state).**
+**Case 2: the judges' build is not deployed (use only if it is torn down or unavailable).**
 
 1. Open https://preread-ilg.pages.dev. Every screen shows a "Synthetic demo data" badge. It shows the layout and a synthetic replay, not real results.
 2. To see real results, clone the repo and the official starter data and follow "Real data (clean machine)" in the README. Everything is local; nothing is uploaded.
@@ -84,7 +84,7 @@ Judge credentials and any private judge URL belong only in the Devpost "testing 
 - [ ] YouTube video is public and 3 minutes or less; link added; every number said matches a number on screen.
 - [ ] Testing instructions: exactly one case kept. If Case 1, tested from a private browser window at 1280 x 800 and 390 x 844.
 - [ ] README has no password; `git log -p | grep -i judge_pass` finds nothing but variable names.
-- [ ] Judges' build state matches Case 1 or Case 2 above. It is not deployed today.
+- [ ] Judges' build state matches Case 1 or Case 2 above. It is deployed today (Case 1); recheck the URL still answers 401 without the password and 200 with it just before submitting.
 - [ ] `bash scripts/check_no_data.sh` passes.
 - [ ] AI opt-out confirmed in each AI tool (see `docs/AI_WORKFLOW.md`).
 - [ ] Bonus: link `docs/AI_SHOWCASE.md` on the form and add the owner's JetBrains AI feedback.

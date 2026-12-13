@@ -19,3 +19,5 @@ discord.txt
 # Judges' snapshot deployment (docs/DEPLOYMENT.md, Option B): build output and local secrets
 web/dist-judge/
 .dev.vars
+deploy/option-b/wrangler.deploy.toml
+.deploy-secrets.json

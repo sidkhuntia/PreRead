@@ -2,11 +2,13 @@
 // only handlers; tests import these directly.
 //
 // What lives here: the password check, the mapping from an API request to a snapshot entry key, and the
-// R2 range reads. Query handling mirrors the FastAPI app (same parameters, defaults and 422s). Anything outside
+// verified chunk reads from private Workers KV. Query handling mirrors the FastAPI app (same parameters, defaults and 422s). Anything outside
 // the snapshot is 404 {"detail":{"code":"not_in_snapshot"}}; /api/replay/* is always 404 "replay_not_in_snapshot",
 // the shape the web app already shows as an unavailable replay.
 //
 // Keep `esc` and `entryKey` in step with `esc` and `entry_key` in src/preread/service/snapshot.py.
+
+import { ACTIVE_KEY, ID_PATTERN, KV_LAYOUT_VERSION, chunkKey, indexKey, manifestKey } from "./kv-layout.js";
 
 const enc = new TextEncoder();
 const SAFE = /^[A-Za-z0-9._-]$/;
@@ -102,35 +104,114 @@ function sideOf(params) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Snapshot access
+// Snapshot access (private Workers KV, layout in kv-layout.js)
 // ---------------------------------------------------------------------------------------------
 
-const INDEX_TTL_MS = 60_000;
-let indexCache = { key: "", at: 0, value: null };
+const ACTIVE_TTL_MS = 30_000;   // how long this isolate trusts the `active` pointer before asking KV again
+const MAX_CHUNKS_CACHED = 16;   // 16 x 256 KiB = 4 MiB per isolate
+const EDGE_TTL_ACTIVE = 60;     // KV cacheTtl (seconds, minimum 60)
+const EDGE_TTL_IMMUTABLE = 3600;
 
-async function loadIndex(env) {
-  const prefix = env.SNAPSHOT_PREFIX ?? "v1/";
-  const key = `${prefix}index.json`;
-  const now = Date.now();
-  if (indexCache.value && indexCache.key === key && now - indexCache.at < INDEX_TTL_MS) return indexCache.value;
-  const obj = await env.SNAPSHOT.get(key);
-  if (!obj) return null;
-  const index = await obj.json();
-  if (index.version !== 1 || typeof index.pack !== "string" || typeof index.entries !== "object") return null;
-  indexCache = { key, at: now, value: { ...index, packKey: `${prefix}${index.pack}` } };
-  return indexCache.value;
+/** The snapshot is missing, half uploaded, or fails its integrity check. The API answers 503 and nothing is guessed. */
+export class SnapshotUnavailable extends Error {}
+
+const unavailable = (why) => new SnapshotUnavailable(why);
+const HEX64 = /^[0-9a-f]{64}$/;
+
+async function sha256Hex(bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+async function kvBytes(env, key, ttl) {
+  const buf = await env.SNAPSHOT.get(key, { type: "arrayBuffer", cacheTtl: ttl });
+  if (buf === null || buf === undefined) throw unavailable(`missing ${key}`);
+  return new Uint8Array(buf);
+}
+
+function parseJson(bytes, what) {
+  try {
+    return JSON.parse(dec.decode(bytes));
+  } catch (_) {
+    throw unavailable(`${what} is not valid JSON`);
+  }
+}
+
+const dec = new TextDecoder();
+let state = { checkedAt: 0, snap: null, chunks: new Map(), loading: null };
 
 export function resetIndexCache() {
-  indexCache = { key: "", at: 0, value: null };
+  state = { checkedAt: 0, snap: null, chunks: new Map(), loading: null };
 }
 
-async function readEntry(env, index, key) {
-  const range = index.entries[key];
-  if (!range) return null;
-  const [offset, length] = range;
-  const obj = await env.SNAPSHOT.get(index.packKey, { range: { offset, length } });
-  return obj ? obj.text() : null;
+async function loadVersion(env, id) {
+  const manifest = parseJson(await kvBytes(env, manifestKey(id), EDGE_TTL_IMMUTABLE), "manifest");
+  const nChunks = Math.ceil(manifest.packBytes / manifest.chunkSize);
+  const okManifest =
+    manifest.version === KV_LAYOUT_VERSION && manifest.id === id &&
+    Number.isSafeInteger(manifest.packBytes) && manifest.packBytes > 0 &&
+    Number.isSafeInteger(manifest.chunkSize) && manifest.chunkSize >= 4096 && manifest.chunkSize <= 8 * 1024 * 1024 &&
+    HEX64.test(manifest.indexSha256 ?? "") && HEX64.test(manifest.packSha256 ?? "") &&
+    Array.isArray(manifest.chunks) && manifest.chunks.length === nChunks && manifest.chunks.every((h) => HEX64.test(h));
+  if (!okManifest) throw unavailable("manifest is malformed");
+  const indexBytes = await kvBytes(env, indexKey(id), EDGE_TTL_IMMUTABLE);
+  if ((await sha256Hex(indexBytes)) !== manifest.indexSha256 || manifest.indexSha256.slice(0, 16) !== id) throw unavailable("index hash mismatch");
+  const index = parseJson(indexBytes, "index");
+  if (index.version !== 1 || index.packSha256 !== manifest.packSha256 || index.packBytes !== manifest.packBytes ||
+      typeof index.entries !== "object" || index.entries === null) throw unavailable("index does not match its manifest");
+  return { id, chunkSize: manifest.chunkSize, packBytes: manifest.packBytes, chunkHashes: manifest.chunks, entries: index.entries };
+}
+
+async function loadSnapshot(env) {
+  if (!env.SNAPSHOT || typeof env.SNAPSHOT.get !== "function") throw unavailable("no KV binding");
+  const now = Date.now();
+  if (state.snap && now - state.checkedAt < ACTIVE_TTL_MS) return state.snap;
+  if (!state.loading) {
+    state.loading = (async () => {
+      const active = parseJson(await kvBytes(env, ACTIVE_KEY, EDGE_TTL_ACTIVE), "active pointer");
+      if (active.version !== KV_LAYOUT_VERSION || !ID_PATTERN.test(active.id ?? "")) throw unavailable("active pointer is malformed");
+      if (!state.snap || state.snap.id !== active.id) {
+        const snap = await loadVersion(env, active.id);
+        state.snap = snap;
+        state.chunks = new Map();
+      }
+      state.checkedAt = Date.now();
+      return state.snap;
+    })().finally(() => { state.loading = null; });
+  }
+  return state.loading;
+}
+
+async function loadChunk(env, snap, n) {
+  const cached = state.chunks.get(`${snap.id}/${n}`);
+  if (cached) return cached;
+  const bytes = await kvBytes(env, chunkKey(snap.id, n), EDGE_TTL_IMMUTABLE);
+  const want = Math.min(snap.chunkSize, snap.packBytes - n * snap.chunkSize);
+  if (bytes.length !== want || (await sha256Hex(bytes)) !== snap.chunkHashes[n]) throw unavailable(`chunk ${n} failed its integrity check`);
+  if (state.snap?.id === snap.id) {
+    if (state.chunks.size >= MAX_CHUNKS_CACHED) state.chunks.delete(state.chunks.keys().next().value);
+    state.chunks.set(`${snap.id}/${n}`, bytes);
+  }
+  return bytes;
+}
+
+/** The text of one snapshot entry, or null when the key is not in the snapshot. Throws SnapshotUnavailable on damage. */
+async function readEntry(env, snap, key) {
+  if (!Object.hasOwn(snap.entries, key)) return null;
+  const range = snap.entries[key];
+  const [offset, length] = Array.isArray(range) ? range : [];
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length <= 0 || offset + length > snap.packBytes) {
+    throw unavailable(`entry range is invalid`);
+  }
+  const first = Math.floor(offset / snap.chunkSize);
+  const lastChunk = Math.floor((offset + length - 1) / snap.chunkSize);
+  const parts = await Promise.all(Array.from({ length: lastChunk - first + 1 }, (_, i) => loadChunk(env, snap, first + i)));
+  if (parts.length === 1) return dec.decode(parts[0].subarray(offset - first * snap.chunkSize, offset - first * snap.chunkSize + length));
+  const joined = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { joined.set(p, at); at += p.length; }
+  const start = offset - first * snap.chunkSize;
+  return dec.decode(joined.subarray(start, start + length));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -211,9 +292,14 @@ export function route(pathname, params) {
 export async function handleApi(url, env) {
   const r = route(url.pathname, url.searchParams);
   if (r.response) return r.response;
-  const index = await loadIndex(env);
-  if (!index) return problem(503, { code: "snapshot_unavailable", message: "The snapshot is not uploaded yet." });
-  const text = await readEntry(env, index, r.key);
+  let text;
+  try {
+    text = await readEntry(env, await loadSnapshot(env), r.key);
+  } catch (err) {
+    // Fail closed: a missing, half-uploaded or damaged snapshot is a 503, never partial or invented data.
+    if (!(err instanceof SnapshotUnavailable)) console.error("snapshot read failed:", err?.name);
+    return problem(503, { code: "snapshot_unavailable", message: "The judges' snapshot is not available right now. Try again in a minute." });
+  }
   if (text === null) return miss(r.game ? `Game ${r.game}` : "This view");
   if (r.limit !== undefined) {
     const rows = JSON.parse(text);

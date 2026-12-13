@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Full local rehearsal of the judges' deployment with a SYNTHETIC league. Nothing is uploaded: R2 and the
+# Full local rehearsal of the judges' deployment with a SYNTHETIC league. Nothing is uploaded: KV and the
 # Worker run in Wrangler's local simulation on this machine, the password is a throwaway made up per run.
 #   deploy/option-b/rehearse.sh [--keep]     --keep leaves the server running for a manual look (Ctrl-C to stop)
 #   REHEARSE_SKIP_TYPECHECK=1 builds the web app without tsc (rehearsal only; a real deploy needs `pnpm build:judge`)
-# Steps: synthetic cache -> export -> verify -> build web with VITE_JUDGE=1 -> local R2 -> wrangler dev -> smoke test
+# Steps: synthetic cache -> export -> verify -> build web with VITE_JUDGE=1 -> local KV (chunked) -> wrangler dev -> smoke test
 # and web/src/api.ts (judge mode) run against the live local Worker.
 set -euo pipefail
 
@@ -28,7 +28,7 @@ if [[ "${REHEARSE_SKIP_TYPECHECK:-}" == "1" ]]; then
 else
   (cd web && pnpm build:judge >/dev/null)
 fi
-echo "== 4/6 local R2"
+echo "== 4/6 local KV (chunked, verified, then activated)"
 bash deploy/option-b/upload.sh --local "$work/export"
 echo "== 5/6 wrangler dev (local)"
 cd deploy/option-b

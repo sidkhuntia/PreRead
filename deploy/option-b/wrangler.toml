@@ -14,13 +14,12 @@ directory = "../../web/dist-judge"
 binding = "ASSETS"
 run_worker_first = true
 
-# Private bucket. Never enable public access or a custom domain on it.
-[[r2_buckets]]
+# Private Workers KV namespace "preread-judge-aggregates" (free plan). KV has no public URL; only this Worker reads it.
+# The id below is a placeholder that is enough for `wrangler dev --local`. deploy.sh writes the real id into the
+# gitignored wrangler.deploy.toml, so no account resource id lives in the repo.
+[[kv_namespaces]]
 binding = "SNAPSHOT"
-bucket_name = "preread-judge-aggregates"
-
-[vars]
-SNAPSHOT_PREFIX = "v1/"
+id = "00000000000000000000000000000000"
 
 # Optional custom domain. Uncomment once the zone is on Cloudflare (then set workers_dev = false):
 # [[routes]]

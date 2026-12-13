@@ -1,40 +1,37 @@
 #!/usr/bin/env bash
 # Take the judges' snapshot down. Run after the winners are announced (or earlier if the licence ends).
 #   deploy/option-b/teardown.sh --local  EXPORT_DIR   remove the local rehearsal state
-#   deploy/option-b/teardown.sh --remote EXPORT_DIR   delete objects, bucket and Worker (asks first)
-# Local files (web/dist-judge, the export directory) are removed by the commands printed at the end.
+#   deploy/option-b/teardown.sh --remote EXPORT_DIR   delete the Worker and the KV namespace with everything in it (asks first)
+# Deleting the namespace removes every key at once. Local files (web/dist-judge, the export directory) are removed
+# by the commands printed at the end.
 set -euo pipefail
 
 mode="${1:-}"; dir="${2:-}"
 [[ "$mode" == "--local" || "$mode" == "--remote" ]] || { echo "usage: $0 --local|--remote EXPORT_DIR" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
-bucket="${PREREAD_R2_BUCKET:-preread-judge-aggregates}"
+ns_title="${PREREAD_KV_NAMESPACE:-preread-judge-aggregates}"
 worker="${PREREAD_WORKER_NAME:-preread-judge-r2}"
-prefix="${PREREAD_R2_PREFIX:-v1/}"
 cd "$here"
 
 if [[ "$mode" == "--local" ]]; then
-  rm -rf "$here/.wrangler"
+  rm -rf "$here/.wrangler" "$here/wrangler.deploy.toml"
   echo "removed local Wrangler state"
 else
-  read -r -p "Delete Worker '$worker', bucket '$bucket' and its objects on Cloudflare? Type yes: " ok
+  read -r -p "Delete Worker '$worker' and KV namespace '$ns_title' (all keys) on Cloudflare? Type yes: " ok
   [[ "$ok" == "yes" ]] || { echo "cancelled"; exit 1; }
-  list="$(mktemp)"
-  [[ -f "$dir/uploaded-objects.txt" ]] && awk '$1 == "remote" {print $2}' "$dir/uploaded-objects.txt" | sed "s|^$bucket/||" >>"$list"
-  if [[ -f "$dir/index.json" ]]; then
-    echo "${prefix}index.json" >>"$list"; echo "$prefix$(jq -r .pack "$dir/index.json")" >>"$list"
+  wrangler delete --name "$worker" || echo "Worker not deleted; remove it in the dashboard (Workers & Pages)."
+  ns_id="$(wrangler kv namespace list 2>/dev/null | jq -r --arg t "$ns_title" '[.[] | select(.title == $t)][0].id // empty')"
+  if [[ -n "$ns_id" ]]; then
+    wrangler kv namespace delete --namespace-id "$ns_id" || echo "Namespace not deleted; remove it in the dashboard (Workers & Pages > KV)."
+  else
+    echo "no KV namespace titled '$ns_title' found (already gone?)"
   fi
-  while read -r k; do
-    wrangler r2 object delete "$bucket/$k" --remote || echo "could not delete $k (already gone?)"
-  done < <(sort -u "$list")
-  rm -f "$list"
-  wrangler r2 bucket delete "$bucket" || echo "Bucket not deleted. If it still holds objects, empty it in the dashboard (R2 > $bucket > Settings) and delete it there."
-  wrangler delete "$worker" || echo "Worker not deleted; remove it in the dashboard (Workers & Pages)."
+  rm -f "$here/wrangler.deploy.toml"
 fi
 cat <<MSG
 
 Still to do by hand:
   rm -rf "$dir" "$here/../../web/dist-judge"
-  Cloudflare dashboard: remove the custom domain / route if you added one, and check R2 and Workers are empty.
-  Remove the password from the Devpost testing instructions.
+  Cloudflare dashboard: remove the custom domain / route if you added one, and check Workers and KV are empty.
+  Delete ~/.config/preread/judge-password and remove the password from the Devpost testing instructions.
 MSG

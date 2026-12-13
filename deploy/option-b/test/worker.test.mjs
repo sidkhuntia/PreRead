@@ -2,14 +2,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { entryKey, esc, resetIndexCache, route } from "../lib.js";
+import { ACTIVE_KEY, chunkKey, indexKey, manifestKey } from "../kv-layout.js";
 import worker from "../worker.js";
-import { buildSnapshot, mockBucket } from "./mock-r2.mjs";
+import { buildSnapshot, mockKv } from "./mock-kv.mjs";
 
 const AUTH = "Basic " + Buffer.from("judge:s3cret-pass").toString("base64");
 const games = Array.from({ length: 5 }, (_, i) => ({ gameId: `g${i}`, seriesId: "s", map: "lotus" }));
 
 function makeEnv(overrides = {}) {
-  const bucket = mockBucket(buildSnapshot({
+  const objects = buildSnapshot({
     leagues: [{ league: "Game Changers NA", years: ["2026"], teams: 2 }],
     maps: ["lotus"],
     mirror: [],
@@ -25,12 +26,15 @@ function makeEnv(overrides = {}) {
     "games/all": games,
     "game/g0": { summary: { gameId: "g0" }, players: [], rounds: [] },
     "game/caf%C3%A9": { summary: { gameId: "café" } },
-  }));
+    // big enough to span several 4 KiB test chunks
+    "game/big": { summary: { gameId: "big" }, players: [], rounds: Array.from({ length: 400 }, (_, i) => ({ round: i, note: "x".repeat(40) })) },
+  });
+  const bucket = mockKv(objects);
   const assetCalls = [];
   return {
-    bucket, assetCalls,
+    bucket, objects, assetCalls,
     env: {
-      JUDGE_PASS: "s3cret-pass", SNAPSHOT: bucket, SNAPSHOT_PREFIX: "v1/",
+      JUDGE_PASS: "s3cret-pass", SNAPSHOT: bucket,
       ASSETS: { fetch: async (req) => { assetCalls.push(req.url); return new Response("<html>app</html>", { headers: { "content-type": "text/html" } }); } },
       ...overrides,
     },
@@ -43,7 +47,7 @@ const get = (env, path, headers = { Authorization: AUTH }, method = "GET") =>
 describe("password gate", () => {
   beforeEach(resetIndexCache);
 
-  it("rejects every path without credentials and never touches R2 or assets", async () => {
+  it("rejects every path without credentials and never touches KV or assets", async () => {
     const { env, bucket, assetCalls } = makeEnv();
     for (const path of ["/", "/index.html", "/assets/app.js", "/api/health", "/api/leagues", "/api/replay/s/g/1", "/api/games/g0"]) {
       const res = await get(env, path, {});
@@ -174,18 +178,100 @@ describe("api", () => {
     assert.equal((await get(env, "/api/mapshape?map=lotus")).status, 404);
     assert.equal((await get(env, "/api/nothing")).status, 404);
     resetIndexCache();
-    const empty = { ...env, SNAPSHOT: mockBucket(new Map()) };
+    const empty = { ...env, SNAPSHOT: mockKv(new Map()) };
     const r = await get(empty, "/api/maps");
     assert.equal(r.status, 503);
     assert.equal((await r.json()).detail.code, "snapshot_unavailable");
   });
 
-  it("reads each entry with one range request, never the whole pack", async () => {
-    const { env, bucket } = makeEnv();
+  it("reads only the chunks an answer needs, never the whole pack", async () => {
+    const { env, bucket, objects } = makeEnv();
     await get(env, "/api/maps");
-    const packReads = bucket.calls.filter((c) => c.key.endsWith("pack-test.bin"));
-    assert.equal(packReads.length, 1);
-    assert.ok(packReads[0].range && packReads[0].range.length < 100);
+    const chunkReads = bucket.calls.filter((c) => /\/c\d+$/.test(c.key));
+    assert.ok(chunkReads.length >= 1 && chunkReads.length <= 2, `read ${chunkReads.length} chunks`);
+    const total = [...objects.keys()].filter((k) => /\/c\d+$/.test(k)).length;
+    assert.ok(total > 3, "the test snapshot should be several chunks");
+  });
+
+  it("reassembles an entry that spans several chunks and checks it byte for byte", async () => {
+    const { env, bucket } = makeEnv();
+    const body = await (await get(env, "/api/games/big")).json();
+    assert.equal(body.rounds.length, 400);
+    assert.equal(body.rounds[399].note, "x".repeat(40));
+    assert.ok(bucket.calls.filter((c) => /\/c\d+$/.test(c.key)).length > 2, "should have read several chunks");
+  });
+
+  it("serves repeat requests from the isolate cache without asking KV again", async () => {
+    const { env, bucket } = makeEnv();
+    await get(env, "/api/games/big");
+    const before = bucket.calls.length;
+    await get(env, "/api/games/big");
+    await get(env, "/api/maps");
+    assert.equal(bucket.calls.length - before, 0, "second round of requests should not touch KV");
+  });
+});
+
+describe("snapshot integrity (fails closed)", () => {
+  beforeEach(resetIndexCache);
+  const unavailable = async (env, path = "/api/games/big") => {
+    const r = await get(env, path);
+    assert.equal(r.status, 503, path);
+    assert.equal((await r.json()).detail.code, "snapshot_unavailable");
+    assert.equal(r.headers.get("cache-control"), "no-store");
+  };
+
+  it("503 when the active pointer is missing, malformed or points at a missing snapshot", async () => {
+    let { env, objects } = makeEnv(); objects.delete(ACTIVE_KEY); await unavailable(env);
+    resetIndexCache(); ({ env, objects } = makeEnv()); objects.set(ACTIVE_KEY, new TextEncoder().encode("not json")); await unavailable(env);
+    resetIndexCache(); ({ env, objects } = makeEnv()); objects.set(ACTIVE_KEY, new TextEncoder().encode('{"version":1,"id":"../../etc"}')); await unavailable(env);
+    resetIndexCache(); ({ env, objects } = makeEnv()); objects.set(ACTIVE_KEY, new TextEncoder().encode('{"version":1,"id":"0123456789abcdef"}')); await unavailable(env);
+  });
+
+  it("503 when the manifest, the index or any chunk is missing", async () => {
+    for (const pick of [(id) => manifestKey(id), (id) => indexKey(id), (id) => chunkKey(id, 1)]) {
+      resetIndexCache();
+      const { env, objects } = makeEnv();
+      objects.delete(pick(objects.snapshotId));
+      await unavailable(env, pick(objects.snapshotId).endsWith("c1") ? "/api/games/big" : "/api/maps");
+    }
+  });
+
+  it("503 when a chunk or the index was altered (hash check) or truncated", async () => {
+    let { env, objects } = makeEnv();
+    const k = chunkKey(objects.snapshotId, 1);
+    const bad = objects.get(k).slice(); bad[10] ^= 0xff; objects.set(k, bad);
+    await unavailable(env);
+    resetIndexCache(); ({ env, objects } = makeEnv());
+    objects.set(k, objects.get(k).slice(0, 100));
+    await unavailable(env);
+    resetIndexCache(); ({ env, objects } = makeEnv());
+    const ik = indexKey(objects.snapshotId); const idx = objects.get(ik).slice(); idx[idx.length - 3] ^= 0x01; objects.set(ik, idx);
+    await unavailable(env, "/api/maps");
+  });
+
+  it("503 when the KV binding is absent, and the gate still answers 401 first", async () => {
+    const { env } = makeEnv({ SNAPSHOT: undefined });
+    await unavailable(env, "/api/maps");
+    assert.equal((await get(env, "/api/maps", {})).status, 401);
+  });
+
+  it("a view outside the snapshot stays a 404, not a 503, when the snapshot is healthy", async () => {
+    const { env } = makeEnv();
+    assert.equal((await get(env, "/api/games/__proto__")).status, 404);
+    assert.equal((await get(env, "/api/games/constructor")).status, 404);
+  });
+
+  it("keeps serving the complete old snapshot until the new one is activated, then switches cleanly", async () => {
+    const { env, objects } = makeEnv();
+    assert.equal((await get(env, "/api/maps")).status, 200);
+    // A newer upload lands: its immutable keys appear first, `active` has not moved yet.
+    const next = buildSnapshot({ maps: ["bind"], leagues: [], mirror: [], snapshot: {} });
+    for (const [k, v] of next) objects.set(k, v);
+    assert.deepEqual(await (await get(env, "/api/maps")).json(), ["lotus"]);
+    // Activation: after this isolate's 30 s pointer window it moves to the new snapshot as a whole.
+    objects.set(ACTIVE_KEY, next.get(ACTIVE_KEY));
+    resetIndexCache();
+    assert.deepEqual(await (await get(env, "/api/maps")).json(), ["bind"]);
   });
 });
 

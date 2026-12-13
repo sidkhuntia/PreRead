@@ -11,7 +11,7 @@ Before deploying anything with real match data, keep these binding rules from `A
    - A **password-protected judges' web demo** serving **derived aggregates** is allowed and encouraged (put the password only in the Devpost judge-only testing instructions, never in the public README).
    - A **public demo** may show derived aggregate outputs or synthetic demo data, never raw starter files or raw meta CSVs (`series.csv`, `games.csv`, `rosters.csv`).
    - Any hosted demo built from hackathon data must be torn down when the licence ends (currently the winners-announced date).
-3. **`AGENTS.md` owner exception required first, and until then everything stays local:** `AGENTS.md` currently enforces a stricter local-only rule ("never upload it anywhere outside the owner's machine"). Record a narrow owner exception in `AGENTS.md` and `designs.decisions.md` before uploading derived aggregates or Parquet tables to any cloud bucket or host. Until it is recorded, only the local rehearsal (section 3.3, step 3) may run: it uses a synthetic league and Wrangler's local simulation of R2 and the Worker, and nothing reaches Cloudflare. `deploy/option-b/upload.sh --remote` refuses to run unless `PREREAD_EXCEPTION_RECORDED=yes` is set.
+3. **`AGENTS.md` owner exception, recorded 13 Dec 2026:** `AGENTS.md` otherwise says derived data never leaves the owner's machine. The narrow exception covers only the curated aggregate snapshot, in ONE private Workers KV namespace (`preread-judge-aggregates`, free plan), served only by the password-gated Worker `preread-judge-r2`. It replaced the earlier R2 permission the same day; no R2 bucket is created. Anything else (raw files, Parquet, frames, replays, weights, caches) still never leaves the machine. `deploy/option-b/upload.sh --remote` refuses to run unless `PREREAD_EXCEPTION_RECORDED=yes` is set.
 4. **Riot assets stay runtime-only:** Official VALORANT minimaps, callouts, and agent visuals load live in the browser from `valorant-api.com` (never committed). Keep the Riot non-endorsement footer visible on every deployment.
 
 ---
@@ -23,7 +23,7 @@ PreRead's React frontend (`web/src/api.ts`) calls same-origin `/api/*` endpoints
 | Option | Where Data Lives | Cost | Licence Risk | Supports Dynamic Game Stats / 2D Replay? | Best For |
 |---|---|---|---|---|---|
 | **A. Public Synthetic Demo** (Cloudflare Pages, `VITE_DEMO=1`) | Bundled synthetic fixtures only (zero GRID data) | $0 | Zero | Synthetic only | Public portfolio / Devpost landing link |
-| **B. Password-Gated Aggregate Snapshot** (one Cloudflare Worker serving the web build and `/api/*` from private R2) | Precomputed API responses in one pack (about 1 MB for the synthetic rehearsal, hard cap 60 MB) in private R2 | $0 | Very low (aggregates only, no frames, no raw feeds, no Parquet, instant teardown) | Scoreboards and round summaries of the newest games per selected team. No 2D replay frames | **Recommended hackathon judges' demo** |
+| **B. Password-Gated Aggregate Snapshot** (one Cloudflare Worker serving the web build and `/api/*` from private Workers KV) | Precomputed API responses in one pack (10.17 MB for the real snapshot, hard cap 60 MB), cut into 256 KiB chunks in a private KV namespace | $0 | Very low (aggregates only, no frames, no raw feeds, no Parquet, instant teardown) | Scoreboards and round summaries of the newest games per selected team. No 2D replay frames | **Recommended hackathon judges' demo** |
 | **C. Password-Gated Dynamic FastAPI + Private R2 Parquet** (Cloudflare Pages/Worker + Fly.io / Railway) | Derived Parquet cache (~150 to 300 MB) in private R2 / mounted volume | ~$5/mo (1 GB RAM VM) | Low-medium (derived Parquet on private cloud host; delete after judging) | Full Game Stats across all games; curated or compact replay frames | **Recommended if judges need dynamic drill-down across all teams/games** |
 | **D. Local-Only + Cloudflare Tunnel (`cloudflared`)** | 100% on your Mac (`STL_DATA_DIR` + `~/.cache/preread`) | $0 | Lowest (zero cloud upload) | Full raw Game Stats + on-demand 2D Replay across all 857 series | Live demos or strict zero-upload judging |
 
@@ -31,7 +31,7 @@ PreRead's React frontend (`web/src/api.ts`) calls same-origin `/api/*` endpoints
 
 1. **Public site (`preread.sidkhuntia.in`):** Deploy **Option A** (Cloudflare Pages built with `VITE_DEMO=1`). Anyone viewing the public repo or Devpost page can explore the full UI immediately with zero data-licence exposure.
 2. **Judges' demo (`judge.preread.sidkhuntia.in`, password in Devpost testing instructions only):**
-   - Use **Option B**: one Cloudflare Worker (`deploy/option-b/`) that asks for the judge password on every request, serves the web build built with `VITE_JUDGE=1`, and answers `/api/*` from a private R2 bucket holding precomputed aggregates for the selected Cloud9 and major teams. It is $0, cannot crash or run out of memory during judging, never uploads Parquet, raw `.jsonl.zst` files or replay frames, and teardown is one script.
+   - Use **Option B**: one Cloudflare Worker (`deploy/option-b/`) that asks for the judge password on every request, serves the web build built with `VITE_JUDGE=1`, and answers `/api/*` from a private Workers KV namespace holding precomputed aggregates for the selected Cloud9 and major teams. It is $0, cannot crash or run out of memory during judging, never uploads Parquet, raw `.jsonl.zst` files or replay frames, and teardown is one script.
    - Option B has **no 2D replay**: `/api/replay/*` answers 404 `replay_not_in_snapshot` and the app says so. If judges must see replays, use **Option D** for a live session, or **Option C** (private Fly.io / Railway FastAPI container reading derived Parquet from private R2) for the judging window, and tear it down right after winners are announced.
    - The earlier private Hugging Face Space plan (`Dockerfile`, `deploy/worker/`, `scripts/export_host_bundle.py`) is superseded by Option B and is not the plan. Do not upload it.
 
@@ -88,14 +88,17 @@ Zero real data, zero backend server, safe to keep public permanently.
 
 ---
 
-### 3.3 Option B: Password-Gated Judges' Snapshot on Cloudflare (one Worker + private R2)
+### 3.3 Option B: Password-Gated Judges' Snapshot on Cloudflare (one Worker + private Workers KV)
 
-Serves precomputed aggregate API responses only: no replay frames, no raw feeds, no Parquet, nothing committed to git. Code lives in `deploy/option-b/` (Worker `worker.js` and `lib.js`, `selection.toml`, `rehearse.sh`, `upload.sh`, `teardown.sh`, `smoke.mjs`), the exporter in `src/preread/service/snapshot.py` and `scripts/export_aggregates.py`.
+Serves precomputed aggregate API responses only: no replay frames, no raw feeds, no Parquet, nothing committed to git. Code lives in `deploy/option-b/` (Worker `worker.js` and `lib.js`, KV layout `kv-layout.js`, staging `kv-pack.mjs`, `selection.toml`, `rehearse.sh`, `upload.sh`, `deploy.sh`, `teardown.sh`, `smoke.mjs`), the exporter in `src/preread/service/snapshot.py` and `scripts/export_aggregates.py`. KV replaced R2 on 13 Dec 2026 because R2 needs a payment method on the account and KV is free.
 
 **How it fits together**
 
-- The exporter calls the same API functions the local app uses and stores each answer under a key such as `scout/team=T1&map=lotus&side=attack`. All answers sit in one pack file plus `index.json` (key to byte range). Only those two files are uploaded.
-- The Worker checks the Basic Auth password on **every** request (web files and `/api/*`; no password set means 503, so it fails closed), then answers `/api/*` with range reads from private R2 and serves the web build from its assets binding. It handles `GET` and `HEAD` only.
+- The exporter calls the same API functions the local app uses and stores each answer under a key such as `scout/team=T1&map=lotus&side=attack`. All answers sit in one pack file plus `index.json` (key to byte range).
+- KV has no range reads, so `kv-pack.mjs` cuts the pack into 256 KiB chunks (lossless, re-joined and compared before anything is written). KV keys: `s/<id>/c<n>` (chunks), `s/<id>/index`, `s/<id>/manifest` (chunk count and a SHA-256 per chunk, plus the pack and index SHA-256), and one pointer `active`. `<id>` is the first 16 hex characters of the index SHA-256. Every key except `active` is immutable.
+- **Consistency.** KV is eventually consistent (up to about a minute). The uploader writes the new immutable keys, reads every one back through the API and compares bytes, and only then writes `active`. The Worker reads `active` (re-checked every 30 s per isolate), then the manifest and index (hash checked), then only the one or two chunks an answer needs (hash checked, up to 16 kept per isolate). A reader therefore sees the old complete snapshot, the new complete snapshot, or a 503 `snapshot_unavailable`, never a mix. A missing pointer, key, chunk, hash mismatch or missing binding is a 503; the password gate runs first and a missing password is a 503 for everything.
+- **Free-plan budget.** An upload is 42 writes for the real snapshot (limit 1,000 a day); the script refuses above 900 writes. Storage 10.5 MB (limit 1 GB). Reads: at most about two KV reads per API request on a cold isolate and none when the chunks are cached (limit 100,000 a day). Each Worker request does a few milliseconds of CPU, inside the free 10 ms.
+- The Worker checks the Basic Auth password on **every** request (web files and `/api/*`; no password set means 503, so it fails closed), then answers `/api/*` from KV and serves the web build from its assets binding. It handles `GET` and `HEAD` only.
 - The web build is made with `VITE_JUDGE=1` (`pnpm build:judge`, output `web/dist-judge`, gitignored). In that build there is no synthetic fallback: a missing or invalid answer shows a plain-language error instead of invented numbers.
 - A view that was not exported answers 404 `not_in_snapshot`. `/api/replay/*` always answers 404 `replay_not_in_snapshot`, so replays show as unavailable.
 
@@ -121,7 +124,7 @@ The export also refuses an output directory inside the repo, rejects any `frames
 
 `$PREREAD_CACHE` below defaults to `~/.cache/preread`.
 
-0. **Owner exception (owner action).** Record the narrow exception in `AGENTS.md` and `designs.decisions.md`: derived aggregates may sit in a private, password-gated Cloudflare R2 bucket for judging and are deleted when winners are announced. Until then do only step 3.
+0. **Owner exception.** Recorded 13 Dec 2026 in `AGENTS.md` and `designs.decisions.md` (private KV namespace, aggregates only, torn down when winners are announced). Without it only step 3 may run.
 1. **Choose the selection.** `uv run --extra serve --extra analysis python scripts/export_aggregates.py --list-candidates`, then edit `deploy/option-b/selection.toml`. Warnings tell you if the app's opening view (Game Changers NA 2026) is missing.
 2. **Export from the local cache** (default output `$PREREAD_CACHE/judge-snapshot/`, outside git; add `--emit-objects` for a per-entry audit with `jq`, `--strict` to fail on skipped entries):
    ```bash
@@ -129,36 +132,32 @@ The export also refuses an output directory inside the repo, rejects any `frames
    uv run --extra serve --extra analysis python scripts/export_aggregates.py --verify "$PREREAD_CACHE/judge-snapshot"
    ```
    Read the report: `skipped` entries are views that could not be computed and will be 404 for judges.
-3. **Rehearse locally with a synthetic league (no data, no network, no account).** `bash deploy/option-b/rehearse.sh` builds a synthetic cache, exports, builds the judge web app, loads the pack into Wrangler's local R2 simulation, starts `wrangler dev --local` with a throwaway password and runs `smoke.mjs` plus the real judge-mode loaders against it. Add `--keep` to browse it (the password is printed). It writes under `$TMPDIR/preread-rehearsal` and `deploy/option-b/.wrangler/` (gitignored). Remove both afterwards with `bash deploy/option-b/teardown.sh --local` and `rm -rf "${TMPDIR:-/tmp}/preread-rehearsal" web/dist-judge`. The full script passed on 13 Dec 2026 with no typecheck bypass, including 569 local synthetic requests. Nothing was hosted or uploaded.
+3. **Rehearse locally with a synthetic league (no data, no network, no account).** `bash deploy/option-b/rehearse.sh` builds a synthetic cache, exports, builds the judge web app (with `tsc`), loads the pack into Wrangler's local KV simulation through `upload.sh --local`, starts `wrangler dev --local` with a throwaway password and runs `smoke.mjs` plus the real judge-mode loaders against it. Add `--keep` to browse it (the password is printed). It writes under `$TMPDIR/preread-rehearsal` and `deploy/option-b/.wrangler/` (gitignored). Remove both afterwards with `bash deploy/option-b/teardown.sh --local x` and `rm -rf "${TMPDIR:-/tmp}/preread-rehearsal" web/dist-judge`. The same local path can run the real snapshot: `upload.sh --local "$PREREAD_CACHE/judge-snapshot"` and `wrangler dev --local` with the password in a mode 600 `.dev.vars` (gitignored).
 4. **Build the judge web app:** `cd web && pnpm install --frozen-lockfile && pnpm build:judge` (runs `tsc`, so type errors block the build).
-5. **Create the private bucket** (owner, after step 0): `wrangler login`, then `wrangler r2 bucket create preread-judge-aggregates`. Never enable public access or a custom domain on it.
-6. **Upload the pack, then the index** (the script orders them so no visitor sees an index without its pack, and records every key in `uploaded-objects.txt` for teardown):
+5. **Upload the chunks, then activate** (creates the private namespace `preread-judge-aggregates` on first use after `wrangler login`; never gives it a public route; records every key in `uploaded-objects.txt`):
    ```bash
    PREREAD_EXCEPTION_RECORDED=yes bash deploy/option-b/upload.sh --remote "$PREREAD_CACHE/judge-snapshot"
    ```
-7. **Deploy and set the password** (secrets are never written to the repo or a file):
+6. **Deploy with the password in the same step** (the secret travels with the deploy through `--secrets-file`, so the Worker never exists without it; the password comes from a mode 600 file and is never printed or typed):
    ```bash
-   cd deploy/option-b
-   wrangler deploy
-   wrangler secret put JUDGE_PASS      # required; the Worker serves 503 until it exists
-   wrangler secret put JUDGE_USER      # optional, default "judge"
+   bash deploy/option-b/deploy.sh ~/.config/preread/judge-password
    ```
-   The Worker is `preread-judge-r2` on `workers.dev`. A custom domain such as `judge.preread.sidkhuntia.in` needs the commented `[[routes]]` block in `wrangler.toml` and `workers_dev = false`.
-8. **Smoke test the live site** (the password comes from the environment, it is not printed): `JUDGE_PASS=... node deploy/option-b/smoke.mjs --base https://<worker-host> --requests "$PREREAD_CACHE/judge-snapshot/requests.json"`. It checks 401 without or with a wrong password for the page, the built assets and the API, every exported request, and the replay 404. Then check by hand at `1280x800`, `1440x900` and `390x844`.
-9. **Share access safely:** the URL and credentials go only into the Devpost judge-only testing instructions.
-10. **Update the data later:** repeat steps 2 and 6. Index and pack are versioned together; an old pack stays in R2 until teardown (it is listed in `uploaded-objects.txt`). The Worker caches the index for 60 seconds.
+   The Worker is `preread-judge-r2` on `workers.dev`. `deploy.sh` writes the real namespace id into the gitignored `wrangler.deploy.toml`; the committed `wrangler.toml` holds a placeholder. A custom domain such as `judge.preread.sidkhuntia.in` needs the commented `[[routes]]` block in `wrangler.toml` and `workers_dev = false`.
+7. **Smoke test the live site** (the password comes from the environment, it is not printed): `JUDGE_PASS="$(cat ~/.config/preread/judge-password)" node deploy/option-b/smoke.mjs --base https://<worker-host> --requests "$PREREAD_CACHE/judge-snapshot/requests.json"`. It checks 401 without or with a wrong password for the page, the built assets and the API, every exported request, and the replay 404. Then check by hand at `1280x800`, `1440x900` and `390x844`.
+8. **Share access safely:** the URL and credentials go only into the Devpost judge-only testing instructions.
+9. **Update the data later:** repeat steps 2 and 5. A new export has a new `<id>`, so nothing is overwritten; `active` moves only after every new key reads back correctly. Old ids stay in KV until teardown (each upload adds about 11 MB, well inside 1 GB). The Worker re-reads `active` every 30 seconds.
 
 **Teardown (after winners are announced, or earlier if the licence ends)**
 
 ```bash
-bash deploy/option-b/teardown.sh --remote "$PREREAD_CACHE/judge-snapshot"   # asks first; deletes uploaded objects, the bucket and the Worker
-bash deploy/option-b/teardown.sh --local                                  # removes local Wrangler state
-rm -rf "$PREREAD_CACHE/judge-snapshot" web/dist-judge
+bash deploy/option-b/teardown.sh --remote "$PREREAD_CACHE/judge-snapshot"   # asks first; deletes the Worker and the KV namespace with every key
+bash deploy/option-b/teardown.sh --local x                                # removes local Wrangler state
+rm -rf "$PREREAD_CACHE/judge-snapshot" web/dist-judge ~/.config/preread/judge-password
 ```
 
-Then remove any custom domain or route in the Cloudflare dashboard, confirm R2 and Workers are empty, and remove the password from the Devpost instructions.
+Then remove any custom domain or route in the Cloudflare dashboard, confirm Workers and KV are empty, and remove the password from the Devpost instructions.
 
-**Checks:** `uv run --extra serve --extra analysis --extra dev pytest tests/test_snapshot.py tests/test_snapshot_worker.py` (selection, bounds including nested links, key parity between Python and the Worker, Worker routes, validation errors) and `cd deploy/option-b && node --test test/*.test.mjs`.
+**Checks:** `uv run --extra serve --extra analysis --extra dev pytest tests/test_snapshot.py tests/test_snapshot_worker.py` (selection, bounds including nested links, key parity between Python and the Worker, Worker routes, validation errors) and `cd deploy/option-b && node --test test/*.test.mjs` (gate, API parity, chunk spanning, integrity and fail-closed cases, staging).
 
 ---
 
@@ -211,16 +210,18 @@ When PreRead moves beyond hackathon data to commercial team-licensed or scrim da
 
 | Piece | State |
 |---|---|
-| Public synthetic demo (Option A) | Live at https://preread-ilg.pages.dev (Cloudflare Pages project `preread`). Custom domain `preread.sidkhuntia.in` not yet attached. |
-| Judges' snapshot (Option B: Worker, private R2, password) | **Not live.** The owner exception is recorded in `AGENTS.md` and `designs.decisions.md` (13 Dec 2026). The real snapshot (2883 entries, 10.17 MB, 18 teams including Cloud9 and Cloud9 GC, 13 maps, 156 games; Cloud9 GC Lotus attack 42 of 76 rounds) is exported and verified in `$PREREAD_CACHE/judge-snapshot`. The judge web build passes with the type check. The real snapshot passed a local rehearsal (Wrangler local R2 and Worker, throwaway password): 401 without or with a wrong password for page, assets and API, all 2883 exported requests answered, replay 404. **Blocked at the bucket:** R2 is not enabled on the owner's Cloudflare account (`wrangler r2 bucket list` fails with error 10042), and enabling it is a dashboard action that asks for a payment method. Nothing was uploaded, no bucket or Worker exists. The judge password is in `~/.config/preread/judge-password` (mode 600). Remaining steps are in the Notes item "ACTION: enable R2 on Cloudflare, then finish the judges' deploy". |
+| Public synthetic demo (Option A) | Live at https://preread-ilg.pages.dev (Cloudflare Pages project `preread`). Custom domain `preread.sidkhuntia.in` not yet attached. Untouched by the judges' deploy. |
+| Judges' snapshot (Option B: Worker, private Workers KV, password) | **Live** on workers.dev as `preread-judge-r2` (free plan; the full URL is kept out of this public repo, see the owner Notes and the Devpost field). Snapshot id `297114c3cc229c43`: 2883 entries, 10.17 MB, 39 chunks of 256 KiB, 18 teams including Cloud9 and Cloud9 GC, 13 maps, 156 games. 42 KV writes, each read back and compared before `active` was written. Checked live on deploy day: 401 without the password or with a wrong one for the page, a built asset and the API; with it, the app shell, both built assets, all 2883 exported requests, the judge-mode loaders, and Cloud9 GC Lotus attack (Viper Toxic Screen, 42 of 76 rounds, 7 games, 18 placements). Scoreboard of a game: 10 players, 20 rounds. `/api/replay/*` is 404 `replay_not_in_snapshot`, and a view outside the snapshot is 404 `not_in_snapshot`. Not checked: the live site in a browser at 1280x800 and 390x844 (no web code changed for this deploy, and a browser login was not scripted). The password is in `~/.config/preread/judge-password` (mode 600). |
 | Hugging Face Space plan (`Dockerfile`, `deploy/worker/`, `scripts/export_host_bundle.py`) | Superseded by Option B. Not to be uploaded. |
+
+**Limits worth knowing.** KV is eventually consistent, so a re-upload takes up to about a minute to show everywhere; during that time a judge sees the previous complete snapshot or a 503, never a mix. A damaged or missing snapshot is a 503, not invented data. The free plan allows 100,000 KV reads a day and 1,000 writes a day, and the Worker needs 10 ms of CPU per request or less; a judging window is far below these. There is no replay in this build by design. A mobile and desktop visual pass of the live site is still to be done by hand.
 
 ## 6. Judges' build: owner steps
 
-The Worker enforces the password on the web files and on `/api/*`, and R2 stays private, so the derived aggregates in it are never public.
+The Worker enforces the password on the web files and on `/api/*`, and the KV namespace has no public URL, so the derived aggregates in it are never public.
 
-1. Done (13 Dec 2026): the narrow exception is recorded in `AGENTS.md` and `designs.decisions.md` (step 0 in section 3.3).
-2. Steps 1 to 4 of section 3.3 (selection, export, local rehearsal, judge build) are done for the real snapshot. Enable R2 in the Cloudflare dashboard, then run steps 5 to 8 (bucket, upload, secret, deploy, smoke test). Set the secret before `wrangler deploy` so the Worker never runs without a password, and use `wrangler secret put JUDGE_PASS < ~/.config/preread/judge-password` so the password is never typed or printed.
+1. Done (13 Dec 2026): the narrow exception (private KV, replacing R2) is recorded in `AGENTS.md` and `designs.decisions.md`; the snapshot is uploaded and the Worker is live.
+2. Put the URL and the password (from `~/.config/preread/judge-password`) into the Devpost judge-only testing instructions, Case 1 in `docs/DEVPOST.md`. Nowhere else.
 3. Test from a private window: 401 without the password, the app with it, and `390x844` mobile.
 4. After winners are announced: run the teardown in section 3.3 and remove the password from Devpost.
 
@@ -231,4 +232,4 @@ The Worker enforces the password on the web files and on `/api/*`, and R2 stays 
 - [ ] No secrets, tokens, passwords, or `.env` files are tracked in git.
 - [ ] Riot non-endorsement footer is visible on every page.
 - [ ] Tested at `1280x800`, `1440x900`, and `390x844` with zero horizontal overflow or clipped text.
-- [ ] If hosting real derived aggregates: narrow exception recorded in `AGENTS.md`, password placed only in Devpost judge-only instructions, and calendar reminder set to tear down after winners are announced.
+- [ ] If hosting real derived aggregates (done: private KV namespace): narrow exception recorded in `AGENTS.md`, password placed only in Devpost judge-only instructions, and calendar reminder set to tear down after winners are announced.

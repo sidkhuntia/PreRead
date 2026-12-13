@@ -32,7 +32,7 @@ The demo follows one team, one map, one side, the way an analyst would. The figu
 | Change Radar | What a team started or stopped doing between two splits, with a "Window too thin" warning | Built |
 | Replay & Stats | 2D replay of a round and match scoreboards, opened from any round list | Built |
 | Sequence analysis | Order of utility before the planted site, tested on earlier games, checked on later games | Built, no validated result (below) |
-| Judges' build (Option B) | Password-gated snapshot of aggregates for selected games | Built and rehearsed locally on a synthetic league, **not deployed** |
+| Judges' build (Option B) | Password-gated snapshot of aggregates for selected games | **Deployed** (password-gated Worker, private Workers KV, aggregates only, no replay). URL and password are in the Devpost judge-only field |
 
 Sequence analysis: on all 134 team and map pairs with at least 8 games, 11 sequences passed the multiple-test correction and none had enough later rounds to test (0 confirmed, 0 not confirmed, 11 not testable). Nothing here claims a validated sequence. Details: [docs/gates/gate5_sequences.md](docs/gates/gate5_sequences.md).
 
@@ -54,7 +54,7 @@ https://preread-ilg.pages.dev shows labelled synthetic numbers and a synthetic r
 
 ### Judges' build
 
-Option B in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) is built locally and **not deployed**. A Cloudflare Worker (`deploy/option-b/`) gates the whole site behind a password and answers `/api/*` from a private bucket holding a precomputed snapshot of aggregates for selected teams and maps (`scripts/export_aggregates.py`, selection in `deploy/option-b/selection.toml`). The web app is built with `VITE_JUDGE=1`. It has **no replay frames and no synthetic fallback**: a request outside the snapshot shows an error, never invented numbers or a synthetic replay. The full path (export, verify, local bucket, local Worker, smoke test) has been rehearsed on a synthetic league only (`deploy/option-b/rehearse.sh`). Deploying it with real aggregates needs a narrow owner exception to the no-upload rule in `AGENTS.md`. Credentials, when it exists, appear only in the Devpost judge-only testing field, never in this repository.
+Option B in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) is **deployed** for judging (13 Dec 2026). A Cloudflare Worker (`deploy/option-b/`) gates the whole site behind a password and answers `/api/*` from a private Workers KV namespace holding a precomputed snapshot of aggregates for selected teams and maps (`scripts/export_aggregates.py`, selection in `deploy/option-b/selection.toml`). The web app is built with `VITE_JUDGE=1`. It has **no replay frames and no synthetic fallback**: a request outside the snapshot shows an error, never invented numbers or a synthetic replay. The full path (export, verify, chunked local KV, local Worker, smoke test) is rehearsed on a synthetic league with `deploy/option-b/rehearse.sh`. The hosted snapshot was authorised by a narrow owner exception to the no-upload rule in `AGENTS.md` and is deleted when winners are announced. Credentials appear only in the Devpost judge-only testing field, never in this repository.
 
 ### No data needed, locally
 

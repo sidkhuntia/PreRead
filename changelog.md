@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13 (judges' build deployed on Workers KV, R2 dropped)
+- Owner instruction: use Workers KV and deploy. Recorded the superseding narrow exception in `AGENTS.md` and `designs.decisions.md` before any upload: one private KV namespace instead of an R2 bucket, aggregates only, free plan only.
+- Replaced R2 range reads with KV chunks: `kv-layout.js` and `kv-pack.mjs` cut the pack into 256 KiB chunks under immutable keys with a per-chunk SHA-256 manifest and a single `active` pointer written last. The Worker verifies the manifest, index and every chunk it reads and answers 503 on anything missing or wrong. Replaced `mock-r2.mjs` with `mock-kv.mjs`; added staging, chunk-spanning, integrity and activation tests (28 Worker tests plus 32 Python tests pass).
+- `upload.sh` stages, writes, reads every key back and compares bytes, then activates. `deploy.sh` ships the password with the deploy (`--secrets-file`) and keeps the namespace id out of the repo. `teardown.sh` deletes the Worker and the namespace.
+- Rehearsed: the synthetic league through the full `rehearse.sh` (with `tsc`), and the real snapshot on local KV (2883 requests).
+- Deployed: https://preread-judge-r2.<account-subdomain>.workers.dev, snapshot `297114c3cc229c43` (2883 entries, 39 chunks, 42 writes). Live checks: 401 for page, assets and API without or with a wrong password; with it, every exported request, the judge loaders, Cloud9 GC Lotus attack 42 of 76, a scoreboard, replay 404. Public synthetic demo untouched.
+- Docs updated: `docs/DEPLOYMENT.md`, `README.md`, `docs/DEVPOST.md` (Case 1 now applies), `docs/PLAN.md`, `docs/AI_WORKFLOW.md`.
+
 ## 2026-12-13 (judges' snapshot: exception recorded, real export rehearsed locally, deploy blocked on R2)
 - Recorded the narrow owner exception in `AGENTS.md` and `designs.decisions.md`: the curated aggregate snapshot may go to one private R2 bucket behind the password-gated Worker, with teardown after judging.
 - Exported the real snapshot locally (2883 entries, 10.17 MB, 18 teams including Cloud9 and Cloud9 GC, 13 maps, 156 games) and verified it. Cloud9 GC Lotus attack reads 42 of 76 rounds, 18 placements. Built the judge web app (type-checked) and passed the Worker and snapshot tests.

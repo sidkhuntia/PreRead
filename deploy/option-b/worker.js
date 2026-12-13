@@ -3,8 +3,9 @@
 // One Cloudflare Worker that:
 //   1. Gates EVERYTHING (the built web app and /api/*) behind HTTP Basic Auth. Secrets: JUDGE_PASS (required),
 //      JUDGE_USER (optional, default "judge"). If JUDGE_PASS is not set the Worker serves nothing (503).
-//   2. Answers /api/* from a private R2 bucket holding a precomputed snapshot: index.json plus one pack of
-//      JSON documents (see src/preread/service/snapshot.py). Nothing is computed here, no raw data exists here.
+//   2. Answers /api/* from a private Workers KV namespace holding a precomputed snapshot: index.json plus one pack of
+//      JSON documents cut into verified chunks (kv-layout.js, src/preread/service/snapshot.py). Nothing is
+//      computed here, no raw data exists here. A missing or damaged snapshot answers 503, never partial data.
 //   3. Serves the static web build (binding ASSETS, built with VITE_JUDGE=1) only after step 1.
 //
 // Query handling mirrors the FastAPI app so the web app needs no changes: same parameters, same defaults,
