@@ -122,3 +122,10 @@ Append new decisions at the top. Format: date, decision, reason.
 - Keep the statistical rule fixed. Show the comparison used for the later check separately because the full-history rate answers a different question.
 - Keep placement and plant evidence separate. A matching cast alone cannot establish a plant outcome. Unavailable rounds must never silently open another example.
 - Lead the revised submission draft with the synthetic Viper and Fade comparison. The earlier Lotus result uses a different method and the private build has its own verification path.
+
+## 2026-12-14 | Synthetic evidence acceptance
+
+- Use one round model so the replay, scoreboard and scouting note can be checked against each other. The second chain shares rounds with the first, so its illustrative site split now follows the actual plant sites.
+- Omit adjusted significance values from the demo because it does not run the full candidate search. Keep external comparison rates illustrative.
+- Open chain evidence at the last cast without guessing its identity from the finding title. Setup links preserve the marker so a coach can reopen the same evidence.
+- Keep the first replay within the initial Brief viewport. Freeze feature expansion after the acceptance check to prioritize human evaluation.

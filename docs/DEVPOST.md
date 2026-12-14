@@ -67,7 +67,7 @@ Judge credentials and any private judge URL belong only in the Devpost "testing 
 **Case 1: the judges' build is deployed (Option B), current state.** In the Devpost field: the judge URL (`https://preread-judge-r2.<account-subdomain>.workers.dev`, shown in the owner's Notes, not here), then the sign-in details (user `judge`, password from `~/.config/preread/judge-password` on the owner's machine). Also say:
 
 - This build serves precomputed aggregates for selected teams and maps only. It has no replay frames and no synthetic fallback: a round link that cannot open says so, and a view outside the snapshot shows an error instead of numbers.
-- Suggested path after preview promotion: open `/?mode=mirror`, compare the wall, inspect the rounds, copy a note and switch to Scout opponent.
+- Select Cloud9 Game Changers, Lotus and Attack. Inspect the utility counts and open a linked round for match statistics. The synthetic video demonstrates a separate workflow with replay and additional benchmark details. Those details are unavailable in this snapshot.
 - The hosted data is small derived aggregates. It will be deleted when winners are announced.
 
 **Case 2: the judges' build is not deployed (use only if it is torn down or unavailable).**

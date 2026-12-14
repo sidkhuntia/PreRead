@@ -33,7 +33,7 @@ import type { Located } from "./brief";
 import { type Placement, type RoundRef } from "./data";
 import { pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
-import { computeSeekForCast, parseReplayLink, type RawReplayLink, type ReplayTarget } from "./replay";
+import { parseReplayLink, replayTargetForRound, type RawReplayLink, type ReplayTarget } from "./replay";
 import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
 /** The window tab is not a main tab any more: it lives under Guide > Research results, and old links still open it. */
@@ -82,7 +82,12 @@ export default function App() {
   const [replayProblem, setReplayProblem] = useState<{ reason: string; raw: RawReplayLink } | null>(
     initialReplay.kind === "invalid" ? { reason: initialReplay.reason, raw: initialReplay.raw } : null,
   );
+  /** Bumped when the view changes under the person's focus, so focus lands on the new view instead of a removed control. */
+  const [focusTick, setFocusTick] = useState(0);
+  const moveFocusToView = () => setFocusTick((n) => n + 1);
   const changeReplayTarget = (next: ReplayTarget) => {
+    // Picking a way out of an unopenable link replaces the box that held focus.
+    if (replayProblem) moveFocusToView();
     setReplayProblem(null);
     setReplayTarget(next);
   };
@@ -115,6 +120,7 @@ export default function App() {
   const [onlyDistinct, setOnlyDistinct] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const guideOpener = useRef<HTMLElement | null>(null);
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const [showCue, setShowCue] = useState(() => {
@@ -261,6 +267,11 @@ export default function App() {
     if (opener?.isConnected) opener.focus();
   }, [guideOpen]);
 
+  // Declared after the Guide effect above, so the page is no longer inert when focus moves.
+  useEffect(() => {
+    if (focusTick > 0) panelRef.current?.focus({ preventScroll: true });
+  }, [focusTick]);
+
   const openGuide = () => {
     guideOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setGuideOpen(true);
@@ -284,17 +295,12 @@ export default function App() {
       return;
     }
     setActionError(null);
-    const seekMs = computeSeekForCast(ref.clockMs);
-    changeReplayTarget({
-      seriesId: ref.seriesId,
-      gameId: ref.gameId,
-      roundNo: ref.round,
-      seekMs,
-      highlightAbility: p.abilitySlug ?? p.ability,
-      highlightAgent: p.agentSlug ?? p.agent,
-      highlightCastMs: ref.clockMs ?? null,
-    });
+    // A chain-end round seeks to its clock but highlights nothing: its final agent and ability are not known.
+    const next = replayTargetForRound(ref, { ability: p.abilitySlug ?? p.ability, agent: p.agentSlug ?? p.agent });
+    if (!next) return;
+    changeReplayTarget(next);
     setTab("replay");
+    moveFocusToView();
     try {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -308,6 +314,7 @@ export default function App() {
       setSelected(placementId);
     }
     setTab(next);
+    moveFocusToView();
     try {
       window.scrollTo({ top: 0 });
     } catch {
@@ -394,6 +401,11 @@ export default function App() {
   const explore = tab !== "brief";
   const needsSide = tab === "brief" || tab === "scout" || tab === "radar";
   const retry = () => setReload((n) => n + 1);
+  const backLabel = mode === "mirror" ? "Back to the Audit" : "Back to the Brief";
+  const leaveToBrief = () => {
+    setTab("brief");
+    moveFocusToView();
+  };
 
   const tabList = [{ id: BRIEF_TAB.id as MainTab, label: mode === "mirror" ? "Audit" : "Brief", tip: BRIEF_TAB.tip }, ...EXPLORE_TABS];
   const tabIndex = tabList.findIndex((t) => t.id === tab);
@@ -491,9 +503,9 @@ export default function App() {
         {mode === "scout" && (
           <details className="scope-more">
             <summary>
-              {league}, {year}
+              Opponent list: {league}, {year}
             </summary>
-            <div className="scope-more-body">
+            <div className="scope-more-body" role="group" aria-label="Opponent list filters">
               <label className="filter-field">
                 <span>League</span>
                 <select
@@ -569,8 +581,10 @@ export default function App() {
 
       <div
         className="view-panel"
-        role="tabpanel"
+        role={tab === "window" ? "region" : "tabpanel"}
         id="view-panel"
+        ref={panelRef}
+        tabIndex={-1}
         aria-labelledby={tab === "window" ? undefined : `tab-${tab}`}
         aria-label={tab === "window" ? "Research results" : undefined}
       >
@@ -584,12 +598,12 @@ export default function App() {
       )}
 
       {tab === "window" && (
-        <div className="research-bar" role="note">
+        <div className="research-bar">
           <span>
             <strong>Research results:</strong> casts seen in the 10 to 20 seconds before past site hits.
           </span>
-          <button type="button" className="btn-link" onClick={() => setTab("brief")}>
-            Back to {mode === "mirror" ? "the Audit" : "the Brief"}
+          <button type="button" className="btn-link" onClick={leaveToBrief}>
+            {backLabel}
           </button>
         </div>
       )}
@@ -683,7 +697,8 @@ export default function App() {
           target={replayTarget}
           linkProblem={replayProblem?.reason ?? null}
           onTargetChange={changeReplayTarget}
-          onLeave={() => setTab("brief")}
+          onLeave={leaveToBrief}
+          leaveLabel={backLabel}
         />
       )}
 
@@ -985,6 +1000,8 @@ export default function App() {
       mode={mode}
       onClose={() => setGuideOpen(false)}
       onOpenResearch={() => {
+        // Focus goes to the research view, not back to the Guide button that is about to be left behind.
+        guideOpener.current = null;
         setGuideOpen(false);
         exploreFrom("window");
       }}

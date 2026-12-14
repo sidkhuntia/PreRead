@@ -89,7 +89,21 @@ export interface ViewState {
   map: string;
   side: Side;
   team: string;
-  replay?: { seriesId: string; gameId: string; roundNo: number; seekMs?: number | null } | null;
+  replay?: {
+    seriesId: string;
+    gameId: string;
+    roundNo: number;
+    seekMs?: number | null;
+    highlightAbility?: string | null;
+    highlightAgent?: string | null;
+    highlightCastMs?: number | null;
+  } | null;
+}
+
+/** A name as the replay matches it (lower case, dashes for spaces), or null when it would not survive reading back. */
+function linkSlug(value?: string | null): string | null {
+  const slug = (value ?? "").trim().toLowerCase().replace(/\s+/g, "-");
+  return /^[a-z0-9][a-z0-9_-]{0,39}$/.test(slug) ? slug : null;
 }
 
 /** The query string for the current view, so a reload or a shared link returns to the same place. */
@@ -105,6 +119,14 @@ export function buildViewSearch(v: ViewState): string {
     params.set("game", v.replay.gameId);
     params.set("round", String(v.replay.roundNo));
     if (v.replay.seekMs != null && Number.isFinite(v.replay.seekMs)) params.set("t", String(Math.round(v.replay.seekMs)));
+    // Only the identity of the scouted cast travels in the link, so a reopened link marks the same cast. No stats.
+    const ability = linkSlug(v.replay.highlightAbility);
+    if (ability) {
+      params.set("ability", ability);
+      const agent = linkSlug(v.replay.highlightAgent);
+      if (agent) params.set("agent", agent);
+      if (v.replay.highlightCastMs != null && Number.isFinite(v.replay.highlightCastMs)) params.set("cast", String(Math.round(v.replay.highlightCastMs)));
+    }
   }
   return params.toString();
 }

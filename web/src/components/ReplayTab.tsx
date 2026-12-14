@@ -22,6 +22,8 @@ export interface ReplayTabProps {
   linkProblem?: string | null;
   /** Leaves the replay view for the Brief, from the unavailable state. */
   onLeave?: () => void;
+  /** Names where onLeave goes, so the Audit does not say "Brief". */
+  leaveLabel?: string;
 }
 
 export function ReplayTab({
@@ -34,6 +36,7 @@ export function ReplayTab({
   onTargetChange,
   linkProblem = null,
   onLeave,
+  leaveLabel,
 }: ReplayTabProps) {
   const [games, setGames] = useState<GameSummary[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
@@ -200,7 +203,7 @@ export function ReplayTab({
             onChoose: () => onTargetChange({ seriesId: first.seriesId, gameId: first.gameId, roundNo: 1, seekMs: null }),
           }
       : null;
-    return <ReplayLinkProblem reason={linkProblem} example={example} loadingExample={gamesLoading} onLeave={onLeave ?? (() => undefined)} />;
+    return <ReplayLinkProblem reason={linkProblem} example={example} loadingExample={gamesLoading} onLeave={onLeave ?? (() => undefined)} leaveLabel={leaveLabel} />;
   }
 
   const failure = gamesError ?? replayError ?? detailError;

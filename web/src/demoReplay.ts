@@ -1,26 +1,44 @@
 // SYNTHETIC demo game stats and 2D round replay for Lotus. Not from GRID.
+// Every number here is read from the round model in demoRounds.ts: the scores, outcomes, plants, kills and casts of a
+// round replay are the same ones the scouting screens link to.
+import {
+  DEMO_C9_ID,
+  DEMO_CASTS,
+  DEMO_RIVALS_ID,
+  DEMO_ROSTER,
+  DEMO_ROUND_COUNT,
+  DEMO_SITES,
+  demoGameId,
+  demoGameScore,
+  demoPlayerStats,
+  demoRoundOf,
+  demoRoundsOfGame,
+  demoSeriesId,
+  demoTeamPlayers,
+  type DemoRound,
+} from "./demoRounds";
 import type {
   GameDetail,
   GameSummary,
   PlayerGameStat,
   ReplayEvent,
   ReplayFrame,
+  ReplayPlayerAbility,
   ReplayPlayerFrame,
   ReplayPlayerMeta,
   RoundReplay,
   RoundSummary,
 } from "./replay";
 
-export const DEMO_SERIES_ID = "demo-series-1";
-export const DEMO_GAME_ID = "demo-lotus-1";
-export const DEMO_C9_ID = "demo";
-export const DEMO_RIVALS_ID = "demo-opp";
+export { DEMO_C9_ID, DEMO_RIVALS_ID, DEMO_ROUND_COUNT };
+
+export const DEMO_SERIES_ID = demoSeriesId(1);
+export const DEMO_GAME_ID = demoGameId(1);
 
 /** Demo ids are never real GRID ids; judge builds refuse them. */
 export const isDemoId = (id: string): boolean => id.startsWith("demo-");
 
 /** Every synthetic game has the same 22 rounds, and its replay runs from the buy phase to the last event. */
-export const DEMO_ROUND_COUNT = 22;
 export const DEMO_REPLAY_MIN_MS = -8000;
 export const DEMO_REPLAY_MAX_MS = 38000;
 /** The round the walkthrough and the "open the example" route use. */
@@ -28,74 +46,47 @@ export const DEMO_EXAMPLE_ROUND = 3;
 
 /**
  * One synthetic story across every screen: Cloud9 Demo plays Rivals Demo on Lotus for three games.
- * Cloud9 attacks rounds 1 to 12 and Rivals attacks rounds 13 to 22 in every game.
+ * Cloud9 attacks rounds 1 to 12 and Rivals attacks rounds 13 to 22 in every game. The scores are the round tallies.
  */
-const demoGameMeta: { n: number; startedAt: string; c9: number; opp: number }[] = [
-  { n: 1, startedAt: "2026-04-12T20:19:00Z", c9: 13, opp: 9 },
-  { n: 2, startedAt: "2026-04-12T21:08:00Z", c9: 11, opp: 13 },
-  { n: 3, startedAt: "2026-04-12T22:01:00Z", c9: 13, opp: 7 },
-];
+const demoGameStarts = ["2026-04-12T20:19:00Z", "2026-04-12T21:08:00Z", "2026-04-12T22:01:00Z"];
 
-export const demoGames: GameSummary[] = demoGameMeta.map((g) => ({
-  synthetic: true,
-  seriesId: `demo-series-${g.n}`,
-  gameId: `demo-lotus-${g.n}`,
-  map: "lotus",
-  event: "Demo Split 1 2026 (synthetic)",
-  startedAt: g.startedAt,
-  rounds: 22,
-  lowRate: false,
-  teams: [
-    { id: DEMO_C9_ID, name: "Cloud9 Demo (synthetic)", score: g.c9, won: g.c9 > g.opp },
-    { id: DEMO_RIVALS_ID, name: "Rivals Demo (synthetic)", score: g.opp, won: g.opp > g.c9 },
-  ],
-})).reverse();
-
-const demoScoreboardPlayers: PlayerGameStat[] = [
-  { playerId: "dp1", name: "ViperDemo", teamId: "demo", agent: "viper", agentName: "Viper", kills: 21, deaths: 13, assists: 7, adr: 162.4, hsPct: 29.4, firstKills: 3, casts: 42 },
-  { playerId: "dp2", name: "FadeDemo", teamId: "demo", agent: "fade", agentName: "Fade", kills: 18, deaths: 14, assists: 11, adr: 144.8, hsPct: 24.1, firstKills: 2, casts: 39 },
-  { playerId: "dp3", name: "RazeDemo", teamId: "demo", agent: "raze", agentName: "Raze", kills: 20, deaths: 16, assists: 4, adr: 158.2, hsPct: 21.8, firstKills: 6, casts: 36 },
-  { playerId: "dp4", name: "OmenDemo", teamId: "demo", agent: "omen", agentName: "Omen", kills: 14, deaths: 15, assists: 9, adr: 121.6, hsPct: 26.5, firstKills: 1, casts: 47 },
-  { playerId: "dp5", name: "CypherDemo", teamId: "demo", agent: "cypher", agentName: "Cypher", kills: 13, deaths: 14, assists: 5, adr: 114.9, hsPct: 31.2, firstKills: 2, casts: 44 },
-  { playerId: "dp6", name: "JettOpp", teamId: "demo-opp", agent: "jett", agentName: "Jett", kills: 19, deaths: 17, assists: 2, adr: 149.1, hsPct: 28.0, firstKills: 5, casts: 28 },
-  { playerId: "dp7", name: "OmenOpp", teamId: "demo-opp", agent: "omen", agentName: "Omen", kills: 15, deaths: 17, assists: 8, adr: 126.3, hsPct: 25.4, firstKills: 1, casts: 43 },
-  { playerId: "dp8", name: "SovaOpp", teamId: "demo-opp", agent: "sova", agentName: "Sova", kills: 14, deaths: 16, assists: 9, adr: 129.0, hsPct: 22.9, firstKills: 1, casts: 40 },
-  { playerId: "dp9", name: "KilljoyOpp", teamId: "demo-opp", agent: "killjoy", agentName: "Killjoy", kills: 13, deaths: 18, assists: 4, adr: 118.5, hsPct: 27.1, firstKills: 1, casts: 37 },
-  { playerId: "dp10", name: "ViperOpp", teamId: "demo-opp", agent: "viper", agentName: "Viper", kills: 11, deaths: 18, assists: 6, adr: 109.7, hsPct: 23.6, firstKills: 0, casts: 41 },
-];
-
-const demoRoundWinners: ("demo" | "demo-opp")[] = [
-  "demo", "demo", "demo", "demo-opp", "demo", "demo-opp", "demo", "demo", "demo-opp", "demo-opp", "demo", "demo-opp",
-  "demo", "demo-opp", "demo", "demo-opp", "demo-opp", "demo", "demo", "demo-opp", "demo", "demo",
-];
-
-const demoRoundsSummary: RoundSummary[] = demoRoundWinners.map((winner, idx) => {
-  const roundNo = idx + 1;
-  const firstHalf = roundNo <= 12;
-  const attackerId = firstHalf ? "demo" : "demo-opp";
-  const defenderId = firstHalf ? "demo-opp" : "demo";
-  const winnerSide = winner === attackerId ? "attack" : "defense";
-  const planted = roundNo % 2 === 1 || roundNo === 4 || roundNo === 14;
-  const defused = planted && winnerSide === "defense" && roundNo % 4 === 0;
-  const outcome: RoundSummary["outcome"] = defused
-    ? "defuse"
-    : planted && winnerSide === "attack" && roundNo % 3 === 0
-      ? "detonation"
-      : "elimination";
+export const demoGames: GameSummary[] = demoGameStarts.map((startedAt, i) => {
+  const n = i + 1;
+  const score = demoGameScore(n);
+  const c9 = score[DEMO_C9_ID];
+  const opp = score[DEMO_RIVALS_ID];
   return {
-    roundNo,
-    attackerId,
-    defenderId,
-    winnerId: winner,
-    winnerSide,
-    outcome,
-    planted,
-    defused,
-    kills: 6 + (roundNo % 3),
-    casts: 14 + (roundNo % 6),
-    durationMs: 44_000 + (roundNo % 5) * 3_500,
+    synthetic: true,
+    seriesId: demoSeriesId(n),
+    gameId: demoGameId(n),
+    map: "lotus",
+    event: "Demo Split 1 2026 (synthetic)",
+    startedAt,
+    rounds: DEMO_ROUND_COUNT,
+    lowRate: false,
+    teams: [
+      { id: DEMO_C9_ID, name: "Cloud9 Demo (synthetic)", score: c9, won: c9 > opp },
+      { id: DEMO_RIVALS_ID, name: "Rivals Demo (synthetic)", score: opp, won: opp > c9 },
+    ],
   };
-});
+}).reverse();
+
+const gameNumberOf = (gameId: string): number => Number(gameId.replace("demo-lotus-", ""));
+
+function scoreboardFor(gameNo: number): PlayerGameStat[] {
+  const stats = demoPlayerStats(gameNo);
+  return DEMO_ROSTER.map((p) => ({
+    playerId: p.id, name: p.name, teamId: p.teamId, agent: p.agent, agentName: p.agentName,
+    ...stats[p.id], assists: p.assists, adr: p.adr, hsPct: p.hsPct,
+  }));
+}
+
+function summaryOf(r: DemoRound): RoundSummary {
+  return {
+    roundNo: r.roundNo, attackerId: r.attackerId, defenderId: r.defenderId, winnerId: r.winnerId, winnerSide: r.winnerSide,
+    outcome: r.outcome, planted: r.planted, defused: r.defused, kills: r.kills.length, casts: r.casts.length, durationMs: r.endMs,
+  };
+}
 
 /** Why a (series, game, round) request cannot be served from the synthetic games, or null when it can. Never clamps or swaps. */
 export function demoReplayProblem(seriesId: string, gameId: string, roundNo: number): string | null {
@@ -115,412 +106,146 @@ export function demoReplayProblem(seriesId: string, gameId: string, roundNo: num
 /** The scoreboard of one synthetic game, or null when the id is not a synthetic game. Never falls back to another game. */
 export function demoGameDetailFor(gameId: string): GameDetail | null {
   const summary = demoGames.find((g) => g.gameId === gameId);
-  return summary ? { synthetic: true, summary, players: demoScoreboardPlayers, rounds: demoRoundsSummary } : null;
+  if (!summary) return null;
+  const n = gameNumberOf(gameId);
+  return { synthetic: true, summary, players: scoreboardFor(n), rounds: demoRoundsOfGame(n).map(summaryOf) };
 }
 
-function makeP(
-  id: string,
-  x: number,
-  y: number,
-  mx: number,
-  my: number,
-  opts: Partial<ReplayPlayerFrame> = {},
-): ReplayPlayerFrame {
-  return {
-    id,
-    x,
-    y,
-    mx,
-    my,
-    alive: true,
-    hp: 100,
-    armor: 50,
-    weapon: "Vandal",
-    hasSpike: false,
-    ult: 4,
-    abilities: [
-      { id: "sig", name: "Signature", charges: 1, ready: true },
-      { id: "util", name: "Utility", charges: 2, ready: true },
-    ],
-    ...opts,
-  };
+type Pos = [x: number, y: number, mx: number, my: number];
+
+const FRAME_TIMES = [-8000, 0, 6000, 12000, 18000, 28000, 38000];
+
+/** Where each slot stands at each frame time, in game space and on the map canvas. Slot k is the same player on both sides. */
+const ATTACK_POS: Pos[][] = [
+  [[3200, -100, 44, 68], [4100, -60, 45, 62], [4877, -48, 45, 57], [5650, 320, 48, 51], [6368, 668, 50, 46], [5750, 280, 48, 50], [5920, 440, 49, 49]],
+  [[3100, 4200, 74, 70], [3900, 4700, 78, 63], [4401, 4918, 81, 60], [4900, 4800, 79, 56], [5900, 3200, 68, 49], [6250, 1950, 59, 47], [6400, 1250, 54, 46]],
+  [[3400, 1200, 54, 66], [4250, 400, 48, 61], [5150, 220, 47, 54], [5950, 520, 49, 49], [6600, 980, 52, 44], [6600, 980, 52, 44], [6600, 980, 52, 44]],
+  [[3100, -1900, 31, 70], [3864, -1577, 34, 64], [4700, -900, 39, 58], [5400, -250, 44, 53], [5850, 150, 47, 50], [5550, -180, 45, 52], [5780, 50, 46, 50]],
+  [[2900, 2600, 62, 72], [4000, 2200, 60, 62], [4900, 1400, 55, 56], [5700, 1150, 53, 51], [6200, 1450, 56, 47], [6050, 1100, 53, 48], [6050, 1100, 53, 48]],
+];
+const DEFENSE_POS: Pos[][] = [
+  [[7800, -1400, 36, 36], [7504, -1378, 36, 38], [7200, -1000, 39, 40], [7100, -350, 43, 41], [7200, 150, 47, 40], [6800, 450, 49, 43], [6800, 450, 49, 43]],
+  [[7600, 4800, 78, 38], [7400, 4900, 79, 39], [7300, 4300, 75, 40], [7100, 3200, 68, 41], [7350, 2100, 60, 39], [6750, 1350, 55, 44], [6520, 820, 51, 45]],
+  [[6900, 1100, 53, 43], [6600, 900, 52, 45], [6450, 750, 51, 46], [6400, 650, 50, 46], [6400, 650, 50, 46], [6400, 650, 50, 46], [6400, 650, 50, 46]],
+  [[7100, -3400, 21, 41], [6800, -3900, 18, 44], [6900, -2900, 25, 43], [6900, -1700, 34, 43], [6800, -700, 41, 43], [6500, 380, 49, 45], [6420, 590, 50, 46]],
+  [[6100, 2200, 61, 48], [6011, 2088, 61, 48], [6300, 1800, 58, 47], [6550, 1550, 56, 45], [6900, 1300, 54, 43], [6900, 1300, 54, 43], [6900, 1300, 54, 43]],
+];
+
+const ATTACK_WEAPONS = ["Vandal", "Phantom", "Vandal", "Phantom", "Vandal"];
+const DEFENSE_WEAPONS = ["Vandal", "Phantom", "Operator", "Phantom", "Vandal"];
+
+function templatePos(table: Pos[][], slot: number, tMs: number): Pos {
+  const frames = table[slot];
+  if (tMs <= FRAME_TIMES[0]) return frames[0];
+  for (let i = 1; i < FRAME_TIMES.length; i++) {
+    if (tMs <= FRAME_TIMES[i]) {
+      const f = (tMs - FRAME_TIMES[i - 1]) / (FRAME_TIMES[i] - FRAME_TIMES[i - 1]);
+      const a = frames[i - 1], b = frames[i];
+      return [0, 1, 2, 3].map((j) => Math.round(a[j] + (b[j] - a[j]) * f)) as Pos;
+    }
+  }
+  return frames[frames.length - 1];
 }
+
+/** What a player carries into the round. A setup the player did not cast this round stays loaded and uncast. */
+const KIT: Record<string, { id: string; name: string; charges: number }[]> = {
+  viper: [{ id: "toxic-screen", name: "Toxic Screen", charges: 1 }, { id: "snake-bite", name: "Snake Bite", charges: 1 }],
+  fade: [{ id: "haunt", name: "Haunt", charges: 1 }, { id: "prowler", name: "Prowler", charges: 2 }],
+  omen: [{ id: "dark-cover", name: "Dark Cover", charges: 2 }],
+  sova: [{ id: "recon-bolt", name: "Recon Bolt", charges: 1 }],
+  killjoy: [{ id: "alarmbot", name: "Alarmbot", charges: 1 }],
+  cypher: [{ id: "trapwire", name: "Trapwire", charges: 1 }],
+};
+const DEFAULT_KIT = [{ id: "sig", name: "Signature", charges: 1 }, { id: "util", name: "Utility", charges: 2 }];
 
 /**
- * Build a playable 10-player synthetic Lotus round replay aligned with real Lotus coordinates.
+ * Build a playable 10-player synthetic Lotus round replay aligned with real Lotus coordinates, from the round model.
  * Returns null for a game or round the synthetic set does not have: it never clamps the round or swaps the game.
  */
 export function getDemoReplay(roundNo = DEMO_EXAMPLE_ROUND, gameId = DEMO_GAME_ID): RoundReplay | null {
   const game = demoGames.find((g) => g.gameId === gameId);
   if (!game || demoReplayProblem(game.seriesId, gameId, roundNo)) return null;
-  const safeRound = roundNo;
-  const rSum = demoRoundsSummary[safeRound - 1];
-  const demoAttacks = rSum.attackerId === "demo";
+  const round = demoRoundOf(gameId, roundNo);
+  if (!round) return null;
 
-  let atkBefore = 0;
-  let defBefore = 0;
-  for (let i = 0; i < safeRound - 1; i++) {
-    if (demoRoundWinners[i] === rSum.attackerId) atkBefore += 1;
-    else defBefore += 1;
-  }
+  const attackers = demoTeamPlayers(round.attackerId);
+  const defenders = demoTeamPlayers(round.defenderId);
+  const sideOf = new Map<string, { table: Pos[][]; slot: number; weapon: string }>();
+  attackers.forEach((p) => sideOf.set(p.id, { table: ATTACK_POS, slot: p.slot, weapon: ATTACK_WEAPONS[p.slot] }));
+  defenders.forEach((p) => sideOf.set(p.id, { table: DEFENSE_POS, slot: p.slot, weapon: DEFENSE_WEAPONS[p.slot] }));
+  const diesAt = new Map(round.kills.map((k) => [k.victimId, k.tMs]));
+  const site = round.site ? DEMO_SITES[round.site] : null;
 
-  const players: ReplayPlayerMeta[] = demoScoreboardPlayers.map((p) => ({
-    id: p.playerId,
-    name: p.name,
-    teamId: p.teamId,
-    side: p.teamId === rSum.attackerId ? "attack" : "defense",
-    agent: p.agent,
-    agentName: p.agentName,
+  /** Where a player stands: the keyframe path, except the planter, who is on the site from the plant on. */
+  const posAt = (id: string, tMs: number): Pos => {
+    const s = sideOf.get(id)!;
+    const t = Math.min(tMs, diesAt.get(id) ?? Infinity);
+    if (site && round.plantMs !== null && id === round.planterId && t >= round.plantMs) return [site.x, site.y, site.mx, site.my];
+    return templatePos(s.table, s.slot, t);
+  };
+
+  const players: ReplayPlayerMeta[] = DEMO_ROSTER.map((p) => ({
+    id: p.id, name: p.name, teamId: p.teamId, side: p.teamId === round.attackerId ? "attack" : "defense", agent: p.agent, agentName: p.agentName,
   }));
 
-  // Map attackers to dp1..dp5 in first half, or swap roles in second half
-  const atk = demoAttacks ? ["dp1", "dp2", "dp3", "dp4", "dp5"] : ["dp10", "dp8", "dp6", "dp7", "dp9"];
-  const def = demoAttacks ? ["dp10", "dp8", "dp6", "dp7", "dp9"] : ["dp1", "dp2", "dp3", "dp4", "dp5"];
+  const framePlayer = (id: string, tMs: number): ReplayPlayerFrame => {
+    const meta = DEMO_ROSTER.find((p) => p.id === id)!;
+    const alive = (diesAt.get(id) ?? Infinity) > tMs;
+    const [x, y, mx, my] = posAt(id, tMs);
+    const abilities: ReplayPlayerAbility[] = (KIT[meta.agent] ?? DEFAULT_KIT).map((a) => {
+      const used = round.casts.filter((c) => c.playerId === id && DEMO_CASTS[c.placementId].abilitySlug === a.id && c.tMs <= tMs).length;
+      const charges = Math.max(0, a.charges - used);
+      return { id: a.id, name: a.name, charges, ready: charges > 0 };
+    });
+    return {
+      id, x, y, mx, my, alive, hp: alive ? 100 : 0, armor: alive ? 50 : 0, weapon: sideOf.get(id)!.weapon,
+      hasSpike: id === attackers[0].id && alive && (round.plantMs === null || tMs < round.plantMs), ult: 4, abilities,
+    };
+  };
 
-  const frames: ReplayFrame[] = [
-    {
-      tMs: -8000,
-      players: [
-        makeP(atk[0], 3200, -100, 44, 68, { weapon: "Vandal", hasSpike: true, abilities: [{ id: "toxic-screen", name: "Toxic Screen", charges: 1, ready: true }, { id: "snake-bite", name: "Snake Bite", charges: 1, ready: true }] }),
-        makeP(atk[1], 3100, 4200, 74, 70, { weapon: "Phantom", abilities: [{ id: "haunt", name: "Haunt", charges: 1, ready: true }, { id: "prowler", name: "Prowler", charges: 2, ready: true }] }),
-        makeP(atk[2], 3400, 1200, 54, 66, { weapon: "Vandal" }),
-        makeP(atk[3], 3100, -1900, 31, 70, { weapon: "Phantom", abilities: [{ id: "dark-cover", name: "Dark Cover", charges: 2, ready: true }] }),
-        makeP(atk[4], 2900, 2600, 62, 72, { weapon: "Vandal" }),
-        makeP(def[0], 7800, -1400, 36, 36, { weapon: "Vandal" }),
-        makeP(def[1], 7600, 4800, 78, 38, { weapon: "Phantom" }),
-        makeP(def[2], 6900, 1100, 53, 43, { weapon: "Operator" }),
-        makeP(def[3], 7100, -3400, 21, 41, { weapon: "Phantom" }),
-        makeP(def[4], 6100, 2200, 61, 48, { weapon: "Vandal" }),
-      ],
-    },
-    {
-      tMs: 0,
-      players: [
-        makeP(atk[0], 4100, -60, 45, 62, { hasSpike: true }),
-        makeP(atk[1], 3900, 4700, 78, 63, { weapon: "Phantom" }),
-        makeP(atk[2], 4250, 400, 48, 61),
-        makeP(atk[3], 3864, -1577, 34, 64, { weapon: "Phantom" }),
-        makeP(atk[4], 4000, 2200, 60, 62),
-        makeP(def[0], 7504, -1378, 36, 38),
-        makeP(def[1], 7400, 4900, 79, 39, { weapon: "Phantom" }),
-        makeP(def[2], 6600, 900, 52, 45, { weapon: "Operator" }),
-        makeP(def[3], 6800, -3900, 18, 44, { weapon: "Phantom" }),
-        makeP(def[4], 6011, 2088, 61, 48),
-      ],
-    },
-    {
-      tMs: 6000,
-      players: [
-        makeP(atk[0], 4877, -48, 45, 57, { hasSpike: true, abilities: [{ id: "toxic-screen", name: "Toxic Screen", charges: 0, ready: false }] }),
-        makeP(atk[1], 4401, 4918, 81, 60, { weapon: "Phantom" }),
-        makeP(atk[2], 5150, 220, 47, 54),
-        makeP(atk[3], 4700, -900, 39, 58, { weapon: "Phantom" }),
-        makeP(atk[4], 4900, 1400, 55, 56),
-        makeP(def[0], 7200, -1000, 39, 40),
-        makeP(def[1], 7300, 4300, 75, 40, { weapon: "Phantom" }),
-        makeP(def[2], 6450, 750, 51, 46, { weapon: "Operator" }),
-        makeP(def[3], 6900, -2900, 25, 43, { weapon: "Phantom" }),
-        makeP(def[4], 6300, 1800, 58, 47),
-      ],
-    },
-    {
-      tMs: 12000,
-      players: [
-        makeP(atk[0], 5650, 320, 48, 51, { hasSpike: true }),
-        makeP(atk[1], 4900, 4800, 79, 56, { weapon: "Phantom", abilities: [{ id: "haunt", name: "Haunt", charges: 0, ready: false }] }),
-        makeP(atk[2], 5950, 520, 49, 49, { hp: 72, armor: 18 }),
-        makeP(atk[3], 5400, -250, 44, 53, { weapon: "Phantom" }),
-        makeP(atk[4], 5700, 1150, 53, 51),
-        makeP(def[0], 7100, -350, 43, 41),
-        makeP(def[1], 7100, 3200, 68, 41, { weapon: "Phantom" }),
-        makeP(def[2], 6400, 650, 50, 46, { alive: false, hp: 0, armor: 0, weapon: "Operator" }),
-        makeP(def[3], 6900, -1700, 34, 43, { weapon: "Phantom" }),
-        makeP(def[4], 6550, 1550, 56, 45),
-      ],
-    },
-    {
-      tMs: 18000,
-      players: [
-        makeP(atk[0], 6368, 668, 50, 46, { hasSpike: false }),
-        makeP(atk[1], 5900, 3200, 68, 49, { weapon: "Phantom" }),
-        makeP(atk[2], 6600, 980, 52, 44, { alive: false, hp: 0, armor: 0 }),
-        makeP(atk[3], 5850, 150, 47, 50, { weapon: "Phantom" }),
-        makeP(atk[4], 6200, 1450, 56, 47),
-        makeP(def[0], 7200, 150, 47, 40, { hp: 64, armor: 0 }),
-        makeP(def[1], 7350, 2100, 60, 39, { weapon: "Phantom" }),
-        makeP(def[2], 6400, 650, 50, 46, { alive: false, hp: 0, armor: 0, weapon: "Operator" }),
-        makeP(def[3], 6800, -700, 41, 43, { weapon: "Phantom" }),
-        makeP(def[4], 6900, 1300, 54, 43, { alive: false, hp: 0, armor: 0 }),
-      ],
-    },
-    {
-      tMs: 28000,
-      players: [
-        makeP(atk[0], 5750, 280, 48, 50, { hp: 82, armor: 20 }),
-        makeP(atk[1], 6250, 1950, 59, 47, { weapon: "Phantom" }),
-        makeP(atk[2], 6600, 980, 52, 44, { alive: false, hp: 0, armor: 0 }),
-        makeP(atk[3], 5550, -180, 45, 52, { weapon: "Phantom" }),
-        makeP(atk[4], 6050, 1100, 53, 48, { alive: false, hp: 0, armor: 0 }),
-        makeP(def[0], 6800, 450, 49, 43, { alive: false, hp: 0, armor: 0 }),
-        makeP(def[1], 6750, 1350, 55, 44, { weapon: "Phantom" }),
-        makeP(def[2], 6400, 650, 50, 46, { alive: false, hp: 0, armor: 0, weapon: "Operator" }),
-        makeP(def[3], 6500, 380, 49, 45, { weapon: "Phantom", hp: 55, armor: 0 }),
-        makeP(def[4], 6900, 1300, 54, 43, { alive: false, hp: 0, armor: 0 }),
-      ],
-    },
-    {
-      tMs: 38000,
-      players: [
-        makeP(atk[0], 5920, 440, 49, 49, { hp: 82, armor: 20 }),
-        makeP(atk[1], 6400, 1250, 54, 46, { weapon: "Phantom" }),
-        makeP(atk[2], 6600, 980, 52, 44, { alive: false, hp: 0, armor: 0 }),
-        makeP(atk[3], 5780, 50, 46, 50, { weapon: "Phantom" }),
-        makeP(atk[4], 6050, 1100, 53, 48, { alive: false, hp: 0, armor: 0 }),
-        makeP(def[0], 6800, 450, 49, 43, { alive: false, hp: 0, armor: 0 }),
-        makeP(def[1], 6520, 820, 51, 45, { alive: rSum.defused, hp: rSum.defused ? 44 : 0, armor: 0, weapon: "Phantom" }),
-        makeP(def[2], 6400, 650, 50, 46, { alive: false, hp: 0, armor: 0, weapon: "Operator" }),
-        makeP(def[3], 6420, 590, 50, 46, { alive: false, hp: 0, armor: 0, weapon: "Phantom" }),
-        makeP(def[4], 6900, 1300, 54, 43, { alive: false, hp: 0, armor: 0 }),
-      ],
-    },
-  ];
+  const order = [...attackers, ...defenders].map((p) => p.id);
+  const frames: ReplayFrame[] = FRAME_TIMES.map((tMs) => ({ tMs, players: order.map((id) => framePlayer(id, tMs)) }));
 
-  const events: ReplayEvent[] = [
-    {
-      type: "cast",
-      tMs: -4000,
-      playerId: def[4],
-      teamId: rSum.defenderId,
-      agent: demoAttacks ? "killjoy" : "cypher",
-      ability: demoAttacks ? "alarmbot" : "trapwire",
-      abilityName: demoAttacks ? "Alarmbot" : "Trapwire",
-      x: 6011,
-      y: 2088,
-      mx: 61,
-      my: 48,
-      aim: [-0.4, 0.9, -0.1],
-      inGrid: true,
-    },
-    {
-      type: "cast",
-      tMs: -3500,
-      playerId: atk[3],
-      teamId: rSum.attackerId,
-      agent: demoAttacks ? "omen" : "omen",
-      ability: "dark-cover",
-      abilityName: "Dark Cover",
-      x: 3864,
-      y: -1577,
-      mx: 34,
-      my: 64,
-      aim: [0.92, -0.25, 0.02],
-      inGrid: true,
-    },
-    {
-      type: "cast",
-      tMs: 6000,
-      playerId: atk[0],
-      teamId: rSum.attackerId,
-      agent: "viper",
-      ability: "toxic-screen",
-      abilityName: "Toxic Screen",
-      x: 4877,
-      y: -48,
-      mx: 45,
-      my: 57,
-      aim: [0.85, -0.45, 0.04],
-      inGrid: true,
-    },
-    {
-      type: "cast",
-      tMs: 11500,
-      playerId: atk[1],
-      teamId: rSum.attackerId,
-      agent: demoAttacks ? "fade" : "sova",
-      ability: demoAttacks ? "haunt" : "recon-bolt",
-      abilityName: demoAttacks ? "Haunt" : "Recon Bolt",
-      x: 4401,
-      y: 4918,
-      mx: 81,
-      my: 60,
-      aim: [0.76, 0.34, 0.55],
-      inGrid: true,
-    },
-    {
-      type: "damage",
-      tMs: 11800,
-      attackerId: atk[2],
-      victimId: def[2],
-      amount: 160,
-      source: "Vandal",
-    },
-    {
-      type: "kill",
-      tMs: 12000,
-      killerId: atk[2],
-      victimId: def[2],
-      killerTeamId: rSum.attackerId,
-      victimTeamId: rSum.defenderId,
-      weapon: "Vandal",
-      kx: 5950,
-      ky: 520,
-      kmx: 49,
-      kmy: 49,
-      vx: 6400,
-      vy: 650,
-      vmx: 50,
-      vmy: 46,
-    },
-    {
-      type: "cast",
-      tMs: 14500,
-      playerId: def[0],
-      teamId: rSum.defenderId,
-      agent: "viper",
-      ability: "snake-bite",
-      abilityName: "Snake Bite",
-      x: 7504,
-      y: -1378,
-      mx: 36,
-      my: 38,
-      aim: [-0.72, -0.35, 0.58],
-      inGrid: true,
-    },
-    {
-      type: "kill",
-      tMs: 16500,
-      killerId: def[4],
-      victimId: atk[2],
-      killerTeamId: rSum.defenderId,
-      victimTeamId: rSum.attackerId,
-      weapon: "Vandal",
-      kx: 6900,
-      ky: 1300,
-      kmx: 54,
-      kmy: 43,
-      vx: 6600,
-      vy: 980,
-      vmx: 52,
-      vmy: 44,
-    },
-    {
-      type: "kill",
-      tMs: 17400,
-      killerId: atk[4],
-      victimId: def[4],
-      killerTeamId: rSum.attackerId,
-      victimTeamId: rSum.defenderId,
-      weapon: "Vandal",
-      kx: 6200,
-      ky: 1450,
-      kmx: 56,
-      kmy: 47,
-      vx: 6900,
-      vy: 1300,
-      vmx: 54,
-      vmy: 43,
-    },
-    {
-      type: "plant",
-      tMs: 18000,
-      playerId: atk[0],
-      teamId: rSum.attackerId,
-      x: 6368,
-      y: 668,
-      mx: 50,
-      my: 46,
-    },
-    {
-      type: "kill",
-      tMs: 26500,
-      killerId: atk[0],
-      victimId: def[0],
-      killerTeamId: rSum.attackerId,
-      victimTeamId: rSum.defenderId,
-      weapon: "Vandal",
-      kx: 5750,
-      ky: 280,
-      kmx: 48,
-      kmy: 50,
-      vx: 6800,
-      vy: 450,
-      vmx: 49,
-      vmy: 43,
-    },
-    {
-      type: "defuse_start",
-      tMs: 31000,
-      playerId: def[3],
-      teamId: rSum.defenderId,
-      x: 6368,
-      y: 668,
-      mx: 50,
-      my: 46,
-    },
-    {
-      type: "kill",
-      tMs: 33500,
-      killerId: atk[1],
-      victimId: def[3],
-      killerTeamId: rSum.attackerId,
-      victimTeamId: rSum.defenderId,
-      weapon: "Phantom",
-      kx: 6400,
-      ky: 1250,
-      kmx: 54,
-      kmy: 46,
-      vx: 6420,
-      vy: 590,
-      vmx: 50,
-      vmy: 46,
-    },
-    ...(rSum.defused
-      ? [
-          {
-            type: "defuse_complete" as const,
-            tMs: 37500,
-            playerId: def[1],
-            teamId: rSum.defenderId,
-            x: 6368,
-            y: 668,
-            mx: 50,
-            my: 46,
-          },
-        ]
-      : [
-          {
-            type: "kill" as const,
-            tMs: 36500,
-            killerId: atk[0],
-            victimId: def[1],
-            killerTeamId: rSum.attackerId,
-            victimTeamId: rSum.defenderId,
-            weapon: "Vandal",
-            kx: 5920,
-            ky: 440,
-            kmx: 49,
-            kmy: 49,
-            vx: 6520,
-            vy: 820,
-            vmx: 51,
-            vmy: 45,
-          },
-        ]),
-  ];
+  const events: ReplayEvent[] = [];
+  for (const c of round.casts) {
+    const spec = DEMO_CASTS[c.placementId];
+    events.push({
+      type: "cast", tMs: c.tMs, playerId: c.playerId, teamId: c.teamId, agent: spec.agentSlug, ability: spec.abilitySlug,
+      abilityName: spec.ability, x: spec.gx, y: spec.gy, mx: spec.x, my: spec.y, aim: spec.aim, inGrid: true,
+    });
+  }
+  for (const k of round.kills) {
+    const [kx, ky, kmx, kmy] = posAt(k.killerId, k.tMs);
+    const [vx, vy, vmx, vmy] = posAt(k.victimId, k.tMs);
+    events.push({ type: "damage", tMs: k.tMs - 300, attackerId: k.killerId, victimId: k.victimId, amount: 150, source: k.weapon });
+    events.push({
+      type: "kill", tMs: k.tMs, killerId: k.killerId, victimId: k.victimId, killerTeamId: k.killerTeamId, victimTeamId: k.victimTeamId,
+      weapon: k.weapon, kx, ky, kmx, kmy, vx, vy, vmx, vmy,
+    });
+  }
+  if (site && round.plantMs !== null && round.planterId) {
+    events.push({ type: "plant", tMs: round.plantMs, playerId: round.planterId, teamId: round.attackerId, x: site.x, y: site.y, mx: site.mx, my: site.my });
+  }
+  if (site && round.defuse) {
+    const base = { playerId: round.defuse.playerId, teamId: round.defenderId, x: site.x, y: site.y, mx: site.mx, my: site.my };
+    events.push({ type: "defuse_start", tMs: round.defuse.startMs, ...base });
+    events.push({ type: "defuse_complete", tMs: round.defuse.completeMs, ...base });
+  }
+  events.sort((a, b) => a.tMs - b.tMs);
 
   return {
     synthetic: true,
     seriesId: game.seriesId,
     gameId: game.gameId,
     map: "lotus",
-    roundNo: safeRound,
+    roundNo,
     lowRate: false,
-    freezeStartMs: -8000,
-    durationMs: 38000,
-    attackerId: rSum.attackerId,
-    defenderId: rSum.defenderId,
-    winnerId: rSum.winnerId,
-    scoreBefore: { attacker: atkBefore, defender: defBefore },
+    freezeStartMs: DEMO_REPLAY_MIN_MS,
+    durationMs: DEMO_REPLAY_MAX_MS,
+    attackerId: round.attackerId,
+    defenderId: round.defenderId,
+    winnerId: round.winnerId,
+    scoreBefore: { attacker: round.scoreBefore[round.attackerId], defender: round.scoreBefore[round.defenderId] },
     players,
     frames,
     events,

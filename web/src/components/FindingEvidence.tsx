@@ -1,6 +1,6 @@
 import { baselineOf, chainLaterSentence, chainSentence, repetitionSentence, type Chain } from "../brief";
 import {
-  CHAIN_ASSOCIATION_NOTE, COMPARISON_SCOPE, chainBenchmarkLine, chainLimitedLine, comparisonGroups, earlierDefinitionLine, groupCount,
+  CHAIN_ASSOCIATION_NOTE, CHAIN_CHECK_NOTE, COMPARISON_SCOPE, chainBenchmarkLine, chainLimitedLine, chainReviewQuestion, comparisonGroups, earlierDefinitionLine, groupCount,
   smallSampleNote,
 } from "../briefNote";
 import { reliability } from "../format";
@@ -22,7 +22,11 @@ export function ChainSummary({ chain, site }: { chain: Chain; site: string }) {
       <p>{chainSentence(chain, site)}</p>
       <p className={`chain-later chain-${chain.check}`}>{chainLaterSentence(chain, site)}</p>
       {benchmark && <p className="chain-benchmark">{benchmark}</p>}
+      <p className="quiet">{CHAIN_CHECK_NOTE}</p>
       {limited && <p className="chain-limited evidence-warn">{limited}</p>}
+      <p className="review-question">
+        <strong>Question for this chain:</strong> {chainReviewQuestion(chain, site)}
+      </p>
       <p className="quiet">{CHAIN_ASSOCIATION_NOTE}</p>
     </div>
   );
@@ -62,7 +66,7 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
           baselineDetail={base.rounds === null ? undefined : `${base.rounds} rounds`}
         />
       )}
-      <p className="quiet">The list uses all games to rank setups. Later results are a check on past play, not a forecast.</p>
+      <p className="quiet">Setups are ranked on all games. Later results check past play; they are not a forecast.</p>
       <ul className="evidence-facts">
         {groups.map((g) => {
           const warn = smallSampleNote(g);

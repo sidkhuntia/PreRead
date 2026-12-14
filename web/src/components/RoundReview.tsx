@@ -17,7 +17,7 @@ export const CHAIN_HEADING = "Planted rounds with this chain";
 
 /**
  * The separate round lists behind a finding. The setup list is always the placement's own refs. The chain list is
- * the chain's own refs, and it is kept even when the chain did not clear the comparison again on later games, so a
+ * the chain's own refs, and it is kept even when the chain did not pass the chain check on later games, so a
  * failed later check never hides or swaps the evidence. A list with no refs is left out rather than invented.
  */
 export function roundSets(p: Placement, chain: Chain | null): RoundSet[] {
@@ -32,7 +32,7 @@ export function roundSets(p: Placement, chain: Chain | null): RoundSet[] {
       refs: chain.seq.roundRefs,
       intro:
         chain.check === "not-held"
-          ? "The chain did not clear the comparison again on later games. These are the rounds it was counted from, for you to check."
+          ? "The chain did not pass the chain check in later games. Review the cast order and plant site in these rounds."
           : "Planted rounds where the casts in this chain came before the plant.",
     });
   }
@@ -147,7 +147,7 @@ export function RoundLists({
           placement={placement}
           heading={s.heading}
           intro={s.intro}
-          onOpenRound={onOpenRound}
+          onOpenRound={s.id === "chain" ? (p, ref) => onOpenRound(p, { ...ref, chainEnd: true }) : onOpenRound}
           onSeeAll={s.id === "setup" ? onSeeAll : undefined}
         />
       ))}

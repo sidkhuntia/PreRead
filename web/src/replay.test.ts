@@ -11,6 +11,7 @@ import {
   formatReplayClock,
   interpolateRoundAt,
   parseReplayLink,
+  replayTargetForRound,
   type RoundReplay,
 } from "./replay";
 import { buildViewSearch } from "./selection";
@@ -313,6 +314,42 @@ describe("parseReplayLink", () => {
       replay: { seriesId: "demo-series-3", gameId: "demo-lotus-3", roundNo: 12, seekMs: 6000 },
     });
     expect(ok(`?${search}`)).toMatchObject({ seriesId: "demo-series-3", gameId: "demo-lotus-3", roundNo: 12, seekMs: 6000 });
+  });
+
+  it("keeps the scouted cast highlight through a link, with identity only", () => {
+    const target = replayTargetForRound(
+      { seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 4, clockMs: 6000 },
+      { ability: "Cloud Burst", agent: "brimstone" },
+    )!;
+    const search = buildViewSearch({ mode: "scout", tab: "replay", map: "lotus", side: "Attack", team: "t1", replay: target });
+    expect([...new URLSearchParams(search).keys()].sort()).toEqual(["ability", "agent", "cast", "game", "map", "mode", "round", "series", "side", "t", "tab", "team"]);
+    expect(ok(`?${search}`)).toMatchObject({ highlightAbility: "cloud-burst", highlightAgent: "brimstone", highlightCastMs: 6000, seekMs: 4000, linked: true });
+  });
+
+  it("ignores a malformed highlight but still opens the replay", () => {
+    const t = ok("?series=demo-series-1&game=demo-lotus-1&round=2&ability=%3Cscript%3E&agent=x&cast=9");
+    expect(t).toMatchObject({ roundNo: 2 });
+    expect(t.highlightAbility).toBeUndefined();
+    const half = ok("?series=demo-series-1&game=demo-lotus-1&ability=smoke&agent=A%20B!&cast=1.5");
+    expect(half).toMatchObject({ highlightAbility: "smoke", highlightAgent: null, highlightCastMs: null });
+  });
+
+  it("seeks a chain-end round to its clock without marking an agent or ability", () => {
+    const target = replayTargetForRound(
+      { seriesId: "s", gameId: "g", round: 7, clockMs: 12000, chainEnd: true },
+      { ability: "smoke", agent: "omen" },
+    )!;
+    expect(target).toMatchObject({ seekMs: 10000, highlightAbility: null, highlightAgent: null, highlightCastMs: null });
+    const search = buildViewSearch({ mode: "scout", tab: "replay", map: "lotus", side: "Attack", team: "", replay: target });
+    expect(search).not.toMatch(/ability|agent|cast/);
+    expect(replayTargetForRound({ round: 7 }, { ability: "smoke" })).toBeNull();
+  });
+
+  it("names the way out of an unopenable link", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReplayLinkProblem, { reason: "x", example: null, loadingExample: false, onLeave: () => undefined, leaveLabel: "Back to the Audit" }),
+    );
+    expect(html).toContain("Back to the Audit");
   });
 
   it("is an ordinary visit when the link names no replay", () => {

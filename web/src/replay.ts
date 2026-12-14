@@ -200,6 +200,57 @@ export interface ReplayLinkOptions {
 
 const WHOLE_ROUND = /^[1-9]\d{0,5}$/;
 const SEEK_MS = /^-?\d{1,9}(\.\d+)?$/;
+/** Ability and agent names as slugs. Anything else in a link is ignored rather than trusted. */
+const HIGHLIGHT_SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const CAST_MS = /^-?\d{1,9}$/;
+
+/**
+ * The minimal context that lets a reopened link mark the scouted cast: the ability, optionally the agent and the cast
+ * time. Nothing else about the scouted setup (counts, rates, positions) is put in a link. A malformed value drops
+ * the highlight only; the replay itself still opens where the link says.
+ */
+export function parseHighlightParams(params: URLSearchParams): Pick<ReplayTarget, "highlightAbility" | "highlightAgent" | "highlightCastMs"> | null {
+  const ability = (params.get("ability") ?? "").trim().toLowerCase();
+  if (!HIGHLIGHT_SLUG.test(ability)) return null;
+  const agentRaw = (params.get("agent") ?? "").trim().toLowerCase();
+  const castRaw = (params.get("cast") ?? "").trim();
+  return {
+    highlightAbility: ability,
+    highlightAgent: HIGHLIGHT_SLUG.test(agentRaw) ? agentRaw : null,
+    highlightCastMs: CAST_MS.test(castRaw) ? Number(castRaw) : null,
+  };
+}
+
+/** A round a person opened from a scouted setup. Rounds that end a chain carry no single final cast to point at. */
+export interface RoundOpenRef {
+  seriesId?: string;
+  gameId?: string;
+  round: number;
+  clockMs?: number;
+  chainEnd?: boolean;
+}
+
+/**
+ * The replay to open for a scouted round: seek to two seconds before its clock, and mark the scouted cast. A chain-end
+ * round seeks to the clock but marks nothing, because the final ability and agent are not known for it and a guess
+ * would highlight the wrong cast. Null when the round has no match link.
+ */
+export function replayTargetForRound(
+  ref: RoundOpenRef,
+  cast: { ability?: string | null; agent?: string | null },
+): ReplayTarget | null {
+  if (!ref.seriesId || !ref.gameId) return null;
+  const marked = ref.chainEnd !== true && Boolean(cast.ability);
+  return {
+    seriesId: ref.seriesId,
+    gameId: ref.gameId,
+    roundNo: ref.round,
+    seekMs: computeSeekForCast(ref.clockMs),
+    highlightAbility: marked ? cast.ability : null,
+    highlightAgent: marked ? (cast.agent ?? null) : null,
+    highlightCastMs: marked ? (ref.clockMs ?? null) : null,
+  };
+}
 
 /**
  * Read `series`, `game`, `round` and `t` from a query string and check them together. The game and round are a pair:
@@ -247,7 +298,7 @@ export function parseReplayLink(search: string, opts: ReplayLinkOptions = {}): R
       }
     }
   }
-  return { kind: "ok", target: { seriesId, gameId, roundNo, seekMs, linked: true } };
+  return { kind: "ok", target: { seriesId, gameId, roundNo, seekMs, linked: true, ...parseHighlightParams(params) } };
 }
 
 const invalidLink = (reason: string, raw: RawReplayLink): ReplayLink => ({ kind: "invalid", reason, raw });

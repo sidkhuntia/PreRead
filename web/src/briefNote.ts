@@ -98,11 +98,11 @@ export const COMPARISON_SCOPE =
 export function comparisonScope(key: ComparisonKey | null): string {
   switch (key) {
     case "eligible":
-      return "Full history, so it describes what teams did and is not a test. Only teams that had this agent in the game are counted, because only they could make the same play.";
+      return "Full history, so it describes what teams did and is not a test. Only teams with this agent in the game count: only they could make the same play.";
     case "peer":
-      return "Full history, so it describes what teams did and is not a test. Only teams that had this agent, in the same competitions this team played in, are counted.";
+      return "Full history, so it describes what teams did and is not a test. Only teams with this agent, in the same competitions as this team, count.";
     case "league":
-      return "Full history, so it describes what teams did and is not a test. This is the broadest group: every other team on this map and side, whether or not they had this agent.";
+      return "Full history, so it describes what teams did and is not a test. This is the broadest group: every other team on this map and side, with or without this agent.";
     default:
       return "Without a comparison, we cannot say how unusual this is.";
   }
@@ -212,29 +212,29 @@ export function laterRangeLine(p: Placement): string | null {
   return r ? `95% range for the later rate: ${precisePct(r[0])} to ${precisePct(r[1])}.` : null;
 }
 
+
 /**
- * What the later games were compared with, and how that came out. The low end of the later range must be above the
- * highest comparison rate available when the setup was defined on the earlier games. Null when no later rounds exist.
+ * What the later games were compared with, and how that came out. The lower 95% bound of the later rate must be above
+ * the highest other-team rate for this setup. That rate is counted over all available games, later dates included.
+ * Null when no later rounds exist.
  */
 export function laterVerdictLine(p: Placement): string | null {
   const l = laterOf(p);
   if (!l.available) return null;
   const b = laterBenchmarkOf(p);
-  const r = laterRangeOf(p);
-  const low = r ? ` (${precisePct(r[0])})` : "";
   if (b.rate === null) {
     return l.check === "unchecked"
-      ? "No earlier comparison rate was available, so the later rate has nothing to be compared with."
-      : "The benchmark rate was not included in this data.";
+      ? "No other-team rate was available, so the later rate has nothing to be compared with."
+      : "The other-team rate was not included in this data.";
   }
-  const against = `the highest earlier benchmark, ${benchmarkPhrase(b)}`;
+  const against = `the highest other-team rate: ${benchmarkPhrase(b)}`;
   switch (l.check) {
     case "held":
-      return `The low end of the later range${low} is above ${against}.`;
+      return `The lower 95% bound of the later rate is above ${against}.`;
     case "not-held":
-      return `The low end of the later range${low} is not above ${against}.`;
+      return `The lower 95% bound of the later rate is not above ${against}.`;
     default:
-      return `Highest earlier benchmark: ${benchmarkPhrase(b)}. It could not be compared with the later range.`;
+      return `Highest other-team rate: ${benchmarkPhrase(b)}. It could not be compared with the later rate.`;
   }
 }
 
@@ -243,8 +243,8 @@ export function earlierDefinitionLine(p: Placement): string | null {
   const s = earlierSampleOf(p);
   if (!s && !laterOf(p).available) return null;
   const sample = s ? ` (${num(s.hits)} of ${num(s.rounds)} rounds in ${plural(s.games, "game")})` : "";
-  return `The later check counts the setup as defined on the earlier games${sample}, so it can differ slightly from the full-history setup above. ` +
-    "The comparison groups include other teams' rounds after those games, so this checks the setup against the data we have now, not what was known then.";
+  return `The later check defines the setup from earlier team games${sample} and counts it again in later games, so it can differ slightly from the full-history setup above. ` +
+    "The other-team rate uses all available games, including later dates: it checks the setup against today's data, not what was known then.";
 }
 
 /** The sentence that leads the first question. Counts first. */
@@ -377,7 +377,16 @@ export function chainBenchmarkLine(chain: Chain, site: string): string | null {
   const b = chain.seq.benchmark;
   if (!b || b.rate === null) return null;
   const earlier = `${num(b.hits)} of ${plural(b.rounds, "earlier planted round")}`;
-  return `Benchmark for the later games: planted rounds without this chain went to ${site} in ${earlier}${b.smoothed ? `, smoothed to ${precisePct(b.rate)}` : ` (${precisePct(b.rate)})`}.`;
+  return `Compared with: planted rounds without this chain went to ${site} in ${earlier}${b.smoothed ? `, smoothed to ${precisePct(b.rate)}` : ` (${precisePct(b.rate)})`}.`;
+}
+
+/** What the chain check is, and that it is not the 95% bound used for setups. */
+export const CHAIN_CHECK_NOTE =
+  "The chain check is a one-sided binomial test of the later planted rounds against the earlier rate without the chain. It is not the lower 95% bound used for setups.";
+
+/** A review question for the chain's own rounds: the order and spots of the casts, then where the team plants. */
+export function chainReviewQuestion(chain: Chain, site: string): string {
+  return `Are ${chain.seq.label} thrown in that order from the same spots before the team plants on ${site}? Then watch one planted round without the chain: where does the team plant?`;
 }
 
 /** The limited-evidence line for a chain, when its later rounds come from few games. */
@@ -427,21 +436,22 @@ export function scoutingNote(input: NoteInput): string {
   } else {
     const range = laterRangeOf(p);
     const b = laterBenchmarkOf(p);
-    const head = `Later check, with the setup as defined on the earlier games: it appeared in ${num(l.hits)} of ${num(l.rounds)} rounds in ${teamName}'s last ${l.games === 1 ? "game" : `${num(l.games)} games`}${range ? ` (95% range ${precisePct(range[0])} to ${precisePct(range[1])})` : ""}.`;
+    const head = `Later check: the setup is defined from earlier team games and counted again in ${teamName}'s last ${l.games === 1 ? "game" : `${num(l.games)} games`}, where it appeared in ${num(l.hits)} of ${num(l.rounds)} rounds${range ? ` (95% range ${precisePct(range[0])} to ${precisePct(range[1])})` : ""}.`;
     let verdict: string;
     if (b.rate !== null && l.check !== "unchecked") {
-      const against = `the highest earlier benchmark, ${benchmarkPhrase(b)}`;
+      const against = `the highest other-team rate: ${benchmarkPhrase(b)}`;
       verdict = l.check === "held"
-        ? ` The low end of that range is above ${against}, so it cleared the comparison again.`
-        : ` The low end of that range is not above ${against}, so it did not clear the comparison again.`;
+        ? ` The lower 95% bound is above ${against}, so it cleared the comparison again.`
+        : ` The lower 95% bound is not above ${against}, so it did not clear the comparison again.`;
     } else if (l.check === "held") {
       verdict = " It cleared the comparison again.";
     } else if (l.check === "not-held") {
       verdict = " It did not clear the comparison again.";
     } else {
-      verdict = b.rate !== null ? ` Highest earlier benchmark: ${benchmarkPhrase(b)}. We could not verify it against other teams.` : " We could not verify it against other teams.";
+      verdict = b.rate !== null ? ` Highest other-team rate: ${benchmarkPhrase(b)}. We could not verify it against other teams.` : " We could not verify it against other teams.";
     }
-    parts.push(`${head}${verdict}${l.few ? ` ${limitedLaterLine(l.games)}` : ""}`);
+    const scope = b.rate !== null ? " Other-team rates use all available games, including later dates." : "";
+    parts.push(`${head}${verdict}${scope}${l.few ? ` ${limitedLaterLine(l.games)}` : ""}`);
   }
 
   switch (p.landing) {
@@ -472,9 +482,10 @@ export function scoutingNote(input: NoteInput): string {
           : "";
         text += ` In later games, ${num(later.hits)} of ${plural(later.rounds, "planted round")} with the chain went to ${site}${bench}.`;
       }
-      text += chain.check === "held" ? " That cleared the comparison again on later games." : chain.check === "not-held" ? " That did not clear the comparison again on later games." : " Later games had too few planted rounds to check it.";
+      text += chain.check === "held" ? " That passed the chain check on later games, a one-sided binomial test that is separate from the setup's 95% bound." : chain.check === "not-held" ? " That did not pass the chain check on later games, a one-sided binomial test that is separate from the setup's 95% bound." : " Later games had too few planted rounds to run the chain check.";
       const few = chainLimitedLine(chain);
       parts.push(`${text}${few ? ` ${few}` : ""} ${CHAIN_ASSOCIATION_NOTE}`);
+      parts.push(`Chain question: ${chainReviewQuestion(chain, site)}`);
       const chainRefs = refsLine("Chain rounds", seq.roundRefs, 4);
       if (chainRefs) parts.push(chainRefs);
     } else {

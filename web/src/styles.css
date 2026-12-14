@@ -2018,6 +2018,15 @@ ul {
   outline: none;
 }
 
+/* The view takes focus after a link or a button changes it; the ring sits inside so it is not clipped. */
+.view-panel:focus {
+  outline: none;
+}
+
+.view-panel:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Replay link that could not be opened */
 .replay-link-box {
   max-width: 640px;

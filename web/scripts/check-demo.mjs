@@ -60,6 +60,23 @@ try {
     await button("Copy scouting note").waitFor();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await check("brief", true);
+    const briefUrl = page.url();
+    const checkPanelFocus = async () => {
+      await page.locator("#view-panel:focus").waitFor();
+    };
+    const leadReplay = page.locator(".start-here .round-pick").first();
+    const box = await leadReplay.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= height, "Lead replay outside viewport at " + width);
+    await leadReplay.click();
+    const castMarker = page.getByText(/^Scouted cast \(/).first();
+    await castMarker.waitFor();
+    await checkPanelFocus();
+    const castLabel = await castMarker.innerText();
+    await page.reload();
+    await castMarker.waitFor();
+    assert.equal(await castMarker.innerText(), castLabel);
+    await page.goto(briefUrl);
+    await button("Copy scouting note").waitFor();
     await button("View supporting rounds").click();
     const lists = page.locator(".round-lists").first();
     const setup = lists.locator(".round-review").filter({ hasText: "Rounds with this setup" });
@@ -75,7 +92,14 @@ try {
       await target.getByRole("button", { name: "Show fewer rounds" }).click();
       assert.equal(await target.locator("li").count(), before);
     }
-    await button("Hide supporting rounds").click();
+    await chain.locator(".round-pick").first().click();
+    await page.locator(".replay-tab-body").waitFor();
+    await checkPanelFocus();
+    const chainQuery = new URL(page.url()).searchParams;
+    for (const key of ["agent", "ability", "cast"]) assert.equal(chainQuery.has(key), false);
+    assert.equal(await castMarker.count(), 0);
+    await page.goto(briefUrl);
+    await button("Copy scouting note").waitFor();
     await page.evaluate(() => { window.denyCopy = true; });
     await button("Copy scouting note").click();
     const fallback = page.getByRole("textbox", { name: "Scouting note text" });
@@ -98,6 +122,8 @@ try {
     await guide.click();
     await button("Open Before site hits").click();
     await page.locator(".research-bar").waitFor();
+    await checkPanelFocus();
+    await page.getByRole("region", { name: "Research results" }).waitFor();
     await page.goto(base + "?tab=window");
     await page.locator(".research-bar").waitFor();
     await check("research");
@@ -108,6 +134,7 @@ try {
     await check("unavailable replay");
     await page.getByRole("button", { name: /Open the synthetic example/ }).click();
     await page.locator(".replay-tab-body").waitFor();
+    await checkPanelFocus();
     assert.equal(new URL(page.url()).searchParams.get("round"), "3");
     assert.deepEqual(errors, []);
     await page.close();

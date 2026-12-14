@@ -52,7 +52,7 @@ describe("round sets", () => {
       expect(sets[1].refs).toBe(chainRefs);
     }
     const failed = roundSets(placement(), chainFor({ validated: false }))[1];
-    expect(failed.intro).toContain("did not clear the comparison again");
+    expect(failed.intro).toContain("did not pass the chain check");
     const held = roundSets(placement(), chainFor({ validated: true }))[1];
     expect(held.intro).not.toContain("did not clear");
   });

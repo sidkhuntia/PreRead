@@ -482,6 +482,28 @@ ol.finding-list {
   max-width: 360px;
 }
 
+/* In a finding card the first replay sits right under the title, so it is the first thing to reach on any screen. */
+.finding > .start-here {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 0;
+  padding: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.finding > .start-here h4 {
+  grid-column: 1 / -1;
+}
+
+.finding > .start-here .round-pick {
+  max-width: none;
+  width: 100%;
+}
+
 .review-question {
   margin: 0;
   font-size: 14px;
@@ -885,6 +907,14 @@ ol.finding-list {
 }
 
 @media (max-width: 600px) {
+  .finding > .start-here {
+    padding: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brief-lede {
+    font-size: 14px;
+    line-height: 20px;
+  }
   .brief-head h2 {
     font-size: 22px;
     line-height: 26px;

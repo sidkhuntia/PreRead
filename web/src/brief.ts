@@ -240,15 +240,15 @@ export function chainSentence(chain: Chain, site: string): string {
   return lead + team;
 }
 
-/** What the later games showed for the chain: the backend verdict plus the support behind it. */
+/** What the later games showed for the chain: the backend's chain check (a binomial test) plus the support behind it. */
 export function chainLaterSentence(chain: Chain, site: string): string {
   const l = chain.seq.later;
   const counts = l && l.rounds > 0 ? ` ${l.hits} of ${plural(l.rounds, "planted round")} with the chain over ${plural(l.games, "later game")} went to ${site}.` : "";
   switch (chain.check) {
     case "held":
-      return `Cleared the comparison again on later games.${counts}`;
+      return `Passed the chain check on later games.${counts}`;
     case "not-held":
-      return `Did not clear the comparison again on later games.${counts}`;
+      return `Did not pass the chain check on later games.${counts}`;
     default:
       return l && l.rounds > 0 ? `Too few later rounds to check.${counts}` : "Could not check: no later planted round had this chain.";
   }
@@ -324,11 +324,11 @@ export function summariseAudit(items: Placement[], rows: AuditRow[], side: "Atta
   const n = (k: number, one: string, many: string) => (k === 1 ? one : many);
   let headline: string;
   if (chainsHeld > 0) {
-    headline = `In past rounds, ${plural(chainsHeld, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual for this team, and that cleared the comparison again on later games.`;
+    headline = `In past rounds, ${plural(chainsHeld, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual for this team, and that passed the chain check on later games.`;
   } else if (chainsUnchecked > 0) {
     headline = `In past rounds, ${plural(chainsUnchecked, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual, but later games had too few rounds to check ${n(chainsUnchecked, "it", "them")}.`;
   } else if (chainsNotHeld > 0) {
-    headline = `${plural(chainsNotHeld, "chain of casts", "chains of casts")} looked linked to a site in earlier games, but ${n(chainsNotHeld, "it", "none")} did not clear the comparison again on later games.`;
+    headline = `${plural(chainsNotHeld, "chain of casts", "chains of casts")} looked linked to a site in earlier games, but ${n(chainsNotHeld, "it", "none")} did not pass the chain check on later games.`;
   } else if (repeatHeld > 0 && side === "Defense") {
     headline = `${plural(repeatHeld, "setup")} repeat${repeatHeld === 1 ? "s" : ""} and cleared the comparison again on later games. Chains that lead to a site are only checked for attacks.`;
   } else if (repeatHeld > 0) {

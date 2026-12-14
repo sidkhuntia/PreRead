@@ -11,6 +11,8 @@ The branch `preview/focus-plan` implements the [focus plan](FOCUS_PLAN.md) for s
 
 The preview now separates setup rounds from planted chain rounds. Verify each list independently, including chains that failed the later check. The local API and synthetic preview can show the benchmark behind each verdict. The judge snapshot retains its approved fields, so missing benchmark details must remain explicitly unavailable.
 
+Synthetic acceptance covers the 66 authored rounds, the first replay action, restored setup links and keyboard focus. Opponent comparison pools and auxiliary scoreboard figures (assists, average damage and headshot percentage) remain illustrative. The demo checks two selected chains without running candidate discovery or multiple-testing correction. Use the local pipeline for real validation.
+
 ## 0.4 Approved focus plan
 
 **14 December 2026.** Follow the [complete working plan](FOCUS_PLAN.md) for remaining submission work. It supersedes conflicting scope, claims, judging guidance and demo instructions below. Older sections are historical. Section 0.3 records the existing build. Approval does not mean these changes have shipped.
@@ -257,7 +259,7 @@ Rules: the first 20 seconds must contain the problem and the user; no jargon; ju
 
 | Judging criterion | How PreRead addresses it |
 |---|---|
-| 1 Technological Implementation (and tie-breaker) | All five JetBrains tools with committed evidence; tests; reproducible pipeline; held-out validation |
+| 1 Technological Implementation (and tie-breaker) | [Documented Junie work and PyCharm use](AI_WORKFLOW.md), automated tests, reproducible pipeline and held-out validation |
 | 2 Design | Coach-first flow; badges; one-page limits; polish time reserved |
 | 3 Potential Impact | One user (Cloud9 GC staff), one problem (VOD hours); Mirror |
 | 4 Quality of the Idea | "Rehearsed vs popular" and "what is new", with honest tells; not a report generator or chatbot |

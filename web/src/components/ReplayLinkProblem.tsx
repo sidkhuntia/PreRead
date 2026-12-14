@@ -15,11 +15,13 @@ export function ReplayLinkProblem({
   example,
   loadingExample,
   onLeave,
+  leaveLabel = "Back to the Brief",
 }: {
   reason: string;
   example: ReplayRoute | null;
   loadingExample: boolean;
   onLeave: () => void;
+  leaveLabel?: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -43,7 +45,7 @@ export function ReplayLinkProblem({
             <span className="quiet">{loadingExample ? "Loading the match list..." : "No matches are available to open instead."}</span>
           )}
           <button type="button" className="btn-link" onClick={onLeave}>
-            Back to the Brief
+            {leaveLabel}
           </button>
         </div>
       </div>

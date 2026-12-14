@@ -185,12 +185,12 @@ function AuditCard({
         </div>
       </div>
 
+      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
+
       <FindingStory p={p} teamName={teamName} lead={n === 1} mirror />
 
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under setup {chainRank}.</p>}
-
-      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
 
       <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
 

@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-14 (preview round consistency)
+
+- Derive setup and chain references, scores, plants and replay events from 66 synthetic rounds. Check both cited and uncited rounds against replay events.
+- Put a replay next to each finding, distinguish the two validation rules and clarify the scope of opponent filters.
+- Preserve the cast marker on reopened setup links, omit ambiguous chain highlights and move keyboard focus to the destination view.
+
 ## 2026-12-14 (preview evidence and navigation)
 
 - Show the later check's benchmark separately from the full-history comparison and keep the new details out of the judge export.

@@ -179,7 +179,7 @@ describe("audit summary", () => {
     expect(s.chainsHeld).toBe(1);
     expect(s.chainsNotHeld).toBe(1);
     expect(s.hidden).toBe(1);
-    expect(s.headline).toContain("cleared the comparison again on later games");
+    expect(s.headline).toContain("passed the chain check on later games");
     const defense = demoPlacementsFor("demo", "defense");
     const d = summariseAudit(defense, auditRows(defense), "Defense");
     expect(d.chains).toBe(0);
@@ -190,7 +190,7 @@ describe("audit summary", () => {
 
   it("says when a chain failed or could not be checked, never that it held", () => {
     const failed = [demoOpponentPlacements[1]];
-    expect(summariseAudit(failed, auditRows(failed)).headline).toContain("did not clear the comparison again on later games");
+    expect(summariseAudit(failed, auditRows(failed)).headline).toContain("did not pass the chain check on later games");
     const unchecked = [placement({ sequence: seq({ validated: null, later: null }) })];
     const s = summariseAudit(unchecked, auditRows(unchecked));
     expect(s.chainsHeld).toBe(0);
@@ -227,14 +227,14 @@ describe("copy", () => {
     expect(text).toContain("After Dark Cover then Toxic Screen");
     expect(text).toContain("planted on Site B in 10 of 12 planted rounds with this chain (83%)");
     expect(text).toContain("plants on Site B 40% of the time");
-    expect(chainLaterSentence(chain, "Site B")).toBe("Cleared the comparison again on later games. 5 of 6 planted rounds with the chain over 1 later game went to Site B.");
+    expect(chainLaterSentence(chain, "Site B")).toBe("Passed the chain check on later games. 5 of 6 planted rounds with the chain over 1 later game went to Site B.");
     expect(text).not.toMatch(/predict|will |going to|expect/i);
     expect(chainSentence(chainOf(placement({ sequence: seq({ teamRate: null }) }))!, "Site B")).not.toContain("plants on");
   });
 
   it("separates not held from not checked", () => {
     const failed = chainOf(demoOpponentPlacements[1])!;
-    expect(chainLaterSentence(failed, "Site B")).toContain("Did not clear the comparison again on later games.");
+    expect(chainLaterSentence(failed, "Site B")).toContain("Did not pass the chain check on later games.");
     const thin = chainOf(placement({ sequence: seq({ validated: null, later: { hits: 1, rounds: 2, games: 1 } }) }))!;
     expect(chainLaterSentence(thin, "Site B")).toBe("Too few later rounds to check. 1 of 2 planted rounds with the chain over 1 later game went to Site B.");
     const none = chainOf(placement({ sequence: seq({ validated: null, later: null }) }))!;

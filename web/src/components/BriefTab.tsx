@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
-import { gamesIn, placeOf, rankFindings, siteName, type Finding, type Located } from "../brief";
+import { placeOf, rankFindings, siteName, type Finding, type Located } from "../brief";
 import { NO_DESTINATION_NOTE, isSynthetic, scoutingNote } from "../briefNote";
 import type { RoundRef, Placement } from "../data";
 import type { MapMeta } from "../maps";
@@ -53,7 +53,6 @@ export function BriefTab({
   const pins: BriefPin[] = findings.map((f, i) => ({
     id: f.placement.id, n: i + 1, x: f.placement.x, y: f.placement.y, agent: f.placement.agent, aim: f.placement.aim, label: f.placement.label,
   }));
-  const games = useMemo(() => gamesIn(items.flatMap((p) => p.roundRefs)), [items]);
   const sideWord = side.toLowerCase();
   const synth = isSynthetic(teamName, synthetic);
   const needsDestinationNote = side === "Attack" && findings.some((f) => !f.chain && f.chainElsewhere === null);
@@ -66,7 +65,7 @@ export function BriefTab({
         </h2>
         <p className="brief-lede">
           {findings.length > 0
-            ? `${findings.length === 1 ? "One habit stands" : `${findings.length} habits stand`} out against other teams on the same map and side, across the available competitions and seasons${games ? `, with examples in ${games} ${games === 1 ? "game" : "games"}` : ""}. Each one shows how often it happened, how other teams compare and whether it happened again.`
+            ? "Compared with other teams on this map and side across the available competitions and seasons."
             : `No ${sideWord} habit on ${cap(map)} is clear enough to prepare for yet.`}
         </p>
         {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
@@ -185,12 +184,12 @@ function FindingCard({
         </div>
       </div>
 
+      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
+
       <FindingStory p={p} teamName={teamName} lead={n === 1} />
 
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under finding {chainRank}.</p>}
-
-      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
 
       <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
 
