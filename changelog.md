@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-14 (focus plan proposed)
+- Added `docs/FOCUS_PLAN.md`, a proposal waiting for the owner's go: keep PreRead on one question, run one analyst session, trim the main flow to Brief, rounds, Audit and Mirror so the judges' build needs no replay, show both verdicts on every Brief habit, count the games left out and why, and lead the pitch with the Mirror. Pistol and economy splits are deferred.
+- It records what the two public League of Legends repos `Iznardo/grid-minion` and `Iznardo/gridExtractor` do, what is worth borrowing, and a second opinion from Codex (GPT-6.3 Astra) with our response to each point. No code changed.
+
 ## 2026-12-13 (judges' build deployed on Workers KV, R2 dropped)
 - Owner instruction: use Workers KV and deploy. Recorded the superseding narrow exception in `AGENTS.md` and `designs.decisions.md` before any upload: one private KV namespace instead of an R2 bucket, aggregates only, free plan only.
 - Replaced R2 range reads with KV chunks: `kv-layout.js` and `kv-pack.mjs` cut the pack into 256 KiB chunks under immutable keys with a per-chunk SHA-256 manifest and a single `active` pointer written last. The Worker verifies the manifest, index and every chunk it reads and answers 503 on anything missing or wrong. Replaced `mock-r2.mjs` with `mock-kv.mjs`; added staging, chunk-spanning, integrity and activation tests (28 Worker tests plus 32 Python tests pass).
