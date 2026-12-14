@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query
 from preread.config import cache_dir, data_dir
 from preread.interpret import MapInterpret, analyse_map, team_view
 from preread.radar import radar
+from preread.service import patterns as patterns_mod
 from preread.service.geometry import MapShape, build_shape
 from preread.service.names import canonical_agents, display_name
 from preread.service.replay import ReplayUnavailableError, load_round_replay
@@ -242,6 +243,37 @@ def series_events() -> pd.DataFrame:
         return pd.DataFrame(columns=["series_id", "event", "start"])
     df = pd.read_csv(path, dtype=str)
     return df.rename(columns={"scheduled_start": "start"})[["series_id", "event", "start"]]
+
+
+@lru_cache(maxsize=32)
+def _patterns_prepared(map_name: str, side: str) -> patterns_mod.Prepared:
+    casts, rounds = tables()
+    return patterns_mod.prepare(casts, rounds, series_events(), map_name, side)
+
+
+@lru_cache(maxsize=16)
+def _patterns_options(map_name: str) -> tuple[tuple[dict, ...], tuple[str, ...]]:
+    _, rounds = tables()
+    teams_, events_ = patterns_mod.options(rounds, series_events(), team_meta(), map_name)
+    return tuple(teams_), tuple(events_)
+
+
+@lru_cache(maxsize=512)
+def _patterns_cached(map_name: str, side: str, team: str | None, event: str | None) -> tuple:
+    return tuple(patterns_mod.build(_patterns_prepared(map_name, side), team, event))
+
+
+@app.get("/api/patterns")
+def patterns_endpoint(map: str, side: str = Query("attack", pattern="^(attack|defense)$"),
+                      team: str | None = None, event: str | None = None) -> dict:
+    """Ability usage on a map and side: share of side rounds with a cast, against other teams.
+
+    Team and event are exact strings (team id, event name). Without a team the baseline is the
+    whole league on the map side; with one it is the other teams in the same event scope.
+    """
+    teams_, events_ = _patterns_options(map)
+    return {"teams": list(teams_), "events": list(events_),
+            "rows": list(_patterns_cached(map, side, team or None, event or None))}
 
 
 @app.get("/api/windows")

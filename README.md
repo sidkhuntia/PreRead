@@ -4,6 +4,8 @@
 
 PreRead is a scouting tool for VALORANT Game Changers staff, built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It reads match data and answers two questions an analyst has before a match: what does this team keep repeating, and what are we giving away ourselves. Every number shows its counts, a comparison with other teams and the rounds behind it. When the evidence is thin, it says so instead of showing a pattern.
 
+Open **Guide** for direct links to each available view. On the local match service, choose **Scout opponent** then **Patterns** to start with a map and side. Team and tournament event are optional. Patterns counts recorded ability use at any position once per round. The Brief and All placements look for repeated positions and aim. Use `VITE_REAL_ONLY=1` when building or running the local frontend to disable synthetic fallback while keeping replays enabled.
+
 The default screen is the Brief: up to three habits for a team, map and side, each with its counts, a range, the comparison with other teams and a short list of rounds to watch. In Mirror mode the same data becomes the Audit: for each setup, two separate verdicts, "do you repeat it" and "does it show the site".
 
 Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). Submission text: [docs/DEVPOST.md](docs/DEVPOST.md). Video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md). AI and tooling: [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md) and [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).

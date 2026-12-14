@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-15 (desktop navigation and Patterns)
+
+- Added Patterns to local scouting with optional team and tournament event filters, counts, comparison bars and replay examples. Added a real-only local build setting that keeps replays available without demo fallback.
+- Removed the Explore label. Guide opens each page directly. Before site hits remains on the tab bar. The desktop layout uses the available width and tooltip placement follows the viewport.
+- Changed the Brief action to Watch a round. Removed the preview note and copy action from the planned workflow. Clarified setup timing, percentage points, uncertainty, split labels and replay markers.
+
 ## 2026-12-15 (visual Brief)
 
 - Select a numbered setup on the map or in the list to compare round frequency and open a matching round. More rounds and evidence expand on demand. The judge build opens match stats.

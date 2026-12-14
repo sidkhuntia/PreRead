@@ -6,7 +6,7 @@
 
 A coach preparing for a match has hours of recordings. A play that keeps showing up might be something almost every team does. It might also be something this team stopped doing. Which clips deserve a closer look?
 
-PreRead looks for a team doing the same thing from the same place, compares it with other teams, and checks whether it happened again in later games. The coach gets a short list, the rounds behind it and a note they can take into preparation.
+PreRead looks for a team doing the same thing from the same place, compares it with other teams, and checks whether it happened again in later games. The coach gets a short list and the rounds behind it.
 
 **The decision we help with is what to review first.** A useful result can also be a reason to leave a weak claim out of the report. Whether this saves time or changes coaching decisions still needs testing.
 
@@ -23,7 +23,7 @@ Use one picture of the map. Mark where the player stood and the direction they a
 | What did Cloud9 keep doing? | Aimed the wall from the same spot in the same direction in 42 of 76 attacking rounds across 7 games. | That is more than half their rounds. |
 | Does everyone do that? | Other teams playing Viper on this map and side did it in 149 of 3,201 rounds, about 5%. | Even teams with the same ability rarely used it this way. |
 | Did it happen again? | In the last 2 of those 7 games, it happened in 10 of 20 rounds. | It was still worth reviewing. Two games are limited evidence. |
-| What should we do? | Open the matching rounds and copy a note for the coach. | Review the setup before deciding whether it matters. The wall alone does not tell us where the attack will finish. |
+| What should we do? | Watch an example and check the matching rounds. | Review the setup before deciding whether it matters. The wall alone does not tell us where the attack will finish. |
 
 These are [the recorded Lotus results](gates/lotus_case.md), pending the checks in section 4. The last 20 rounds are part of the 76. Never add them together. If the checks change a number, update every surface before recording.
 
@@ -40,7 +40,7 @@ Then switch to an opponent and show the same questions in the Brief, the short l
 | Private judge site with match statistics and no replay frames | Make every primary action work without replay. |
 | Public demo with invented matches and replay | Keep it clearly labelled and use it for usability sessions. |
 | Research on where attacks finish, changes between competitions and where abilities land | Keep useful detail available without asking judges to learn every research feature. |
-| Written case study and video draft | Verify the figures, add a copyable note, replace stale screenshots and record the simpler story. |
+| Written case study and video draft | Verify the figures, replace stale screenshots and record the simpler story. |
 
 ## 4. Work in order
 
@@ -73,29 +73,25 @@ The current [scout service](../src/preread/service/scout.py) finds displayed set
 - Lead each finding with frequency, comparison and later evidence. Say “10 of 20 rounds in the last 2 games” before showing technical labels. Explain why the comparison uses teams able to make the same play.
 - Show games and rounds used, earlier and later game counts when known, and links to supporting rounds. Keep all three comparison groups in the evidence panel. Flag the small same-competition sample of 0 in 33. It does not prove nobody else does this. Keep low-frequency feed and aim-only limitations visible where relevant.
 - Use backend verdicts. Distinguish “cleared the comparison again”, “did not clear it again” and “could not check”. A setup can appear again without clearing the comparison. Missing earlier matches do not necessarily mean there were no later games.
-- Remove the two “Before site hits” links from the Brief and move that view from the main tabs to Guide > Research results. Preserve old `?tab=window` links. Keep Split changes under Explore and the six supported landing badges in context.
+- Keep Before site hits and Split changes on the tab bar. Guide links directly to each available page. Preserve earlier `?tab=window` links.
 - On the judge site, use “Match stats” and remove replay controls everywhere, including round lists. Keep the public synthetic replay. Make empty results useful by explaining what is missing and how to change the selection.
 
 **Where did the attack end?** Do not put a second verdict on every finding. For attacks without sequence evidence, explain once that no link to a particular plant site was established. A plant site is where the attacking team placed the objective. Where a sequence exists, explain whether it held, failed the later check or lacked enough evidence. Use shared wording in Brief and Audit, including when multiple setups share a sequence. Omit this question on defence.
 
 The recorded study found 11 candidate sequences and too few later examples to check any of them. Zero were tested and rejected. Cloud9's seven Lotus games fall outside that study's eight-game minimum. Neither result proves that a setup gives nothing away.
 
-### D. Give the coach something usable
+### D. Open the evidence directly
 
-Add **Copy scouting note** beside **View supporting rounds** in both views. Generate plain text from the same displayed evidence, without an AI service or external sharing. Include team, map, side, setup, comparison, later evidence and limits. Example pending verification:
+The owner removed the scouting note and clipboard action on 15 December. Use **Watch a round** to open a matching setup example, with individual round choices under **Review setup rounds**. Use match stats on the judge site.
 
-> Cloud9 GC, Lotus, attack. Review Viper's repeated wall setup from the same position and aim. It appeared in 42 of 76 rounds across 7 games. Other teams playing Viper used it in 149 of 3,201 rounds. It appeared in 10 of 20 rounds in Cloud9's last 2 games. The data shows aim only. No link to a particular attack destination was established.
-
-Use aggregate text only. Exclude identifiers, coordinates, round lists, credentials and private links. Keep evidence links inside the app. Copy only on an explicit click. Provide selectable text if clipboard access fails and accessible confirmation on success. Test missing comparisons, unchecked findings, defence and synthetic labelling. Never turn a missing value into zero.
-
-**Done when** a judge can find the example, inspect its rounds, take away an accurate note and repeat the process for an opponent without a narrated walkthrough.
+Patterns is a local view for comparing recorded ability use across teams and events. It counts distinct rounds with an ability anywhere on a map side. Use All placements to investigate a particular team's repeated position and aim.
 
 ### E. Verify the submission and tell one story
 
-- Test the actual journey on a synthetic judge build, including direct entry, reload, mode changes, evidence, rounds, copy fallback, empty states and older links. Check keyboard access, visible focus, contrast and layout at 1280x800, 1440x900 and 390x844. Follow the repository's Material 3 and frontend design rules.
+- Test the actual journey on a synthetic judge build, including direct entry, reload, mode changes, evidence, rounds, empty states and older links. Check keyboard access, visible focus, contrast and layout at 1280x800, 1440x900 and 390x844. Follow the repository's Material 3 and frontend design rules.
 - Check requests made by that journey against the export. [Deployment smoke tests](../deploy/option-b/smoke.mjs) verify requests and authentication. They cannot prove a person can complete the screen flow.
 - Refresh all four screenshots and README embeds with verified aggregates and real round lists collapsed. Update [methodology](METHODOLOGY.md), [Devpost](DEVPOST.md), [video script](VIDEO_SCRIPT.md), deployment instructions and the case study together. Replace obsolete claims outside clearly labelled history.
-- Keep the video under three minutes. Open with the Cloud9 question, explain the wall visually, compare teams, check later games, copy the note, then show opponent scouting. Explain one limitation. Include feedback only with consent. Keep any synthetic cut clearly labelled.
+- Keep the video under three minutes. Open with the Cloud9 question, explain the wall visually, compare teams, check later games, open a round, then show opponent scouting. Explain one limitation. Include feedback only with consent. Keep any synthetic cut clearly labelled.
 - Record actual JetBrains and AI use in [AI workflow](AI_WORKFLOW.md). Make the technical evidence easy to inspect without requiring the audience to learn statistical terminology.
 
 ## 5. What each judging criterion gets
@@ -104,7 +100,7 @@ Use aggregate text only. Exclude identifiers, coordinates, round lists, credenti
 |---|---|
 | Technical implementation | One traceable result, fair comparisons, tests for missing data and later-game independence, documented tool use. |
 | Design | A first visit that makes sense without game knowledge, with evidence available on demand. |
-| Potential impact | A usable coaching note and observed task results if available. No invented time savings. |
+| Potential impact | A reviewable example and observed task results if available. No invented time savings. |
 | Quality of idea | Show why a common play or a disappearing habit deserves less attention. |
 | Presentation | One Cloud9 example from question to action, with the limits explained. |
 

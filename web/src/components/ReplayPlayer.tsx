@@ -265,7 +265,7 @@ export function ReplayPlayer({
         <div className="replay-badges">
           <LimitBadge
             label="Event-keyframe interpolation"
-            tip="GRID updates player positions on round events rather than a 128-tick server clock. Paths between events are linearly interpolated."
+            tip="Between recorded positions, players move along straight lines in this replay. Their exact paths may differ."
           />
           {replay.lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
           {replay.synthetic && <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />}
@@ -291,7 +291,7 @@ export function ReplayPlayer({
                   <span className="legend-dot" style={{ background: "#2CC8E8" }} /> Defense
                 </span>
                 <span className="legend-item">
-                  <span className="legend-ring" style={{ borderColor: "#F2B544" }} /> Scouted cast / Spike
+                  <span className="legend-ring" style={{ borderColor: "#F2B544" }} /> Scouted cast or spike
                 </span>
               </>
             }
@@ -378,7 +378,7 @@ export function ReplayPlayer({
                       ? "tick-kill"
                       : ev.type === "plant" || ev.type === "explode"
                         ? "tick-spike"
-                        : ev.type === "defuse_complete" || ev.type === "defuse_start"
+                        : ev.type === "defuse_complete" || ev.type === "defuse_start" || ev.type === "defuse_stop"
                           ? "tick-defuse"
                           : "tick-cast";
                   return <span key={`${ev.type}-${ev.tMs}-${i}`} className={`scrubber-tick ${cls}`} style={{ left: pctFor(ev.tMs) }} />;
@@ -400,6 +400,13 @@ export function ReplayPlayer({
                 <span>{formatReplayClock(minMs)}</span>
                 {minMs < 0 && <span>0:00 Live</span>}
                 <span>{formatReplayClock(maxMs)}</span>
+              </div>
+              <div className="replay-tick-legend" role="note" aria-label="Timeline tick colours">
+                <span className="legend-item"><span className="legend-dot" style={{ background: "var(--accent-intel)" }} /> Ability cast</span>
+                <span className="legend-item"><span className="legend-dot" style={{ background: "var(--signal-bad)" }} /> Kill</span>
+                <span className="legend-item"><span className="legend-dot" style={{ background: "var(--signal-warn)" }} /> Spike plant or detonation</span>
+                <span className="legend-item"><span className="legend-dot" style={{ background: "var(--signal-new)" }} /> Defuse start, stop or finish</span>
+                {highlightedCastRef && <span className="legend-item">Tallest gold tick = your selected cast</span>}
               </div>
             </div>
           </div>

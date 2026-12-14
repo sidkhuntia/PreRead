@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { forceDemo, isJudge, replaysAvailable } from "../api";
 import { BADGE_TIPS } from "./InfoTip";
 
 /** Compact visual reading ribbon shown above the workspace; dismissible so returning coaches stay fast. */
@@ -7,16 +8,17 @@ export function QuickCueStrip({
   onDismiss,
   onOpenGuide,
 }: {
-  tab: "scout" | "window" | "radar" | "replay";
+  tab: "scout" | "window" | "radar" | "replay" | "patterns";
   onDismiss: () => void;
   onOpenGuide: () => void;
 }) {
+  if (tab === "replay" && !replaysAvailable()) return null;
   const cues =
     tab === "scout"
       ? [
           { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
-          { glyph: "bar", text: "+pp = gap vs league baseline" },
-          { glyph: "tip", text: "Click any round chip under Rounds to watch to open its 2D replay" },
+          { glyph: "bar", text: "40% vs 25% is a gap of 15 percentage points (pp)" },
+          { glyph: "tip", text: "Select a round to review it" },
         ]
       : tab === "window"
         ? [
@@ -26,11 +28,17 @@ export function QuickCueStrip({
           ]
         : tab === "replay"
           ? [
-              { glyph: "pin", text: "Red = Attack, cyan = Defense, gold = scouted cast / spike" },
-              { glyph: "bar", text: "Scrubber ticks mark casts, kills, plants, and defuses" },
-              { glyph: "tip", text: "Space plays/pauses; Left/Right seeks 2s; click players to focus" },
+              { glyph: "pin", text: "Red = Attack, cyan = Defense, gold ring = scouted cast or spike" },
+              { glyph: "bar", text: "Ticks: cyan cast, red kill, gold plant or detonation, green defuse" },
+              { glyph: "tip", text: "Space pauses or plays. Arrow keys move 2s. Select a player to focus." },
             ]
-          : [
+          : tab === "patterns"
+            ? [
+                { glyph: "pin", text: "Same map and side, compared across teams and events" },
+                { glyph: "bar", text: "Choose a team or event to compare rates" },
+                { glyph: "tip", text: "Select a round number to watch the cast" },
+              ]
+            : [
               { glyph: "new", text: "Solid green = new setup in current split" },
               { glyph: "drop", text: "Dashed red = dropped since reference split" },
               { glyph: "tip", text: "Click status counters to filter map and list" },
@@ -105,7 +113,11 @@ function CueGlyph({ kind }: { kind: string }) {
   );
 }
 
-export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function VisualGuideModal({ open, onClose, onNavigate }: {
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (view: "brief" | "scout" | "patterns" | "window" | "radar" | "replay" | "mirror") => void;
+}) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -123,12 +135,88 @@ export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: ()
         <div className="modal-head">
           <div>
             <h2 id="guide-title">How to read PreRead</h2>
-            <p className="modal-sub">Pre-match utility scouting built for fast VOD prep.</p>
+            <p className="modal-sub">Choose a page below to open it directly.</p>
           </div>
           <button type="button" className="btn-ghost" onClick={onClose}>
             Close
           </button>
         </div>
+
+        <div className="guide-badges">
+          <h3>Where to look</h3>
+          <dl className="guide-dl">
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("brief")}>Brief</button></dt>
+              <dd>Start here. What to prepare for, one setup at a time, with the rounds to watch.</dd>
+            </div>
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("scout")}>All placements</button></dt>
+              <dd>Every repeated lineup for the team, ranked against the league.</dd>
+            </div>
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("window")}>Before site hits</button></dt>
+              <dd>Casts that showed up 10 to 20 seconds before past site hits on this map.</dd>
+            </div>
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("radar")}>Split changes</button></dt>
+              <dd>Setups added or dropped between two tournament events (splits).</dd>
+            </div>
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("replay")}>{replaysAvailable() ? "Replay and stats" : "Games and scoreboards"}</button></dt>
+              <dd>{replaysAvailable() ? "Open a match and pick a round for the 2D replay." : "Open a match to review its scoreboard and rounds."}</dd>
+            </div>
+            {!isJudge() && !forceDemo() && <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("patterns")}>Patterns</button></dt>
+              <dd>One map and side compared across teams and events, to see what is common and what is rare.</dd>
+            </div>}
+            <div>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("mirror")}>Audit Cloud9</button></dt>
+              <dd>Use the Audit Cloud9 switch at the top to see the same scout sheet an opponent would build on Cloud9.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="guide-badges">
+          <h3>Reading the numbers</h3>
+          <dl className="guide-dl">
+            <div>
+              <dt>pp (percentage points)</dt>
+              <dd>The plain gap between two shares. If a team uses a setup in 40% of rounds and the league in 25%, that is +15 pp. It is not 15% more.</dd>
+            </div>
+            <div>
+              <dt>Plausible range (Wilson)</dt>
+              <dd>
+                The thin bracket on a bar. With few rounds the true rate could be higher or lower than shown, and this is the
+                95% Wilson interval. A wider range means a less precise estimate.
+              </dd>
+            </div>
+            <div>
+              <dt>Setup timing</dt>
+              <dd>Pre-round means most matching casts came before the barriers dropped. Ties count as live.</dd>
+            </div>
+            <div>
+              <dt>Splits</dt>
+              <dd>A split is one tournament event, named as in the match data and ordered by first match date. Game counts are for the chosen map.</dd>
+            </div>
+          </dl>
+        </div>
+
+        {replaysAvailable() && <div className="guide-badges">
+          <h3>Replay colours and timeline</h3>
+          <dl className="guide-dl">
+            <div>
+              <dt>Players</dt>
+              <dd>Red is Attack, cyan is Defense. A gold ring marks the scouted cast or the spike.</dd>
+            </div>
+            <div>
+              <dt>Timeline ticks</dt>
+              <dd>
+                Cyan is an ability cast, red a kill, gold a spike plant or detonation, green a defuse start, stop or finish.
+                The tallest gold tick is the scouted cast you opened. Damage is not ticked.
+              </dd>
+            </div>
+          </dl>
+        </div>}
 
         <div className="guide-grid">
           <div className="guide-block">
@@ -176,9 +264,9 @@ export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: ()
                 <text x="82" y="42" textAnchor="middle" fontSize="8" fill="#FF6B6B">Dropped</text>
               </svg>
             </div>
-            <h3>Change Radar and Mirror</h3>
+            <h3>Split changes and Audit Cloud9</h3>
             <p>
-              Compares two tournament splits to surface brand-new or abandoned setups. Switch to Mirror on Cloud9 to view
+              Compares two tournament splits to surface brand-new or abandoned setups. Switch to Audit Cloud9 to view
               the exact same scout sheet an opponent sees about Cloud9.
             </p>
           </div>

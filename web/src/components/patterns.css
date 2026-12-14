@@ -1,0 +1,29 @@
+.patterns header p, .patterns small, .pattern-rate span { color: var(--text-secondary); }
+.patterns h2 { font: 700 26px/32px var(--font-display); }
+.pattern-filters, .replay-tick-legend, .patterns tbody th div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.pattern-filters { align-items: end; }
+.pattern-filters select { max-width: 32vw; }
+.pattern-filters input {
+  height: 40px;
+  padding: 0 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: 6px;
+}
+.patterns table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.patterns th, .patterns td { padding: 16px; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+.patterns thead { background: var(--bg-elevated); }
+.patterns tbody tr:hover { background: var(--bg-surface); }
+.patterns small { display: block; font-size: 13px; font-weight: 400; }
+.patterns td button { padding: 8px; }
+.pattern-rate { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.pattern-rate > div { width: 100%; background: var(--bg-hover); border-radius: 4px; overflow: hidden; }
+.pattern-rate > div span { display: block; height: 8px; background: var(--accent-intel); }
+.pattern-other .pattern-rate > div span { background: var(--text-muted); }
+.replay-tick-legend { padding-top: 8px; font-size: 13px; color: var(--text-secondary); gap: 8px 16px; }

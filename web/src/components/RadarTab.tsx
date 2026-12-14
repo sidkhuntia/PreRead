@@ -12,6 +12,10 @@ import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
 type ChangeFilter = "all" | "new" | "dropped" | "more" | "less";
 
+function gamesLabel(n: number): string {
+  return `${n} ${n === 1 ? "game" : "games"}`;
+}
+
 const STATUS_META: Record<Exclude<RadarItem["status"], "kept">, { label: string; color: string; short: string; empty: string }> = {
   new: { label: "New this window", color: "#2ED598", short: "New", empty: "Nothing new." },
   dropped: { label: "Dropped since reference", color: "#FF6B6B", short: "Dropped", empty: "Nothing dropped." },
@@ -130,7 +134,7 @@ export function RadarTab({
   if (wins.length < 2) {
     return (
       <p className="empty-state">
-        This team needs games in at least two tournament splits on this map to compare windows.
+        This team needs games in at least two tournament splits on this map to compare splits. A split is one tournament event, as named in the match data.
       </p>
     );
   }
@@ -158,7 +162,7 @@ export function RadarTab({
           <select value={ref} onChange={(e) => setRef(e.target.value)}>
             {wins.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.id} ({w.games} games)
+                {w.id} ({gamesLabel(w.games)})
               </option>
             ))}
           </select>
@@ -169,18 +173,23 @@ export function RadarTab({
           <select value={cur} onChange={(e) => setCur(e.target.value)}>
             {wins.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.id} ({w.games} games)
+                {w.id} ({gamesLabel(w.games)})
               </option>
             ))}
           </select>
         </label>
+        <InfoTip
+          align="left"
+          label="What is a split?"
+          tip="Each split is one tournament event, named as in the match data and listed oldest first. Game counts are for this map only."
+        />
         {data && (
           <div className="window-sample">
             <span>
-              Ref: <strong>{data.reference.rounds}</strong> rounds ({data.reference.games}g)
+              Ref: <strong>{data.reference.rounds}</strong> rounds ({gamesLabel(data.reference.games)})
             </span>
             <span>
-              Current: <strong>{data.current.rounds}</strong> rounds ({data.current.games}g)
+              Current: <strong>{data.current.rounds}</strong> rounds ({gamesLabel(data.current.games)})
             </span>
           </div>
         )}
@@ -210,7 +219,7 @@ export function RadarTab({
           ))}
           <span className="kept-summary">
             {kept} unchanged
-            <InfoTip align="right" tip="Rehearsed placements that appeared in both windows with overlapping confidence intervals." />
+            <InfoTip align="right" tip="Rehearsed placements that appeared in both splits with overlapping plausible ranges (the Wilson range, see the guide)." />
           </span>
         </section>
       )}
@@ -218,7 +227,7 @@ export function RadarTab({
       {data?.tooThin && (
         <div className="notice-banner tone-warn">
           <div>
-            <strong>Window too thin:</strong> under 40 rounds or under 3 games in at least one window. Treat every row as a lead to verify on VOD.
+            <strong>Window too thin:</strong> under 40 rounds or under 3 games in at least one split. Treat every row as a lead to verify on VOD.
             {data.reason ? ` ${data.reason}` : ""}
           </div>
         </div>
@@ -424,20 +433,20 @@ function RadarDetail({
       <p className="coach-sentence">
         {status === "new" && "Rehearsed in the current split, with zero matching casts from this spot and aim in the reference split."}
         {status === "dropped" && "Rehearsed in the reference split, but not cast from this spot and aim once in the current split."}
-        {status === "more" && "Used in a clearly larger share of rounds now (non-overlapping confidence intervals)."}
-        {status === "less" && "Used in a clearly smaller share of rounds now (non-overlapping confidence intervals)."}
+        {status === "more" && "Used in a clearly larger share of rounds now (their plausible ranges do not overlap)."}
+        {status === "less" && "Used in a clearly smaller share of rounds now (their plausible ranges do not overlap)."}
       </p>
 
       <dl className="metric-grid">
         <div className="metric-box">
           <dt>Reference split</dt>
           <dd>{item.ref.rounds}/{item.ref.teamRounds}</dd>
-          <span className="metric-sub">{item.ref.casts} casts · {item.ref.games} games</span>
+          <span className="metric-sub">{item.ref.casts} {item.ref.casts === 1 ? "cast" : "casts"} · {gamesLabel(item.ref.games)}</span>
         </div>
         <div className="metric-box">
           <dt>Current split</dt>
           <dd>{item.cur.rounds}/{item.cur.teamRounds}</dd>
-          <span className="metric-sub">{item.cur.casts} casts · {item.cur.games} games</span>
+          <span className="metric-sub">{item.cur.casts} {item.cur.casts === 1 ? "cast" : "casts"} · {gamesLabel(item.cur.games)}</span>
         </div>
         {ray && (
           <div className="metric-box">

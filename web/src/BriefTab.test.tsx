@@ -18,9 +18,9 @@ describe("visual Brief", () => {
     const html = render([sample]);
     expect(html).toContain("7 of 12 rounds");
     expect(html).toContain("Other teams with this agent");
-    expect(html).toContain("of 80 rounds");
+    expect(html).toContain("across 80 rounds");
     expect(html).toContain("12.5%");
-    expect(html).toContain("Watch round");
+    expect(html).toContain("Watch a round");
     expect(html).not.toContain("<details open");
   });
 

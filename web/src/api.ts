@@ -107,7 +107,9 @@ export function fromApi(a: ApiPlacement): Placement {
  *   It wins over VITE_DEMO so a mixed-up build can never show invented numbers to judges.
  */
 export const isJudge = (): boolean => import.meta.env.VITE_JUDGE === "1";
-export const forceDemo = (): boolean => !isJudge() && import.meta.env.VITE_DEMO === "1";
+// A local data session keeps replays enabled but must never substitute demo matches.
+const realOnly = (): boolean => isJudge() || import.meta.env.VITE_REAL_ONLY === "1";
+export const forceDemo = (): boolean => !realOnly() && import.meta.env.VITE_DEMO === "1";
 /** The judges' snapshot has scoreboards and round results but no replay frames, so nothing may link to or request one. */
 export const replaysAvailable = (): boolean => !isJudge();
 
@@ -130,6 +132,7 @@ export class SnapshotError extends Error {
 }
 
 function snapshotMessage(what: string, failure: SnapshotFailure, status: number | null): string {
+  if (!isJudge() && realOnly()) return `${what} could not be loaded from the local match service. No demo data was substituted.`;
   switch (failure) {
     case "missing":
       return `${what}: no snapshot was exported for this selection (HTTP ${status ?? 404}). Nothing is generated or substituted in the judges' build.`;
@@ -174,7 +177,7 @@ async function fetchSnapshot<T>(url: string, what: string): Promise<T> {
 
 /** Best-effort JSON for the local and demo builds; judge builds throw instead of returning null. */
 async function getJson<T>(url: string, what = "Data"): Promise<T | null> {
-  if (isJudge()) return fetchSnapshot<T>(url, what);
+  if (realOnly()) return fetchSnapshot<T>(url, what);
   if (forceDemo()) return null;
   try {
     const r = await fetch(url);
@@ -200,12 +203,12 @@ export async function loadPlacements(team: string, map: string, side: "attack" |
   const body = await getJson<{ placements: ApiPlacement[] }>(url, "Placements");
   if (body) {
     if (!Array.isArray(body.placements)) {
-      if (isJudge()) throw new SnapshotError("Placements", url, "invalid");
+      if (realOnly()) throw new SnapshotError("Placements", url, "invalid");
     } else {
       try {
         return { placements: body.placements.map(fromApi), synthetic: false };
       } catch {
-        if (isJudge()) throw new SnapshotError("Placements", url, "invalid");
+        if (realOnly()) throw new SnapshotError("Placements", url, "invalid");
       }
     }
   }
@@ -267,7 +270,7 @@ export async function loadGameDetail(gameId: string): Promise<{
   synthetic: boolean;
 }> {
   const url = `/api/games/${encodeURIComponent(gameId)}`;
-  if (isJudge() && isDemoId(gameId)) throw new SnapshotError("Game scoreboard", url, "demo-id");
+  if (realOnly() && isDemoId(gameId)) throw new SnapshotError("Game scoreboard", url, "demo-id");
   if (forceDemo() || isDemoId(gameId)) {
     return { detail: demoGameDetailFor(gameId), synthetic: true };
   }
@@ -291,13 +294,13 @@ export async function loadReplay(
   const url = `/api/replay/${encodeURIComponent(seriesId)}/${encodeURIComponent(gameId)}/${encodeURIComponent(String(roundNo))}`;
   const what = "2D replay";
   const demo = () => ({ replay: getDemoReplay(roundNo, gameId), synthetic: true });
-  if (isJudge() && (isDemoId(seriesId) || isDemoId(gameId))) throw new SnapshotError(what, url, "demo-id");
+  if (realOnly() && (isDemoId(seriesId) || isDemoId(gameId))) throw new SnapshotError(what, url, "demo-id");
   if (forceDemo() || isDemoId(seriesId) || isDemoId(gameId)) return demo();
   let res: Response;
   try {
     res = await fetch(url);
   } catch {
-    if (isJudge()) throw new SnapshotError(what, url, "network");
+    if (realOnly()) throw new SnapshotError(what, url, "network");
     return demo();
   }
   if (res.ok) {
@@ -308,10 +311,10 @@ export async function loadReplay(
       body = null;
     }
     if (body && Array.isArray(body.frames) && Array.isArray(body.players)) {
-      if (body.synthetic === true && isJudge()) throw new SnapshotError(what, url, "synthetic", res.status);
+      if (body.synthetic === true && realOnly()) throw new SnapshotError(what, url, "synthetic", res.status);
       return { replay: body, synthetic: false };
     }
-    if (isJudge()) throw new SnapshotError(what, url, "invalid", res.status);
+    if (realOnly()) throw new SnapshotError(what, url, "invalid", res.status);
     return demo();
   }
   if (res.status === 404) {
@@ -330,7 +333,7 @@ export async function loadReplay(
     }
     return { replay: null, synthetic: false, unavailableCode: code, unavailableMessage: message };
   }
-  if (isJudge()) {
+  if (realOnly()) {
     const failure = res.status === 401 || res.status === 403 ? "auth" : res.status >= 500 ? "server" : "invalid";
     throw new SnapshotError(what, url, failure, res.status);
   }

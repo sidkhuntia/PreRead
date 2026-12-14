@@ -88,7 +88,7 @@ ul {
 .app {
   min-height: 100vh;
   width: 100%;
-  max-width: 1520px;
+  max-width: none;
   display: flex;
   flex-direction: column;
   margin: 0 auto;
@@ -1908,16 +1908,18 @@ ul {
 }
 
 .tip-bubble {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  z-index: 40;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
   width: max-content;
-  max-width: min(280px, 78vw);
+  max-width: min(280px, calc(100vw - 16px));
   padding: 8px 10px;
   border-radius: 6px;
   background: #090d12;
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
+  font-family: var(--font-body);
   font-size: 13px;
   line-height: 18px;
   font-weight: 400;
@@ -1926,33 +1928,18 @@ ul {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(3px);
-  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+  transition: opacity 140ms ease, visibility 140ms ease;
 }
 
-.tip-center .tip-bubble {
-  left: 50%;
-  transform: translate(-50%, 3px);
-}
-
-.tip-left .tip-bubble {
-  left: 0;
-}
-
-.tip-right .tip-bubble {
-  right: 0;
-}
-
-.tip-wrap:hover .tip-bubble,
-.tip-wrap:focus-within .tip-bubble {
+.tip-bubble.is-open {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
 }
 
-.tip-center:hover .tip-bubble,
-.tip-center:focus-within .tip-bubble {
-  transform: translate(-50%, 0);
+@media (prefers-reduced-motion: reduce) {
+  .tip-bubble {
+    transition: none;
+  }
 }
 
 /* Visual guide modal */
@@ -2138,7 +2125,7 @@ ul {
 }
 
 .replay-team-pill.side-attack strong {
-  color: var(--accent);
+  color: var(--signal-bad);
 }
 
 .replay-team-pill.side-defense strong {
@@ -2362,7 +2349,7 @@ ul {
 }
 
 .scrubber-tick.tick-kill {
-  background: var(--accent);
+  background: var(--signal-bad);
 }
 
 .scrubber-tick.tick-spike {
@@ -2431,7 +2418,7 @@ ul {
 }
 
 .roster-box.side-attack .roster-heading {
-  color: var(--accent);
+  color: var(--signal-bad);
 }
 
 .roster-box.side-defense .roster-heading {

@@ -109,3 +109,6 @@
   .setup-panel { gap: 8px; }
   .setup-list button { padding: 8px; grid-template-columns: 16px auto 1fr auto; }
 }
+
+/* Keep the square map and replay action together on wide desktop displays. */
+.setup-board .map-svg { max-height: max(480px, 68vh); }

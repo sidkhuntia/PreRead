@@ -2,6 +2,12 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | Desktop navigation and map-wide comparisons
+
+Explore looked clickable but only grouped tabs. Use direct tabs and a linked page guide, including Before site hits. Let the desktop layout use the full viewport and render help above clipping panels. A stable example from the selected setup is easier to revisit than a random round. The owner removed note generation from the review workflow.
+
+Use Patterns for aggregate ability use, leaving the Brief scoped to one team. Keep team and event optional. Count a side round once per ability regardless of cast count or location. Include rounds without the agent so the result reflects team composition as well as use. A team compares with other teams in scope. An event across teams compares with all events on the map side. With no filters, show the league once. No new snapshot or public data access is authorised.
+
 ## 2026-12-15 | One setup at a time in the Brief
 
 Players found the stacked reports difficult to scan. Pair the tactical map with a compact list and one selected setup. Use the same 0 to 100 percent scale for both bars and the strictest available comparison used for ranking. Keep counts visible and show the full evidence on request.

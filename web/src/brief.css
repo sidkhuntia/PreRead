@@ -76,7 +76,6 @@
 /* Brief and audit layout */
 .brief {
   width: 100%;
-  max-width: 1320px;
   margin: 0 auto;
   gap: 24px;
 }

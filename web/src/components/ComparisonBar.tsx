@@ -48,7 +48,7 @@ export function ComparisonBar({
         {showDelta && (
           <InfoTip
             align="right"
-            tip={`Percentage-point difference between ${lowerFirst(primaryLabel)} (${pct(primaryRate)}) and ${lowerFirst(baselineLabel)} (${pct(baselineRate)}). Larger positive gaps highlight habits unique to this team.`}
+            tip="Percentage points (pp) measure the gap between two rates. For example, 40% minus 25% is 15 pp. We calculate the gap before rounding."
           >
             <span className={`delta-pill ${deltaClass}`}>
               {formatGapPp(primaryRate, baselineRate)}
@@ -110,12 +110,12 @@ export function ComparisonBar({
         <div className="ci-caption">
           <span className="ci-swatch" aria-hidden="true" />
           <span>
-            Range bracket: {pct(primaryInterval[0])} to {pct(primaryInterval[1])}
+            Plausible range: {pct(primaryInterval[0])} to {pct(primaryInterval[1])}
           </span>
           <InfoTip
             align="left"
-            label="What is the range bracket?"
-            tip="A 95% Wilson interval showing the plausible true rate given how many rounds we observed. More games make the bracket narrower."
+            label="What is the plausible range?"
+            tip="The bracket shows the 95% Wilson confidence interval for this rate. A wider bracket means more uncertainty. Rounds from the same game can be similar, so treat this as a rough guide."
           />
         </div>
       )}

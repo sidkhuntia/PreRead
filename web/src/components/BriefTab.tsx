@@ -163,11 +163,11 @@ function SetupDetail({ finding, teamName, siteLabel, onOpenRound, onSeeAll }: {
       </div>
       <Frequency label={teamName} rate={finding.rate} count={`${p.teamHits} of ${p.teamTrials} rounds`} />
       <Frequency label={base.label} rate={finding.baseline}
-        count={base.rounds === null ? "" : `of ${base.rounds.toLocaleString("en-US")} rounds`} />
+        count={base.rounds === null ? "" : `across ${base.rounds.toLocaleString("en-US")} rounds`} />
       {first ? (
         <button type="button" className="setup-watch" onClick={() => onOpenRound(p, first)}>
           {replaysAvailable() && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1l11 7-11 7z" /></svg>}
-          {replaysAvailable() ? `Watch round ${first.round}` : "Open match stats"}
+          {replaysAvailable() ? "Watch a round" : "Open match stats"}
         </button>
       ) : <p>No linked rounds for this setup.</p>}
       {p.roundRefs.length > 0 && (

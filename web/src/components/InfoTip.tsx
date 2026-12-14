@@ -1,17 +1,120 @@
-import { useId, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+
+type TipAlign = "left" | "center" | "right";
+
+const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const TIP_GAP = 8;
+const VIEWPORT_MARGIN = 8;
+
+interface TipPosition {
+  top: number;
+  left: number;
+}
+
+/**
+ * Shared tooltip behaviour. The bubble is rendered in a portal on document.body with fixed
+ * positioning, so ancestors with overflow clipping (map panels, replay stages) cannot cut it off.
+ * It is always in the DOM so aria-describedby resolves; visibility is toggled by state.
+ */
+function useTip(align: TipAlign) {
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const bubbleRef = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<TipPosition>({ top: 0, left: 0 });
+
+  const place = useCallback(() => {
+    const wrap = wrapRef.current;
+    const bubble = bubbleRef.current;
+    if (!wrap || !bubble) return;
+    const anchor = wrap.getBoundingClientRect();
+    const tip = bubble.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+
+    let left =
+      align === "left" ? anchor.left : align === "right" ? anchor.right - tip.width : anchor.left + anchor.width / 2 - tip.width / 2;
+    left = Math.max(VIEWPORT_MARGIN, Math.min(left, vw - tip.width - VIEWPORT_MARGIN));
+
+    let top = anchor.top - tip.height - TIP_GAP;
+    if (top < VIEWPORT_MARGIN) top = anchor.bottom + TIP_GAP;
+    top = Math.max(VIEWPORT_MARGIN, Math.min(top, window.innerHeight - tip.height - VIEWPORT_MARGIN));
+    setPos({ top, left });
+  }, [align]);
+
+  useBrowserLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, place]);
+
+  const handlers = {
+    onMouseEnter: () => setOpen(true),
+    onMouseLeave: () => setOpen(false),
+    onFocus: () => setOpen(true),
+    onBlur: () => setOpen(false),
+  };
+  const style: CSSProperties = { top: pos.top, left: pos.left };
+  return { wrapRef, bubbleRef, open, handlers, style };
+}
+
+function TipBubble({
+  id,
+  open,
+  style,
+  bubbleRef,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  style: CSSProperties;
+  bubbleRef: RefObject<HTMLSpanElement>;
+  children: ReactNode;
+}) {
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <span role="tooltip" id={id} ref={bubbleRef} className={`tip-bubble${open ? " is-open" : ""}`} style={style}>
+      {children}
+    </span>,
+    document.body,
+  );
+}
 
 export interface InfoTipProps {
   tip: string;
   children?: ReactNode;
-  align?: "left" | "center" | "right";
+  align?: TipAlign;
   label?: string;
 }
 
 /** Hover and keyboard-focusable tooltip without cluttering the base layout with prose. */
 export function InfoTip({ tip, children, align = "center", label = "More info" }: InfoTipProps) {
   const id = useId();
+  const { wrapRef, bubbleRef, open, handlers, style } = useTip(align);
   return (
-    <span className={`tip-wrap tip-${align}`}>
+    <span className="tip-wrap" ref={wrapRef} {...handlers}>
       {children ? (
         <span className="tip-trigger" tabIndex={0} aria-describedby={id}>
           {children}
@@ -21,9 +124,9 @@ export function InfoTip({ tip, children, align = "center", label = "More info" }
           ?
         </button>
       )}
-      <span role="tooltip" id={id} className="tip-bubble">
+      <TipBubble id={id} open={open} style={style} bubbleRef={bubbleRef}>
         {tip}
-      </span>
+      </TipBubble>
     </span>
   );
 }
@@ -39,15 +142,16 @@ export interface LimitBadgeProps {
 /** Data-honesty badge required by docs/PLAN.md section 5, with a plain-language hover explanation. */
 export function LimitBadge({ label, tip, tone = "neutral" }: LimitBadgeProps) {
   const id = useId();
+  const { wrapRef, bubbleRef, open, handlers, style } = useTip("left");
   return (
-    <span className="tip-wrap tip-left">
+    <span className="tip-wrap" ref={wrapRef} {...handlers}>
       <span className={`limit-badge tone-${tone}`} tabIndex={0} aria-describedby={id}>
         <span className="limit-dot" aria-hidden="true" />
         <span>{label}</span>
       </span>
-      <span role="tooltip" id={id} className="tip-bubble">
+      <TipBubble id={id} open={open} style={style} bubbleRef={bubbleRef}>
         {tip}
-      </span>
+      </TipBubble>
     </span>
   );
 }
