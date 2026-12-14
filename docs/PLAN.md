@@ -1,9 +1,17 @@
-# PreRead - Build Plan (DRAFT v0.2, 11 Dec 2026)
+# PreRead | Build plan
 
-*What their utility gives away, before the execute.*
+*Which team habits are worth reviewing?*
 Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadline **Tue 12 Jan 2027, 11:00 PST**.
 
 **Legend.** **[V]** = verified by me this session against a primary source. **[B]** = taken from the brief, not re-checked by me. **[A]** = assumption, to be confirmed. **[P]** = my proposal.
+
+## 0.4 Approved focus plan
+
+**14 December 2026.** Follow the [complete working plan](FOCUS_PLAN.md) for remaining submission work. It supersedes conflicting scope, claims, judging guidance and demo instructions below. Older sections are historical. Section 0.3 records the existing build. Approval does not mean these changes have shipped.
+
+Help a coach decide which habits deserve review. Open the judge demonstration with “If Cloud9 were scouting Cloud9, what would stand out?” Explain the wall, compare it with other teams, check later games and give the coach a copyable note. Show the same workflow for opponents.
+
+Check the method and missing data before finalising figures. Keep site claims conditional, coverage verifiable and the judge flow usable without replay. Test comprehension with a non-player and usefulness with an analyst separately. Defer expanded exports and new analysis features. Only claim tools actually used.
 
 ## 0.1 Update after the gates (10 Dec 2026)
 

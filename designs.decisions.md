@@ -96,3 +96,14 @@ Append new decisions at the top. Format: date, decision, reason.
 - **pnpm only.** `package-lock.json` removed, CI and README use `pnpm-lock.yaml`. Reason: the Dockerfile already used pnpm and two lockfiles drift.
 - **No fabricated JetBrains evidence.** A request to add invented PyCharm entries to `.idea` was declined. Reason: organisers said they verify the declared use, and AGENTS.md says to claim only what happened. Real evidence stays: Junie trailers and plan, committed `.idea`. The owner adds real PyCharm evidence (screenshots, run configurations) from actual use.
 - **README no longer claims WebStorm.** Reason: `docs/AI_WORKFLOW.md` had no evidence for it.
+
+## 2026-12-14 | Approved submission direction
+
+- Open the judge link in Cloud9 Mirror and explain one wall visually. A non-player needs a concrete example before learning the controls.
+- Make frequency, comparison and later evidence the main questions. No site sequence in Gate 5 had enough later evidence to test, so reserve detailed site verdicts for actual candidates.
+- Audit placement definitions and missing observations before finalising claims. Full-history selection and missing ability records can affect interpretation.
+- Keep the judge journey usable without replay and move the short-window research to the Guide. Judges can inspect the supported evidence without dead ends.
+- Offer a deterministic, aggregate-only scouting note. A coach can use the result in an existing report without another service.
+- Test non-player comprehension separately from analyst usefulness. These answer different product questions.
+- Show verified coverage now and defer the exclusion ledger, export expansion and smaller round splits. Unattributable games and small samples could give misleading precision.
+- Evaluate official scouting and private practice separately. Rights and customer needs differ, and isolation must precede any private imports.

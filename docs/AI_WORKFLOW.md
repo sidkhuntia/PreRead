@@ -4,6 +4,10 @@ See also the one-page summary in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
 
+## 14 December 2026 | Focus plan review
+
+Codex reviewed the proposal against the committed gate reports, Lotus case, scout service, ingestion and Brief ranking code. It flagged the difference between full-history selection and earlier-game checks, and a possible missing-data denominator issue. It revised the plan after owner approval. This was a code and documentation review. It did not access the GRID feed or cache, rerun the study or conduct user sessions.
+
 ## What happened, from git history (9 to 13 December 2026)
 
 | Date | Commit | Work | Tool |

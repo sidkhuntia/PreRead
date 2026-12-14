@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-14 (focus plan approved)
+
+- Rewrote the submission plan around a Cloud9 example understandable without VALORANT knowledge. Added evidence checks, a copyable note, separate comprehension and analyst tests, and release criteria. Deferred the exclusion ledger and routine site verdicts. Documentation only.
+
 ## 2026-12-14 (focus plan proposed)
 - Added `docs/FOCUS_PLAN.md`, a proposal waiting for the owner's go: keep PreRead on one question, run one analyst session, trim the main flow to Brief, rounds, Audit and Mirror so the judges' build needs no replay, show both verdicts on every Brief habit, count the games left out and why, and lead the pitch with the Mirror. Pistol and economy splits are deferred.
 - It records what the two public League of Legends repos `Iznardo/grid-minion` and `Iznardo/gridExtractor` do, what is worth borrowing, and a second opinion from Codex (GPT-6.3 Astra) with our response to each point. No code changed.
