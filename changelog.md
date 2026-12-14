@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-15 (placement game counts)
+
+- All placements spells out game counts. Hover over the green dots to see why the display stops at three.
+
 ## 2026-12-15 (desktop navigation and Patterns)
 
 - Added Patterns to local scouting with optional team and tournament event filters, counts, comparison bars and replay examples. Added a real-only local build setting that keeps replays available without demo fallback.

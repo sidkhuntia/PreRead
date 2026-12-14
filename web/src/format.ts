@@ -1,5 +1,9 @@
 import type { Placement, Reliability } from "./data";
 
+export function gamesLabel(n: number): string {
+  return `${n} ${n === 1 ? "game" : "games"}`;
+}
+
 export function reliability(games: number): Reliability {
   if (games >= 3) return "reliable";
   if (games === 2) return "early signal";

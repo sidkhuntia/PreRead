@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
 import { aimRayEndpoint } from "../aim";
 import { loadRadar, loadWindows, type Radar, type RadarItem, type WindowCount, type WindowOpt } from "../api";
-import { pct } from "../format";
+import { gamesLabel, pct } from "../format";
 import { nearestCallout, resolvePoint, type MapMeta } from "../maps";
 import { AbilityChip, AgentPortrait, RolePill } from "./AgentAvatar";
 import { ComparisonBar } from "./ComparisonBar";
@@ -11,10 +11,6 @@ import { BADGE_TIPS, InfoTip, LimitBadge } from "./InfoTip";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./MapView";
 
 type ChangeFilter = "all" | "new" | "dropped" | "more" | "less";
-
-function gamesLabel(n: number): string {
-  return `${n} ${n === 1 ? "game" : "games"}`;
-}
 
 const STATUS_META: Record<Exclude<RadarItem["status"], "kept">, { label: string; color: string; short: string; empty: string }> = {
   new: { label: "New this window", color: "#2ED598", short: "New", empty: "Nothing new." },

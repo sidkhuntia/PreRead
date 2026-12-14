@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoPlacements } from "./data";
-import { reliability, sentence } from "./format";
+import { gamesLabel, reliability, sentence } from "./format";
 
 describe("format", () => {
   it("grades reliability by games", () => {
@@ -14,4 +14,9 @@ describe("format", () => {
     expect(s).toContain("Used in 12 of 30 rounds");
     expect(s).not.toContain(String.fromCharCode(8212));
   });
+});
+
+it("spells out the game count in placement and split labels", () => {
+  expect(gamesLabel(1)).toBe("1 game");
+  expect(gamesLabel(7)).toBe("7 games");
 });

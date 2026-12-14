@@ -2,6 +2,10 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | Placement sample size
+
+Use “7 games” so readers can distinguish games from rounds and casts without learning shorthand. Explain that the dots count distinct games containing the setup and stop at three. The exact count stays visible.
+
 ## 2026-12-15 | Desktop navigation and map-wide comparisons
 
 Explore looked clickable but only grouped tabs. Use direct tabs and a linked page guide, including Before site hits. Let the desktop layout use the full viewport and render help above clipping panels. A stable example from the selected setup is easier to revisit than a random round. The owner removed note generation from the review workflow.

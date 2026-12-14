@@ -32,7 +32,7 @@ import { QuickCueStrip, VisualGuideModal } from "./components/VisualGuide";
 import type { Located } from "./brief";
 import { type Placement, type RoundRef } from "./data";
 import { DEMO_GAME_ID, DEMO_SERIES_ID } from "./demoReplay";
-import { pct, reliability, sentence } from "./format";
+import { gamesLabel, pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
 import { computeSeekForCast, type ReplayTarget } from "./replay";
 import { pickLeagueYear } from "./selection";
@@ -863,7 +863,6 @@ export default function App() {
                   const isHovered = p.id === hoveredId;
                   const rate = p.teamTrials ? p.teamHits / p.teamTrials : null;
                   const pp = rate !== null && p.leagueRate !== null ? gapPp(rate, p.leagueRate) : null;
-                  const rel = reliability(p.games);
                   return (
                     <li key={p.id}>
                       <button
@@ -881,14 +880,14 @@ export default function App() {
                             <AbilityChip catalog={catalog} agentName={p.agent} abilityName={p.ability} interactive={false} />
                           </span>
                           <span className="row-meta">
-                            <span className="rel-pips" aria-hidden="true" title={`${rel} (${p.games} games)`}>
-                              <span className="pip on" />
+                            <span className="rel-pips" aria-hidden="true" title="One dot per game with this setup. Three dots mean three or more games.">
+                              <span className={`pip ${p.games >= 1 ? "on" : ""}`} />
                               <span className={`pip ${p.games >= 2 ? "on" : ""}`} />
                               <span className={`pip ${p.games >= 3 ? "on" : ""}`} />
                             </span>
                             <span>
                               {p.callout ? `${p.callout} · ` : ""}
-                              {p.casts} casts · {p.games}g
+                              {p.casts} casts · {gamesLabel(p.games)}
                             </span>
                             {p.buyPhase && <span className="mini-tag">Buy</span>}
                             {!p.distinctive && <span className="mini-tag muted">Common</span>}
