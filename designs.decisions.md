@@ -164,3 +164,8 @@ The arrow marks aim only. Leave plant destinations out of the map highlight beca
 
 - Where both branches redesigned the Brief, the preview's finding list (story rows, round sets, scouting note, map explainer) wins, because the owner asked for that branch to go to production. The map-first setup board from `main` (`setup.css`, `SetupDetail`) is no longer used by the Brief. Reason: one Brief, and the preview is the reviewed one. `main`'s Patterns tab, filters, navigation, ability-use comparison, aim arrow and keyboard pin navigation are kept. Recorded as a DECISION note so the owner can reverse it.
 - Patterns is hidden in the synthetic demo and the judges' build (`patternsAvailable`), and a link to it falls back to the Brief there.
+
+
+## 2026-12-15 | Keep both demos navigable with the same controls
+
+Pool approved game and team counts in the judge browser to support arbitrary selections without exporting every combination. Link to a matching scoreboard because the counts identify a game without identifying a particular cast. Keep replay playback exclusive to builds with replay data. Restore accessible tab hints and keep Audit focused on reviewing rounds without a clipboard action.

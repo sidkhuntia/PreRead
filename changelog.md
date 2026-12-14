@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-15 (Production demo parity)
+
+- Restored tab hints for mouse and keyboard, removed the remaining Audit copy action and labelled direct synthetic Patterns links.
+- Judges can combine teams, events and games in Patterns and open a matching scoreboard. The password gate still excludes replay data. Pattern searches and replay highlights now use separate URL fields.
+
 ## 2026-12-15 (Patterns in the judges' build)
 
 - The judges' snapshot now carries Patterns: for each selected map and side, all teams or one selected team, as counts per ability against the other teams. Event and game choices, the game list and example rounds are not in the snapshot, so the judges' Patterns page offers a single team selector and no replay links. The Worker answers any other combination with `not_in_snapshot`.

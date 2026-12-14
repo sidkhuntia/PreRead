@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { forceDemo, isJudge } from "../api";
+import { judgePatterns, type GameCounts } from "../judgePatterns";
+import { forceDemo, isJudge, loadGameDetail } from "../api";
 import { demoPatterns } from "../demoPatterns";
 import type { AgentCatalog } from "../agents";
 import { computeSeekForCast, type ReplayTarget } from "../replay";
@@ -17,6 +18,7 @@ export interface Pattern {
   otherRounds: number;
   teamCount: number;
   refs: Example[];
+  exampleGame?: string;
 }
 export interface PatternResults {
   teams: { id: string; name: string }[];
@@ -29,29 +31,21 @@ export interface GameChoice { id: string; name: string; teams: string[]; event: 
 export interface PatternFilters { teams: string[]; events: string[]; games: string[]; search: string }
 export const emptyFilters: PatternFilters = { teams: [], events: [], games: [], search: "" };
 
-/**
- * The judges' snapshot holds Patterns for all teams or one team on a map and side. Event and game choices have no
- * precomputed answer, so they are dropped here rather than sent as requests that can only fail.
- */
-function snapshotScope(filters: PatternFilters): PatternFilters {
-  return isJudge() ? { ...filters, teams: filters.teams.slice(0, 1), events: [], games: [] } : filters;
-}
-
 export function readFilters(params: URLSearchParams): PatternFilters {
-  return snapshotScope({ teams: params.getAll("patternTeam"), events: params.getAll("event"),
-    games: params.getAll("patternGame"), search: params.get("ability") ?? "" });
+  return { teams: params.getAll("patternTeam"), events: params.getAll("event"),
+    games: params.getAll("patternGame"), search: params.get("patternSearch") ?? (params.get("tab") === "replay" ? "" : params.get("ability") ?? "") };
 }
 
 export function writeFilters(params: URLSearchParams, filters: PatternFilters) {
   filters.teams.forEach(id => params.append("patternTeam", id));
   filters.events.forEach(name => params.append("event", name));
   filters.games.forEach(id => params.append("patternGame", id));
-  if (filters.search) params.set("ability", filters.search);
+  if (filters.search) params.set("patternSearch", filters.search);
 }
 
 export function patternQuery(map: string, side: string, filters: PatternFilters) {
   const params = new URLSearchParams({ map, side });
-  filters = snapshotScope(filters);
+  if (isJudge()) return "/api/patterns?" + params;
   filters.teams.forEach(id => params.append("team", id));
   filters.events.forEach(name => params.append("event", name));
   filters.games.forEach(id => params.append("game_id", id));
@@ -84,7 +78,7 @@ export function patternReplay(row: Pattern, ref: Example): ReplayTarget {
 }
 
 export function usePatterns(map: string, side: string, filters: PatternFilters, enabled: boolean) {
-  const [result, setResult] = useState<{ map: string; url: string; data: PatternResults } | null>(null);
+  const [result, setResult] = useState<{ map: string; url: string; data: PatternResults & { buckets?: GameCounts[] } } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const url = patternQuery(map, side, filters);
@@ -96,16 +90,22 @@ export function usePatterns(map: string, side: string, filters: PatternFilters, 
     setError(false);
     fetch(url, { signal: controller.signal }).then(async (r) => {
       if (!r.ok) throw new Error();
-      const data: PatternResults = await r.json();
-      // The snapshot leaves out the event and game lists, which its build has no filters for.
-      const full: PatternResults = { ...data, events: data.events ?? [], games: data.games ?? [] };
-      if (![full.rows, full.teams, full.events, full.games].every(Array.isArray)) throw new Error();
-      if (!controller.signal.aborted) setResult({ map, url, data: full });
+      const data = await r.json();
+      if (!Array.isArray(data?.teams) || !Array.isArray(data.rows) || data.synthetic ||
+          (isJudge() ? !Array.isArray(data.buckets) : !Array.isArray(data.events) || !Array.isArray(data.games))) {
+        throw new Error("Incomplete Patterns response");
+      }
+      if (!controller.signal.aborted) setResult({ map, url, data });
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [map, url, attempt, enabled, demo]);
 
+  const pooled = useMemo(() => {
+    if (!isJudge() || !result?.data.buckets || result.map !== map) return null;
+    return judgePatterns({ teams: result.data.teams, buckets: result.data.buckets }, filters);
+  }, [map, result, filters]);
   if (demoData) return { data: demoData, options: demoData, error: false, retry: () => undefined };
+  if (pooled) return { data: result?.url === url ? pooled : null, options: pooled, error, retry: () => setAttempt(n => n + 1) };
   const data = result?.url === url ? result.data : null;
   const options = result?.map === map ? result.data : undefined;
   return { data, options, error, retry: () => setAttempt(n => n + 1) };
@@ -119,22 +119,6 @@ export function PatternControls({ filters, options, onChange }: {
     const valid = new Set(matchingGames(games, next).map(g => g.id));
     onChange({ ...next, games: next.games.filter(id => valid.has(id)) });
   };
-  if (isJudge()) {
-    return (
-      <>
-        <label className="filter-field"><span>Team</span>
-          <select value={filters.teams[0] ?? ""} onChange={e => onChange({ ...filters, teams: e.target.value ? [e.target.value] : [] })}>
-            <option value="">All teams</option>
-            {(options?.teams ?? []).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-        <label className="filter-field pattern-search"><span>Agent or ability</span>
-          <input type="search" value={filters.search} onChange={e => onChange({ ...filters, search: e.target.value })} placeholder="Search abilities" />
-        </label>
-        <button type="button" className="btn-link" onClick={() => onChange(emptyFilters)}>Clear filters</button>
-      </>
-    );
-  }
   return (
     <>
       <MultiFilter label="Teams" options={options?.teams ?? []} value={filters.teams}
@@ -167,7 +151,7 @@ export function PatternsTab({ catalog, filters, results, onWatch }: {
         <p>We combine the selected rounds and count each ability once per round. The total includes rounds without that agent.</p>
         {filters.games.length > 0 && <p>The comparison includes all games {team ? "for other teams in the selected events" : "across all events"} on this map and side.</p>}
         {forceDemo() ? <small>Synthetic example data: two invented teams, three games. Not from GRID.</small> : <small>Some abilities are missing from the feed.</small>}
-        {judge && <p>This version compares all teams, or one team, on the map and side you choose. Filtering by event or single game needs the full local version.</p>}
+        {judge && <p>Judging sample only. Open a scoreboard to inspect a game where the ability appeared.</p>}
       </header>
       {error ? <p role="alert">{judge ? "Patterns could not be loaded." : "Patterns need the local match service."} <button className="btn-link" onClick={retry}>Retry</button></p>
         : !rows ? <p role="status">Counting rounds...</p>
@@ -175,7 +159,7 @@ export function PatternsTab({ catalog, filters, results, onWatch }: {
         : <table>
           <thead><tr><th>Ability</th><th>{compare ? "Selected rounds" : "All teams across all events"}</th>
             {compare && <th>{team ? (filters.events.length ? "Other teams in these events" : "All other teams") : "All teams across all events"}</th>}
-            {filters.teams.length !== 1 && <th>Teams using it</th>}{!judge && <th>Example rounds</th>}</tr></thead>
+            {filters.teams.length !== 1 && <th>Teams using it</th>}<th>{judge ? "Example game" : "Example rounds"}</th></tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.agent + "/" + row.ability}>
               <th scope="row"><div><AgentPortrait catalog={catalog} agentName={row.agent} size="sm" />
@@ -183,6 +167,7 @@ export function PatternsTab({ catalog, filters, results, onWatch }: {
               <td><Rate hits={row.hits} rounds={row.rounds} /></td>
               {compare && <td className="pattern-other"><Rate hits={row.otherHits} rounds={row.otherRounds} /></td>}
               {filters.teams.length !== 1 && <td>{row.teamCount}</td>}
+              {judge && <td>{row.exampleGame && <GameLink key={row.exampleGame} game={row.exampleGame} onWatch={onWatch} />}</td>}
               {!judge && <td>{row.refs.map((ref) => (
                 <button key={`${ref.series}-${ref.game}-${ref.round}`} className="btn-link" type="button"
                   title={`Game ${ref.game.slice(-4)}, round ${ref.round}`}
@@ -193,4 +178,29 @@ export function PatternsTab({ catalog, filters, results, onWatch }: {
         </table>}
     </div>
   );
+}
+
+/** Open the scoreboard without implying that a specific round contained the ability. */
+function GameLink({ game, onWatch }: { game: string; onWatch: (target: ReplayTarget) => void }) {
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [target, setTarget] = useState<ReplayTarget | null>(null);
+  useEffect(() => {
+    if (target?.gameId === game) onWatch(target);
+  }, [target, game, onWatch]);
+  const open = async () => {
+    setLoading(true);
+    try {
+      const { detail } = await loadGameDetail(game);
+      if (!detail || detail.summary.gameId !== game || !detail.rounds.length) throw new Error();
+      setTarget({ gameId: game, seriesId: detail.summary.seriesId, roundNo: detail.rounds[0].roundNo, linked: true });
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return <button type="button" className="btn-link" disabled={loading} onClick={open}>
+    {loading ? "Opening..." : failed ? "Retry scoreboard" : "Open scoreboard"}
+  </button>;
 }

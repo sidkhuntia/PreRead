@@ -30,7 +30,8 @@ from urllib.parse import quote, urlencode
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
-from preread.service import api
+from preread.service import api, patterns
+from preread.service.names import display_name
 from preread.service.stats import list_games
 
 SNAPSHOT_VERSION = 1
@@ -330,16 +331,29 @@ class _Writer:
         return None
 
 
-def judge_patterns(map_: str, side: str, team: str | None, team_ids: set[str]) -> dict:
-    """One Patterns view for the judges: all teams, or one selected team, on a map and side.
+def judge_patterns(map_: str, side: str, team_ids: set[str], game_ids: set[str]) -> dict:
+    """Count ability use only for selected teams in games with an exported scoreboard.
 
-    Only the counts per ability and the selected teams are kept. Event and game choices, the list of
-    games and the example rounds are left out (the judges' build has no replay and no such filters), and
-    the key "events" is banned from the snapshot anyway.
+    One bucket per game and side holder, including holders with zero recorded casts.
+    Filters can pool the counts without exporting round IDs, times, positions or cast streams.
     """
-    full = api.patterns_endpoint(map=map_, side=side, team=[team] if team else [], event=[], game_id=[])
-    return {"teams": [t for t in full["teams"] if t["id"] in team_ids],
-            "rows": [{**row, "refs": []} for row in full["rows"]]}
+    prepared = api._patterns_prepared(map_, side)
+    rounds = prepared.rounds
+    scope = rounds[rounds["game_id"].astype(str).isin(game_ids) & rounds["holder"].isin(team_ids)]
+    casts = prepared.casts
+    used = casts[casts["game_id"].astype(str).isin(game_ids) & casts["holder"].isin(team_ids)]
+    counts: dict[tuple[str, str], list] = {}
+    for (gid, holder, agent, ability), hits in used.groupby(["game_id", "holder", "agent", "ability"]).size().items():
+        counts.setdefault((str(gid), str(holder)), []).append([display_name(agent), display_name(ability), int(hits)])
+    choices = {g["id"]: g for g in api._patterns_games(map_) if g["id"] in game_ids}
+    buckets = []
+    for (gid, holder), total in scope.groupby(["game_id", "holder"]).size().items():
+        game = choices[str(gid)]
+        buckets.append({"gameId": str(gid), "team": str(holder), "name": game["name"], "event": game["event"],
+                        "rounds": int(total), "counts": counts.get((str(gid), str(holder)), [])})
+    teams = [t for t in api._patterns_options(map_)[0] if t["id"] in set(scope["holder"])]
+    bounded = patterns.Prepared(scope, used)
+    return {"teams": teams, "buckets": buckets, "bounded": bounded}
 
 
 REF_LISTS = ("rounds_refs", "roundRefs")
@@ -436,11 +450,13 @@ def build_snapshot(sel: Selection, out_dir: Path, *, emit_objects: bool = False,
 
     for map_ in maps:
         for side in SIDES:
+            subset = judge_patterns(map_, side, tset, games)
             for team in [None, *teams]:
-                out = w.call(f"patterns {map_} {side} {team}",
-                             lambda m=map_, s=side, t=team: judge_patterns(m, s, t, tset))
-                if out is not None:
-                    w.put("patterns", {"map": map_, "side": side, "team": team}, out)
+                rows = patterns.build(subset["bounded"], team)
+                out = {"teams": subset["teams"], "rows": [{**row, "refs": []} for row in rows]}
+                if team is None:
+                    out["buckets"] = subset["buckets"]
+                w.put("patterns", {"map": map_, "side": side, "team": team}, out)
     log(f"patterns: {sum(1 for key in w.entries if key.startswith('patterns/'))} entries")
 
     casts, rounds = api.tables()

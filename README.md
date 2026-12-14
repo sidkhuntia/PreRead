@@ -4,9 +4,9 @@
 
 PreRead helps VALORANT coaches decide which plays to review first. It compares a team's recurring setups with other teams that could make the same play, then checks if the habit continued in later games.
 
-On the synthetic build, open `/?mode=mirror`. Compare the Viper wall with the second finding, inspect the rounds and copy a scouting note. Switch to Scout opponent for the Brief. The invented example has 18 wall setups in 36 rounds. The historical case below uses different data and predates the preview's evidence audit.
+On the synthetic build, open `/?mode=mirror`. Compare the Viper wall with the second finding, open the supporting rounds. Switch to Scout opponent for the Brief. The invented example has 18 wall setups in 36 rounds. The historical case below uses different data and predates the preview's evidence audit.
 
-Open **Guide** for direct links to each available view. On the local match service, choose **Scout opponent** then **Patterns** to start with a map and side. Optionally select multiple teams, tournament events and games in the filter bar. The table pools matching rounds. Patterns counts recorded ability use at any position once per round. The Brief and All placements look for repeated positions and aim. Use `VITE_REAL_ONLY=1` when building or running the local frontend to disable synthetic fallback while keeping replays enabled.
+Open **Guide** for direct links to each available view. Choose **Scout opponent** then **Patterns** to start with a map and side. Optionally select multiple teams, tournament events and games in the filter bar. The table pools matching rounds. Patterns counts recorded ability use at any position once per round. The Brief and All placements look for repeated positions and aim. Use `VITE_REAL_ONLY=1` when building or running the local frontend to disable synthetic fallback while keeping replays enabled.
 
 The default screen is the Brief: up to three habits for a team, map and side, each with its counts, a range, the comparison with other teams and a short list of rounds to watch. In Mirror mode the same data becomes the Audit: for each setup, two separate verdicts, "do you repeat it" and "does it show the site".
 

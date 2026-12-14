@@ -278,7 +278,8 @@ describe("Brief and Audit render", () => {
   it("the Audit opens with the Cloud9 question and uses the same story and actions", () => {
     const html = renderToStaticMarkup(<AuditTab {...tabProps} side="Attack" items={items} />);
     expect(html).toContain("If Cloud9 GC were scouting itself, what would stand out?");
-    expect(html).toContain("Copy scouting note");
+    expect(html).not.toContain("Copy scouting note");
+    expect(html).not.toMatch(/scouting note/i);
     expect(html).toContain("View supporting rounds");
     expect(html).toContain("About 12 times as often as other teams with Viper.");
     expect(html).toContain("Cleared the comparison again");
@@ -293,7 +294,7 @@ describe("Brief and Audit render", () => {
       expect(html).not.toContain("Where did the attack end?");
       expect(html).not.toMatch(/plant site|chains of casts/i);
     }
-    expect(renderToStaticMarkup(<AuditTab {...tabProps} side="Defense" items={def} />)).toContain("Copy scouting note");
+    expect(renderToStaticMarkup(<AuditTab {...tabProps} side="Defense" items={def} />)).not.toContain("Copy scouting note");
   });
 
   it("shows a missing comparison and later check as unavailable, not as zero", () => {

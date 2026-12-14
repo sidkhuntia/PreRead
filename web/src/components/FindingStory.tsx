@@ -5,7 +5,6 @@ import {
   primaryComparison, smallSampleNote, standoutLine,
 } from "../briefNote";
 import type { Placement } from "../data";
-import { CopyNote } from "./CopyNote";
 
 type Tone = "ok" | "warn" | "neutral" | "bad";
 
@@ -101,14 +100,13 @@ export function AttackEndNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** Copy the scouting note, and open the rounds behind the finding. The round list stays collapsed until asked for. */
-export function FindingActions({ note, rounds }: { note: string; rounds: ReactNode }) {
+/** Open the rounds behind the finding. The round list stays collapsed until asked for. */
+export function FindingActions({ rounds }: { rounds: ReactNode }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
   return (
     <div className="finding-actions">
       <div className="finding-action-row">
-        <CopyNote text={note} />
         <button type="button" className="btn-secondary" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)}>
           {open ? "Hide supporting rounds" : "View supporting rounds"}
         </button>

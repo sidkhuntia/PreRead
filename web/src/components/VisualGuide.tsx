@@ -14,7 +14,7 @@ export function QuickCueStrip({
   onOpenGuide: () => void;
 }) {
   const replays = replaysAvailable();
-  if (tab === "replay" && !replays) return null;
+
   const cues =
     tab === "scout"
       ? [
@@ -49,7 +49,7 @@ export function QuickCueStrip({
             ? [
                 { glyph: "pin", text: "Same map and side, compared across teams and events" },
                 { glyph: "bar", text: "Choose a team or event to compare rates" },
-                { glyph: "tip", text: "Select a round number to watch the cast" },
+                { glyph: "tip", text: replays ? "Select a round number to watch the cast" : "Open an example game to see its scoreboard" },
               ]
             : [
               { glyph: "new", text: "Solid green = new setup in current split" },
@@ -224,13 +224,13 @@ export function VisualGuideModal({
               <dd>Setups added or dropped between two tournament events (splits).</dd>
             </div>
             <div>
-              <dt><button type="button" className="btn-link" onClick={() => onNavigate("replay")}>{replaysAvailable() ? "Replay and stats" : "Games and scoreboards"}</button></dt>
+              <dt><button type="button" className="btn-link" onClick={() => onNavigate("replay")}>{replaysAvailable() ? "Replay and stats" : "Match stats"}</button></dt>
               <dd>{replaysAvailable() ? "Open a match and pick a round for the 2D replay." : "Open a match to review its scoreboard and rounds."}</dd>
             </div>
             <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("patterns")}>Patterns</button></dt>
               <dd>{isJudge()
-                ? "Choose a map and side, then all teams or one team, to compare ability use."
+                ? "Combine teams, events and games from the judging sample. Open an example scoreboard."
                 : "Choose a map and side. Select teams, events or games to combine their rounds and compare ability use."}</dd>
             </div>
             <div>

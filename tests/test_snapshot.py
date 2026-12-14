@@ -342,21 +342,31 @@ def test_synthetic_league_is_labelled_and_has_no_real_ids():
     assert all(str(s).startswith("synth-") for s in t["rounds"]["series_id"])
 
 
-def test_patterns_exist_for_all_teams_and_each_selected_team_without_events_games_or_example_rounds(snapshot_export):
+def test_patterns_are_bounded_game_counts_without_round_streams(snapshot_export):
     out, _ = snapshot_export
     ks = keys(out)
     for m in ("lotus", "haven"):
         for side in ("attack", "defense"):
-            assert f"patterns/map={m}&side={side}" in ks
-            for t in EXPECTED_TEAMS:
-                assert f"patterns/map={m}&side={side}&team={t}" in ks
-            doc = read_entry(out, f"patterns/map={m}&side={side}")
-            assert set(doc) == {"teams", "rows"}, "no event list, game list or other keys"
+            key = f"patterns/map={m}&side={side}"
+            doc = read_entry(out, key)
+            assert set(doc) == {"teams", "rows", "buckets"}
             assert {t["id"] for t in doc["teams"]} <= EXPECTED_TEAMS
-            assert all(row["refs"] == [] for row in doc["rows"])
+            groups = doc["buckets"]
+            assert len({(g["gameId"], g["team"]) for g in groups}) == len(groups)
+            for g in groups:
+                assert set(g) == {"gameId", "team", "event", "name", "rounds", "counts"}
+                assert g["team"] in EXPECTED_TEAMS
+                assert entry_key("game", id=g["gameId"]) in ks
+                assert all(0 < n <= g["rounds"] for _, _, n in g["counts"])
+            for team in [None, *EXPECTED_TEAMS]:
+                rows = read_entry(out, key + (f"&team={team}" if team else ""))["rows"]
+                selected = [g for g in groups if not team or g["team"] == team]
+                baseline = [g for g in groups if g["team"] != team]
+                assert len(rows) == len({(a, b) for g in selected for a, b, _ in g["counts"]})
+                for row in rows:
+                    assert row["refs"] == []
+                    for scope, hits, total in [(selected, "hits", "rounds"), (baseline, "otherHits", "otherRounds")]:
+                        assert row[total] == sum(g["rounds"] for g in scope)
+                        assert row[hits] == sum(n for g in scope for a, b, n in g["counts"]
+                                                if (a, b) == (row["agent"], row["ability"]))
     assert not any("patterns/" in k and ("event=" in k or "game_id=" in k) for k in ks)
-    live = api.patterns_endpoint(map="lotus", side="attack", team=["gc-c9"], event=[], game_id=[])
-    snap = read_entry(out, "patterns/map=lotus&side=attack&team=gc-c9")
-    assert [(r["agent"], r["ability"], r["hits"], r["rounds"], r["otherHits"], r["otherRounds"]) for r in snap["rows"]] == \
-        [(r["agent"], r["ability"], r["hits"], r["rounds"], r["otherHits"], r["otherRounds"]) for r in live["rows"]]
-

@@ -20,7 +20,7 @@ Start at `/?mode=mirror` on the preview branch. Keep the synthetic label visible
 
 > Here are the rounds I can check. And here's a different play that appeared just once in the last game. I'll leave it out of my note for now.
 
-**Copy the wall note. Switch to Scout opponent.**
+**Close the supporting rounds. Switch to Scout opponent.**
 
 > I can take the counts, comparison and limitations straight into my preparation document. And I can ask the same questions about our next opponent. That's what PreRead helps me decide. What deserves a closer look?
 

@@ -63,4 +63,11 @@ describe("Guide dialog markup", () => {
     expect(html).toContain(">Close</button>");
     expect(html).toContain('data-mode="mirror"');
   });
+
+  it("lists Before site hits and Patterns, and mentions no scouting note to copy", () => {
+    const html = render(true);
+    expect(html).toContain(">Before site hits</button>");
+    expect(html).toContain(">Patterns</button>");
+    expect(html).not.toMatch(/scouting note|copy note/i);
+  });
 });

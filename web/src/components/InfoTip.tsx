@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MutableRefObject,
   type RefObject,
   type ReactNode,
 } from "react";
@@ -102,15 +103,39 @@ function TipBubble({
   );
 }
 
-export function ViewTab({ tip, selected, onSelect, children }: {
-  tip: string; selected: boolean; onSelect: () => void; children: ReactNode;
+export function ViewTab({ tip, selected, onSelect, tabId, controls, tabIndex, buttonRef, children }: {
+  tip: string;
+  selected: boolean;
+  onSelect: () => void;
+  /** Id of the tab button, so the panel it controls can name it. */
+  tabId?: string;
+  /** Id of the panel this tab controls. */
+  controls?: string;
+  /** Roving focus: 0 for the one tab in the Tab order, -1 for the rest. Leave unset for a plain button. */
+  tabIndex?: number;
+  /** Lets the tab list move focus between tabs with the arrow keys. */
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+  children: ReactNode;
 }) {
   const id = useId();
   const { wrapRef, bubbleRef, open, handlers, style, dismiss } = useTip<HTMLButtonElement>("center");
   return (
     <>
-      <button ref={wrapRef} type="button" role="tab" aria-selected={selected} aria-describedby={id}
-        {...handlers} onClick={() => { dismiss(); onSelect(); }}>
+      <button
+        ref={(el) => {
+          (wrapRef as MutableRefObject<HTMLButtonElement | null>).current = el;
+          buttonRef?.(el);
+        }}
+        type="button"
+        role="tab"
+        id={tabId}
+        aria-selected={selected}
+        aria-controls={controls}
+        aria-describedby={id}
+        tabIndex={tabIndex}
+        {...handlers}
+        onClick={() => { dismiss(); onSelect(); }}
+      >
         {children}
       </button>
       <TipBubble id={id} open={open} style={style} bubbleRef={bubbleRef}>{tip}</TipBubble>

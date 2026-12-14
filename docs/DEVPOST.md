@@ -21,7 +21,7 @@ Use the synthetic walkthrough for the revised workflow. The private judge snapsh
 
 ## Short description (about 60 words)
 
-If Cloud9 were scouting Cloud9, what would stand out? PreRead helps coaches choose which plays to review. It shows how often a team repeats a setup, how common it is among comparable teams and whether it kept appearing. Coaches can inspect the rounds and copy a short note for match preparation.
+If Cloud9 were scouting Cloud9, what would stand out? PreRead helps coaches choose which plays to review. It shows how often a team repeats a setup, how common it is among comparable teams and whether it kept appearing. Coaches can inspect the supporting rounds for match preparation.
 
 ## Inspiration and what it does
 
@@ -33,7 +33,7 @@ Would we put that wall in a review queue? We define the setup using earlier game
 
 Separately, a map-level, retrospective model asks whether utility seen 10 to 20 seconds before an attack predicts the site on games the model never saw. It is not a Cloud9 result, it is not used for the finding above, and PreRead says "No reliable tell" where it does not hold (it fails on Bind in our documented run). It describes past rounds and is not a live warning.
 
-In the synthetic preview, start in Mirror and inspect one setup. Compare the counts, open the supporting rounds and copy a note. Switch to Scout opponent to use the same workflow on another team. Site associations appear only where the data supports a separate check.
+In the synthetic preview, start in Mirror and inspect one setup. Compare the counts, open the supporting rounds and watch an example. Switch to Scout opponent to use the same workflow on another team. Site associations appear only where the data supports a separate check.
 
 ## How it was built
 

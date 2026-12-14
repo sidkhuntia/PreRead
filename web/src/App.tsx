@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveAgent, ROLE_COLORS, useAgentCatalog, type AgentCatalog } from "./agents";
 import { nextTabIndex } from "./a11y";
 import { aimRayEndpoint, formatGapPp, gapPp, groupRoundsByGame } from "./aim";
@@ -38,18 +38,17 @@ import { parseReplayLink, replayTargetForRound, type RawReplayLink, type ReplayT
 import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
 type MainTab = Tab;
-const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
 const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
-  { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
+  { id: "scout", label: "All placements", tip: "Find repeated lineups and compare them with the league." },
   { id: "patterns", label: "Patterns", tip: "Compare ability use across teams, events and games." },
-  { id: "window", label: "Before site hits", tip: "Utility used 10 to 20 seconds before site hits." },
+  { id: "window", label: "Before site hits", tip: "See utility used 10 to 20 seconds before site hits." },
   { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
   {
     id: "replay",
     label: replaysAvailable() ? "Replay and stats" : "Match stats",
     tip: replaysAvailable()
       ? "Scoreboards, round outcomes and the 2D minimap replay."
-      : "Scoreboards and round results for each game.",
+      : "Check scores and round results.",
   },
 ];
 const SIDES = ["Attack", "Defense"] as const;
@@ -436,6 +435,8 @@ export default function App() {
   const explore = tab !== "brief";
   const needsSide = patterns || tab === "brief" || tab === "scout" || tab === "radar";
   const retry = () => setReload((n) => n + 1);
+  /** Patterns and its replays never load placements, so the synthetic build is known from the build flag, not from a response. */
+  const showSynthetic = synthetic || ((patterns || reviewingPattern) && forceDemo());
   const backLabel = mode === "mirror" ? "Back to the Audit" : "Back to the Brief";
   const leaveToBrief = () => {
     setTab("brief");
@@ -443,7 +444,11 @@ export default function App() {
   };
 
   const tabList = [
-    { id: BRIEF_TAB.id as MainTab, label: mode === "mirror" ? "Audit" : "Brief", tip: mode === "mirror" ? "See which Cloud9 setups opponents could spot." : BRIEF_TAB.tip },
+    {
+      id: "brief" as MainTab,
+      label: mode === "mirror" ? "Audit" : "Brief",
+      tip: mode === "mirror" ? "See which Cloud9 setups opponents could spot." : "Review the opponent’s standout setups and example rounds.",
+    },
     ...EXPLORE_TABS.filter((t) => t.id !== "patterns" || mode === "scout"),
   ];
   const tabIndex = tabList.findIndex((t) => t.id === tab);
@@ -491,7 +496,7 @@ export default function App() {
             </button>
           </div>
 
-          {synthetic && <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />}
+          {showSynthetic && <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />}
 
           <button type="button" className="btn-guide" onClick={openGuide}>
             <span className="guide-q" aria-hidden="true">?</span>
@@ -592,25 +597,22 @@ export default function App() {
 
       <div className="tab-bar" role="tablist" aria-label="Views" onKeyDown={onTabKey}>
         {tabList.map((t, i) => (
-          <Fragment key={t.id}>
-            <button
-              ref={(el) => {
-                if (el) tabRefs.current.set(t.id, el);
-                else tabRefs.current.delete(t.id);
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls="view-panel"
-              tabIndex={i === tabStop ? 0 : -1}
-              onClick={() => navigate(t.id)}
-              title={t.tip}
-            >
-              <span>{t.label}</span>
-              {t.id === "scout" && !patterns && !reviewingPattern && <span className="tab-count">{shown.length}</span>}
-            </button>
-          </Fragment>
+          <ViewTab
+            key={t.id}
+            tip={t.tip}
+            selected={tab === t.id}
+            onSelect={() => navigate(t.id)}
+            tabId={`tab-${t.id}`}
+            controls="view-panel"
+            tabIndex={i === tabStop ? 0 : -1}
+            buttonRef={(el) => {
+              if (el) tabRefs.current.set(t.id, el);
+              else tabRefs.current.delete(t.id);
+            }}
+          >
+            <span>{t.label}</span>
+            {t.id === "scout" && !patterns && !reviewingPattern && <span className="tab-count">{shown.length}</span>}
+          </ViewTab>
         ))}
       </div>
 
@@ -682,7 +684,6 @@ export default function App() {
         <AuditTab
           items={located}
           teamName={synthetic ? activeTeamName.replace(/ Demo \(synthetic\)$/, "") : activeTeamName}
-          synthetic={synthetic || /\bsynthetic\b/i.test(activeTeamName)}
           map={map}
           side={side}
           catalog={catalog}
@@ -697,7 +698,8 @@ export default function App() {
       {patterns && (
         <PatternsTab catalog={catalog} results={patternResults} filters={patternFilters}
           onWatch={(target) => {
-            setReplayTarget(target);
+            changeReplayTarget(target);
+            moveFocusToView();
             setPatternReplay(true);
             setTab("replay");
             window.scrollTo({ top: 0 });
@@ -706,7 +708,7 @@ export default function App() {
       {reviewingPattern && <button className="btn-link" onClick={() => navigate("patterns")}>Back to Patterns</button>}
 
       {tab === "radar" && (
-        <RadarTab
+        <RadarTab key={team + "/" + map}
           lowRate={lowRate}
           team={team}
           map={map}

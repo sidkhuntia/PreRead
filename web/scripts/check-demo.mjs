@@ -16,14 +16,6 @@ try {
     page.on("request", req => {
       if (new URL(req.url()).pathname.startsWith("/api/")) errors.push("Demo requested a match API");
     });
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, "clipboard", { value: {
-        async writeText(value) {
-          if (window.denyCopy) throw new Error("Clipboard unavailable");
-          window.copied = value;
-        },
-      } });
-    });
     const button = name => page.getByRole("button", { name, exact: true }).first();
     const check = async (name, capture = false) => {
       await page.evaluate(() => document.fonts.ready);
@@ -33,18 +25,15 @@ try {
       }
     };
     await page.goto(base + "?mode=mirror");
-    await button("Copy scouting note").waitFor();
+    await button("View supporting rounds").waitFor();
     await page.reload();
-    await button("Copy scouting note").waitFor();
+    await button("View supporting rounds").waitFor();
     assert.match(await page.locator("body").innerText(), /18 of 36/);
     assert.equal(await page.getByRole("tab", { name: /Before site hits/ }).count(), 1);
+    assert.equal(await page.getByRole("tab", { name: "Patterns" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /scouting note/i }).count(), 0);
+    assert.equal(await page.getByRole("textbox", { name: /scouting note/i }).count(), 0);
     await check("mirror", true);
-    await button("Copy scouting note").click();
-    await page.waitForFunction(() => !!window.copied);
-    const note = await page.evaluate(() => window.copied);
-    assert.match(note, /Synthetic demo data/);
-    assert.match(note, /6 of 12/);
-    assert.doesNotMatch(note, /demo-lotus|https?:|demo-series/);
     await button("View supporting rounds").click();
     const picks = page.locator(".round-review").first();
     await picks.waitFor();
@@ -58,7 +47,9 @@ try {
     await button("Scout opponent").click();
     await page.getByRole("tab", { name: "Brief" }).waitFor();
     await page.getByRole("heading", { name: "Repeated setups" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Copy scouting note" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /scouting note/i }).count(), 0);
+    assert.equal(await page.getByRole("tab", { name: "Patterns" }).count(), 1);
+    assert.equal(await page.getByRole("tab", { name: /Before site hits/ }).count(), 1);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await check("brief", true);
     const briefUrl = page.url();
@@ -102,13 +93,8 @@ try {
     for (const key of ["agent", "ability", "cast"]) assert.equal(chainQuery.has(key), false);
     assert.equal(await castMarker.count(), 0);
     await page.goto(base + "?mode=mirror");
-    await button("Copy scouting note").waitFor();
-    await page.evaluate(() => { window.denyCopy = true; });
-    await button("Copy scouting note").click();
-    const fallback = page.getByRole("textbox", { name: "Scouting note text" });
-    await fallback.waitFor();
-    assert.match(await fallback.inputValue(), /Synthetic demo data/);
-    await check("fallback");
+    await button("View supporting rounds").waitFor();
+    await check("audit");
     assert.equal(await page.getByRole("main").count(), 1);
     const guide = button("Guide");
     await guide.focus();
@@ -123,6 +109,9 @@ try {
     await dialog.waitFor({ state: "hidden" });
     assert.ok(await guide.evaluate(el => document.activeElement === el), "Guide did not restore focus");
     await guide.click();
+    await page.getByRole("dialog").waitFor();
+    assert.equal(await page.getByRole("dialog").getByText(/scouting note/i).count(), 0);
+    await page.getByRole("dialog").getByRole("button", { name: "Patterns", exact: true }).waitFor();
     await button("Open Before site hits").click();
     await page.getByRole("tab", { name: /Before site hits/, selected: true }).waitFor();
     await checkPanelFocus();

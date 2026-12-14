@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
 import { auditRows, placeOf, siteName, summariseAudit, type AuditRow, type Located } from "../brief";
-import { NO_DESTINATION_NOTE, isSynthetic, scoutingNote } from "../briefNote";
+import { NO_DESTINATION_NOTE } from "../briefNote";
 import type { Placement, RoundRef } from "../data";
 import type { MapMeta } from "../maps";
 import { AgentPortrait } from "./AgentAvatar";
@@ -30,7 +30,6 @@ export function AuditTab({
   mapMeta,
   sites,
   lowRate,
-  synthetic,
   onOpenRound,
   onExplore,
 }: {
@@ -42,8 +41,7 @@ export function AuditTab({
   mapMeta: MapMeta | null;
   sites: MapSiteMarker[];
   lowRate: boolean;
-  /** Label the page and every copied note as synthetic. Defaults to true when the team name says so. */
-  synthetic?: boolean;
+  /** Not used here: the Audit no longer offers notes to copy. Kept optional so existing callers still compile. */
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onExplore: (tab: "scout", placementId?: number) => void;
 }) {
@@ -63,7 +61,6 @@ export function AuditTab({
     id: r.placement.id, n: i + 1, x: r.placement.x, y: r.placement.y, agent: r.placement.agent, aim: r.placement.aim, label: r.placement.label,
   }));
   const sideWord = side.toLowerCase();
-  const synth = isSynthetic(teamName, synthetic);
   const needsDestinationNote = side === "Attack" && rows.some((r) => !r.chain && r.chainElsewhere === null);
 
   return (
@@ -96,9 +93,7 @@ export function AuditTab({
                   r={r}
                   n={i + 1}
                   teamName={teamName}
-                  map={map}
                   side={side}
-                  synthetic={synth}
                   active={r.placement.id === active?.placement.id}
                   catalog={catalog}
                   siteLabel={siteLabel}
@@ -146,14 +141,12 @@ export function AuditTab({
 }
 
 function AuditCard({
-  r, n, teamName, map, side, synthetic, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
+  r, n, teamName, side, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
 }: {
   r: AuditRow;
   n: number;
   teamName: string;
-  map: string;
   side: "Attack" | "Defense";
-  synthetic: boolean;
   active: boolean;
   catalog: AgentCatalog;
   siteLabel: (n: number) => string;
@@ -166,7 +159,6 @@ function AuditCard({
   const p = r.placement as Located;
   const place = placeOf(p);
   const chain = side === "Attack" ? r.chain : null;
-  const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
   const sets = roundSets(p, chain);
   return (
     <li className={`finding audit-row ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
@@ -192,7 +184,7 @@ function AuditCard({
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under setup {chainRank}.</p>}
 
-      <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
+      <FindingActions rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
 
       <details className="finding-more">
         <summary>Show the evidence</summary>

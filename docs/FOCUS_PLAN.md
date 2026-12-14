@@ -4,7 +4,7 @@
 
 ### Preview status
 
-The preview implements the revised evidence check, Mirror entry, opponent Brief, round review, copy action and synthetic walkthrough. Use [the synthetic script](VIDEO_SCRIPT.md) and the README screenshots for this branch. Section 2 describes the historical real-data example. No human session or revised real-data result is claimed. The private judge build has not been updated.
+The preview implements the revised evidence check, Mirror entry, opponent Brief, round review, Patterns and synthetic walkthrough. Use [the synthetic script](VIDEO_SCRIPT.md) and the README screenshots for this branch. Section 2 describes the historical real-data example. No human session or revised real-data result is claimed. The private judge build uses game aggregates and scoreboards without replay frames.
 
 ## 1. The whole idea in plain English
 
@@ -88,7 +88,7 @@ The recorded study found 11 candidate sequences and too few later examples to ch
 
 The owner removed the scouting note and clipboard action on 15 December. Use **Watch a round** to open a matching setup example, with individual round choices under **Review setup rounds**. Use match stats on the judge site.
 
-Patterns is a local view for comparing recorded ability use across teams and events. It counts distinct rounds with an ability anywhere on a map side. Use All placements to investigate a particular team's repeated position and aim.
+Patterns is a view for comparing recorded ability use across teams and events. It counts distinct rounds with an ability anywhere on a map side. Use All placements to investigate a particular team's repeated position and aim.
 
 ### E. Verify the submission and tell one story
 

@@ -1,3 +1,4 @@
+import { judgePatterns } from "./judgePatterns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forceDemo, loadPlacements, loadReplay, replaysAvailable } from "./api";
 import { emptyFilters, matchingGames, patternQuery, patternReplay, readFilters, writeFilters } from "./components/PatternsTab";
@@ -16,8 +17,10 @@ describe("Patterns", () => {
 
   it("keeps all selections in links and separates replay game IDs from filter choices", () => {
     const filters = { teams: ["T1", "T2"], events: ["A & B", "C"], games: ["G1", "G2"], search: "Viper" };
-    const link = new URLSearchParams({ game: "replay" });
+    const link = new URLSearchParams({ game: "replay", tab: "replay", ability: "toxic-screen" });
+    expect(readFilters(link).search).toBe("");
     writeFilters(link, filters);
+    expect(link.get("ability")).toBe("toxic-screen");
     expect(readFilters(link)).toEqual(filters);
     const query = new URL(patternQuery("lotus", "attack", filters), "https://example.test").searchParams;
     expect(query.getAll("team")).toEqual(filters.teams);
@@ -57,15 +60,25 @@ describe("Patterns", () => {
 describe("judges' Patterns scope", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("asks the snapshot for one team at most and never for events or single games", () => {
+  it("fetches one map-side aggregate and preserves every filter in shared links", () => {
     vi.stubEnv("VITE_JUDGE", "1");
-    const filters = { teams: ["a", "b"], events: ["E"], games: ["g"], search: "" };
-    const query = new URL(patternQuery("lotus", "attack", filters), "https://example.test").searchParams;
-    expect(query.getAll("team")).toEqual(["a"]);
-    expect(query.has("event")).toBe(false);
-    expect(query.has("game_id")).toBe(false);
-    const link = new URLSearchParams({ patternTeam: "a", event: "E", patternGame: "g", ability: "Viper" });
-    link.append("patternTeam", "b");
-    expect(readFilters(link)).toEqual({ teams: ["a"], events: [], games: [], search: "Viper" });
+    const filters = { teams: ["a", "b"], events: ["E"], games: ["g"], search: "Viper" };
+    expect(patternQuery("lotus", "attack", filters)).toBe("/api/patterns?map=lotus&side=attack");
+    const link = new URLSearchParams();
+    expect(readFilters(link).search).toBe("");
+    writeFilters(link, filters);
+    expect(readFilters(link)).toEqual(filters);
+  });
+
+  it("pools only matching game counts and compares other teams across the chosen events", () => {
+    const pooled = judgePatterns({ teams: [], buckets: [
+      { gameId: "g1", name: "First", team: "a", event: "E", rounds: 10, counts: [["Viper", "Wall", 4]] },
+      { gameId: "g1", name: "First", team: "b", event: "E", rounds: 12, counts: [] },
+      { gameId: "g2", name: "Second", team: "c", event: "E", rounds: 8, counts: [["Viper", "Wall", 1]] },
+      { gameId: "g3", name: "Third", team: "c", event: "F", rounds: 11, counts: [] },
+    ] }, { teams: ["a", "b"], events: ["E"], games: ["g1"], search: "" });
+    expect(pooled.rows[0]).toMatchObject({ hits: 4, rounds: 22, otherHits: 1, otherRounds: 8, exampleGame: "g1", refs: [] });
+    expect(pooled.games[0].teams).toEqual(["a", "b"]);
+    expect(pooled.events).toEqual(["E", "F"]);
   });
 });

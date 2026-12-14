@@ -20,7 +20,8 @@ sed "s/00000000000000000000000000000000/$ns_id/" wrangler.toml >wrangler.deploy.
 
 # The secret travels WITH the deploy (--secrets-file), so the Worker never exists without a password. JSON, so a "$" in
 # the password is not expanded. The file is mode 600 and removed on exit.
-sf="$here/.deploy-secrets.json"
-trap 'rm -f "$sf"' EXIT
+secret_dir="$(mktemp -d /tmp/preread-deploy.XXXXXX)"
+sf="$secret_dir/secrets.json"
+trap 'rm -f "$sf"; rmdir "$secret_dir"' EXIT
 ( umask 077; jq -n --rawfile p "$pwfile" '{JUDGE_PASS: ($p | rtrimstr("\n") | rtrimstr("\r"))}' >"$sf" )
 wrangler deploy -c wrangler.deploy.toml --secrets-file "$sf" 2>&1 | grep -v -i "JUDGE_PASS" | tail -12
