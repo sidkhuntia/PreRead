@@ -8,6 +8,7 @@ Newest first.
 - The Brief no longer has the scouting note or the copy button. The Audit keeps its note for now.
 - Rounds from a planted-chain list open at the right time in the replay without highlighting a cast, as the preview had it.
 - Rewrote the Brief tests and the demo check for the restored layout.
+- Redeployed the public demo to Pages from `main`. Re-exported the judges' aggregate snapshot (id `33e9021e9a909bc8`, 2,883 entries), uploaded it to the private KV namespace and redeployed `preread-judge-r2`. The live smoke test passed.
 
 ## 2026-12-15 (synthetic Patterns, judge redeploy)
 
