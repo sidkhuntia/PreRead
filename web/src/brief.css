@@ -462,6 +462,53 @@ ol.finding-list {
   color: var(--text-muted);
 }
 
+/* One supporting round and a review question, shown before the full lists are opened */
+.start-here {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.start-here h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.start-here .round-pick {
+  max-width: 360px;
+}
+
+.review-question {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.review-question strong {
+  color: var(--text-primary);
+}
+
+/* Separate labelled round lists: setup rounds, then chain rounds */
+.round-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.round-lists .round-review + .round-review {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.round-review .quiet {
+  margin: 0;
+}
+
 /* Mirror audit */
 .audit-toggle {
   padding: 0 4px;

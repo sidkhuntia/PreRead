@@ -9,6 +9,16 @@ describe("fromApi", () => {
       rounds_refs: [{ series: "s", game: "g0001", round: 4, clockMs: 61000 }, { series: "s", game: "g0001", round: 5, clockMs: -500 }],
     } as const;
     const p = fromApi({ ...base, rounds_refs: [...base.rounds_refs] });
+    const laterCheck = {
+      cohort: "peer" as const, benchmark: 0.25, benchmarkRounds: 80,
+      laterInterval: [0.1, 0.6] as [number, number], earlierSample: { hits: 4, rounds: 10, games: 2 },
+    };
+    const benchmark = { hits: 2, rounds: 8, rate: 0.3, smoothed: true };
+    const mapped = fromApi({ ...base, rounds_refs: [], laterCheck,
+      sequence: { label: "Smoke then wall", hits: 3, rounds: 4, site: 1, benchmark } });
+    expect(mapped.laterCheck).toEqual(laterCheck);
+    expect(mapped.sequence?.benchmark).toEqual(benchmark);
+    expect(p.laterCheck).toBeNull();
     expect(p.label).toBe("viper toxic screen");
     expect(p.gx).toBe(5288);
     expect(p.gy).toBe(4160);

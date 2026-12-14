@@ -19,6 +19,13 @@ export const DEMO_RIVALS_ID = "demo-opp";
 /** Demo ids are never real GRID ids; judge builds refuse them. */
 export const isDemoId = (id: string): boolean => id.startsWith("demo-");
 
+/** Every synthetic game has the same 22 rounds, and its replay runs from the buy phase to the last event. */
+export const DEMO_ROUND_COUNT = 22;
+export const DEMO_REPLAY_MIN_MS = -8000;
+export const DEMO_REPLAY_MAX_MS = 38000;
+/** The round the walkthrough and the "open the example" route use. */
+export const DEMO_EXAMPLE_ROUND = 3;
+
 /**
  * One synthetic story across every screen: Cloud9 Demo plays Rivals Demo on Lotus for three games.
  * Cloud9 attacks rounds 1 to 12 and Rivals attacks rounds 13 to 22 in every game.
@@ -90,12 +97,26 @@ const demoRoundsSummary: RoundSummary[] = demoRoundWinners.map((winner, idx) => 
   };
 });
 
-export function demoGameDetailFor(gameId: string): GameDetail {
-  const summary = demoGames.find((g) => g.gameId === gameId) ?? demoGames[demoGames.length - 1];
-  return { synthetic: true, summary, players: demoScoreboardPlayers, rounds: demoRoundsSummary };
+/** Why a (series, game, round) request cannot be served from the synthetic games, or null when it can. Never clamps or swaps. */
+export function demoReplayProblem(seriesId: string, gameId: string, roundNo: number): string | null {
+  const game = demoGames.find((g) => g.gameId === gameId);
+  if (!game) {
+    return isDemoId(gameId)
+      ? `"${gameId}" is not one of the synthetic example games.`
+      : `This build only has the synthetic example games, and "${gameId}" is not one of them.`;
+  }
+  if (game.seriesId !== seriesId) return `Series "${seriesId}" does not belong to game "${gameId}" in the synthetic examples.`;
+  if (!Number.isInteger(roundNo) || roundNo < 1 || roundNo > game.rounds) {
+    return `The synthetic example games have rounds 1 to ${game.rounds}, not ${Number.isFinite(roundNo) ? roundNo : "that value"}.`;
+  }
+  return null;
 }
 
-export const demoGameDetail: GameDetail = demoGameDetailFor(DEMO_GAME_ID);
+/** The scoreboard of one synthetic game, or null when the id is not a synthetic game. Never falls back to another game. */
+export function demoGameDetailFor(gameId: string): GameDetail | null {
+  const summary = demoGames.find((g) => g.gameId === gameId);
+  return summary ? { synthetic: true, summary, players: demoScoreboardPlayers, rounds: demoRoundsSummary } : null;
+}
 
 function makeP(
   id: string,
@@ -125,11 +146,15 @@ function makeP(
   };
 }
 
-/** Build a playable 10-player synthetic Lotus round replay aligned with real Lotus coordinates. */
-export function getDemoReplay(roundNo = 3, gameId = DEMO_GAME_ID): RoundReplay {
-  const game = demoGames.find((g) => g.gameId === gameId) ?? demoGames[demoGames.length - 1];
-  const safeRound = Math.max(1, Math.min(22, Math.round(roundNo)));
-  const rSum = demoRoundsSummary[safeRound - 1] ?? demoRoundsSummary[2];
+/**
+ * Build a playable 10-player synthetic Lotus round replay aligned with real Lotus coordinates.
+ * Returns null for a game or round the synthetic set does not have: it never clamps the round or swaps the game.
+ */
+export function getDemoReplay(roundNo = DEMO_EXAMPLE_ROUND, gameId = DEMO_GAME_ID): RoundReplay | null {
+  const game = demoGames.find((g) => g.gameId === gameId);
+  if (!game || demoReplayProblem(game.seriesId, gameId, roundNo)) return null;
+  const safeRound = roundNo;
+  const rSum = demoRoundsSummary[safeRound - 1];
   const demoAttacks = rSum.attackerId === "demo";
 
   let atkBefore = 0;

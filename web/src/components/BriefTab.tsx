@@ -10,7 +10,7 @@ import { ChainSummary, FindingEvidence } from "./FindingEvidence";
 import { AttackEndNote, FindingActions, FindingStory, MapExplainer } from "./FindingStory";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
 import type { MapSiteMarker } from "./MapView";
-import { RoundReview } from "./RoundReview";
+import { RoundLists, StartHere, roundSets } from "./RoundReview";
 
 /** "window" is kept so older callers still type-check. The Brief no longer links to it. */
 export type ExploreTarget = "scout" | "window" | "radar";
@@ -66,7 +66,7 @@ export function BriefTab({
         </h2>
         <p className="brief-lede">
           {findings.length > 0
-            ? `${findings.length === 1 ? "One habit stands" : `${findings.length} habits stand`} out against the rest of the league${games ? `, with examples in ${games} ${games === 1 ? "game" : "games"}` : ""}. Each one shows how often it happened, how other teams compare and whether it happened again.`
+            ? `${findings.length === 1 ? "One habit stands" : `${findings.length} habits stand`} out against other teams on the same map and side, across the available competitions and seasons${games ? `, with examples in ${games} ${games === 1 ? "game" : "games"}` : ""}. Each one shows how often it happened, how other teams compare and whether it happened again.`
             : `No ${sideWord} habit on ${cap(map)} is clear enough to prepare for yet.`}
         </p>
         {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
@@ -166,7 +166,7 @@ function FindingCard({
   const p = f.placement as Located;
   const place = placeOf(p);
   const chain = side === "Attack" ? f.chain : null;
-  const refs = chain && chain.check !== "not-held" && chain.seq.roundRefs.length > 0 ? chain.seq.roundRefs : p.roundRefs;
+  const sets = roundSets(p, chain);
   const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
   return (
     <li className={`finding ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
@@ -190,18 +190,9 @@ function FindingCard({
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under finding {chainRank}.</p>}
 
-      <FindingActions
-        note={note}
-        rounds={
-          <RoundReview
-            refs={refs}
-            placement={p}
-            onOpenRound={onOpenRound}
-            onSeeAll={onSeeAll}
-            heading={refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
-          />
-        }
-      />
+      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
+
+      <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
 
       <details className="finding-more">
         <summary>Show the evidence</summary>

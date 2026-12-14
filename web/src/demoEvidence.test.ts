@@ -31,3 +31,39 @@ it("links sequence examples only to rounds shared by every member", () => {
     }
   }
 });
+
+/** 95% Wilson range, recomputed here so the demo's stored range is checked and not trusted. */
+const wilson = (h: number, n: number): [number, number] => {
+  const z = 1.96, p = h / n, d = 1 + z * z / n;
+  const c = (p + z * z / (2 * n)) / d, w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [c - w, c + w];
+};
+
+it("gives every synthetic setup with later rounds a later check that agrees with its stored verdict", () => {
+  for (const p of demoPlacements) {
+    if (!p.heldOut) {
+      expect(p.laterCheck, p.label).toBeNull();
+      continue;
+    }
+    const lc = p.laterCheck!;
+    expect(lc, p.label).toBeTruthy();
+    const rates = [p.leagueRate, p.eligibleRate, p.peerRate].filter((r): r is number => typeof r === "number");
+    expect(lc.benchmark, p.label).toBe(Math.max(...rates));
+    expect(lc.cohort, p.label).not.toBeNull();
+    const [low, high] = wilson(p.heldOut.hits, p.heldOut.rounds);
+    expect(lc.laterInterval![0]).toBeCloseTo(low, 10);
+    expect(lc.laterInterval![1]).toBeCloseTo(high, 10);
+    expect(p.repeated, p.label).toBe(low > lc.benchmark!);
+    expect(lc.earlierSample).toEqual(p.earlierSample);
+    expect(lc.benchmarkRounds, p.label).toBe(p.baselineRounds![lc.cohort!]);
+  }
+});
+
+it("backs each synthetic chain benchmark with the smoothed earlier rate of its raw counts", () => {
+  for (const { sequence } of demoPlacements) {
+    if (!sequence) continue;
+    const b = sequence.benchmark!;
+    expect(b.smoothed).toBe(true);
+    expect(b.rate).toBeCloseTo((b.hits + 1) / (b.rounds + 2), 12);
+  }
+});

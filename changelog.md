@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-14 (preview evidence and navigation)
+
+- Show the later check's benchmark separately from the full-history comparison and keep the new details out of the judge export.
+- Give each setup and plant chain its own round list, a direct route to a supporting round and a review question.
+- Reject invalid synthetic replay links, restore Guide focus on close and support keyboard navigation between views.
+- Test independent round lists, Guide focus and replay recovery at five screen widths. Separate the synthetic submission walkthrough from historical Lotus results.
+
 ## 2026-12-14 (synthetic preview branch)
 
 - Added a direct Mirror example, frequency comparisons, a selectable scouting note fallback, supporting rounds and a Guide entry for the research view. Judge round links lead to match statistics.

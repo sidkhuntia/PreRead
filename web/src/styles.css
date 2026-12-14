@@ -35,7 +35,8 @@
   --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.app[data-mode="mirror"] {
+.app[data-mode="mirror"],
+.modal-backdrop[data-mode="mirror"] {
   --accent: #2cc8e8;
   --accent-soft: rgba(44, 200, 232, 0.15);
   --accent-border: rgba(44, 200, 232, 0.52);
@@ -330,6 +331,10 @@ ul {
   white-space: nowrap;
   cursor: pointer;
   transition: color 160ms ease, border-color 160ms ease;
+}
+
+.tab-bar button:focus-visible {
+  outline-offset: -4px;
 }
 
 .tab-bar button:hover {
@@ -1972,6 +1977,97 @@ ul {
   transform: translate(-50%, 0);
 }
 
+/* Page structure: skip link, main landmark and the panel the view tabs control */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  z-index: 70;
+  padding: 8px 16px;
+  border-radius: 0 0 4px 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-top: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-110%);
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.app-main,
+.view-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-main > *,
+.view-panel > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-main:focus,
+.app-main:focus-visible {
+  outline: none;
+}
+
+/* Replay link that could not be opened */
+.replay-link-box {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.replay-link-box h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 28px;
+}
+
+.replay-link-box h2 {
+  align-self: flex-start;
+}
+
+.replay-link-box h2:focus-visible {
+  outline-offset: 4px;
+}
+
+.replay-link-actions .btn-primary {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 18px;
+  text-align: center;
+}
+
+.replay-link-box p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.replay-link-box .quiet {
+  color: var(--text-muted);
+}
+
+.replay-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
 /* Visual guide modal */
 .modal-backdrop {
   position: fixed;
@@ -1994,6 +2090,11 @@ ul {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.modal-panel:focus,
+.modal-panel:focus-visible {
+  outline: none;
 }
 
 .modal-head {

@@ -178,6 +178,33 @@ def _discover(f: _Frame) -> list[tuple[Placement, pd.DataFrame]]:
     return found
 
 
+def _cohort(best: float | None, league: float | None, eligible: float | None, peer: float | None) -> str | None:
+    """Which comparison group holds the highest rate. Ties go to the narrower group (peer, eligible, league)."""
+    if best is None:
+        return None
+    for name, rate in (("peer", peer), ("eligible", eligible), ("league", league)):
+        if rate is not None and rate == best:
+            return name
+    return None
+
+
+def _later_check(earlier: dict | None) -> dict | None:
+    """Aggregate-only summary of the later check: what was beaten, by whom, and the later range.
+
+    This local API summary is excluded from the approved judge snapshot. The later check compares
+    the lower end of the 95% interval with the highest available rate under the earlier definition.
+    """
+    if earlier is None:
+        return None
+    cohort = earlier["strictestCohort"]
+    rounds = earlier["baselineRounds"].get(cohort) if cohort else None
+    return {
+        "benchmark": earlier["strictestRate"], "cohort": cohort, "benchmarkRounds": rounds,
+        "laterInterval": earlier["laterInterval"],
+        "earlierSample": {"hits": earlier["rounds"], "rounds": earlier["teamRounds"], "games": earlier["sampleGames"]},
+    }
+
+
 def _earlier_check(f: _Frame, tp: Placement) -> dict:
     """An earlier candidate: criteria fixed on the earlier games, then counted on the later games.
 
@@ -197,6 +224,7 @@ def _earlier_check(f: _Frame, tp: Placement) -> dict:
     bl = f.ctx.baselines(tp.casts[0].agent, tp.ability, round_keys(f.idx_other.match(tp.ability, tp.x, tp.y, aim)))
     league, eligible, peer = _rate(bl.league), _rate(bl.eligible), _rate(bl.peer)
     best = strictest(league, eligible, peer)
+    cohort = _cohort(best, league, eligible, peer)
     later = held_out_counts(tp, f.idx_later, f.later_rounds, f.later_games) if f.idx_later is not None else None
     later_rate = low = high = None
     cleared: bool | None = None
@@ -209,7 +237,7 @@ def _earlier_check(f: _Frame, tp: Placement) -> dict:
     return {
         "ability": tp.ability, "agent": tp.casts[0].agent, "x": tp.x, "y": tp.y, "aim": list(aim),
         "casts": len(train_hit), "games": int(train_hit["game_id"].nunique()) if len(train_hit) else 0,
-        "strictestRate": best, "sampleGames": int(f.train_rounds["game_id"].nunique()),
+        "strictestRate": best, "strictestCohort": cohort, "sampleGames": int(f.train_rounds["game_id"].nunique()),
         "rounds": tr_rounds, "teamRounds": n_train, "teamRate": (tr_rounds / n_train) if n_train else None,
         "leagueRate": league, "eligibleRate": eligible, "peerRate": peer,
         "baselineRounds": {"league": bl.league.rounds, "eligible": bl.eligible.rounds,
@@ -277,6 +305,7 @@ def scout(casts: pd.DataFrame, rounds: pd.DataFrame, team_id: str, map_name: str
             "heldOut": earlier["later"] if earlier else None,
             "repeated": earlier["cleared"] if earlier else None,
             "earlier": earlier,
+            "laterCheck": _later_check(earlier),
             "sequence": None,
             "lowRateSource": ev.low_rate_source,
             "rounds_refs": _refs(matched),
@@ -358,6 +387,8 @@ def _attach_sequences(out: list[dict], pls: list[Placement], train_pl: list[Plac
             "members": members, "adjustedP": f.adjusted_p,
             "earlier": {"hits": f.earlier_hits, "rounds": f.earlier_rounds, "teamRate": f.earlier_team_rate},
             "later": {"hits": f.later_hits, "rounds": f.later_rounds, "games": f.later_games},
+            # what the later games were tested against: the earlier, smoothed rate of this site without the chain
+            "benchmark": {"rate": f.benchmark, "hits": f.rest_hits, "rounds": f.rest_rounds, "smoothed": True},
         }
         for m in members:
             if out[m - 1]["sequence"] is None:

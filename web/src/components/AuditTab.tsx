@@ -10,7 +10,7 @@ import { ChainSummary, FindingEvidence } from "./FindingEvidence";
 import { AttackEndNote, FindingActions, FindingStory, MapExplainer } from "./FindingStory";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
 import type { MapSiteMarker } from "./MapView";
-import { RoundReview } from "./RoundReview";
+import { RoundLists, StartHere, roundSets } from "./RoundReview";
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const MAX_ROWS = 6;
@@ -167,6 +167,7 @@ function AuditCard({
   const place = placeOf(p);
   const chain = side === "Attack" ? r.chain : null;
   const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
+  const sets = roundSets(p, chain);
   return (
     <li className={`finding audit-row ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
       <div className="finding-head">
@@ -189,18 +190,9 @@ function AuditCard({
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under setup {chainRank}.</p>}
 
-      <FindingActions
-        note={note}
-        rounds={
-          <RoundReview
-            refs={r.refs}
-            placement={p}
-            onOpenRound={onOpenRound}
-            onSeeAll={onSeeAll}
-            heading={r.refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
-          />
-        }
-      />
+      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
+
+      <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
 
       <details className="finding-more">
         <summary>Show the evidence</summary>

@@ -150,15 +150,15 @@ describe("verdicts come from the backend", () => {
 
 describe("baselines", () => {
   it("beats the strictest baseline and carries the rounds behind it", () => {
-    expect(baselineOf(placement({ peerRate: 0.2 }))).toMatchObject({ label: "Comparable teams", rate: 0.2 });
+    expect(baselineOf(placement({ peerRate: 0.2 }))).toMatchObject({ label: "Comparable teams, same competitions", rate: 0.2 });
     const b = baselineOf(placement({ eligibleRate: 0.18, peerRate: 0.1, baselineRounds: { league: 640, eligible: 410, peer: 220 } }));
     expect(b).toEqual({ rate: 0.18, label: "Other teams with this agent", rounds: 410 });
-    expect(baselineOf(placement({ peerRate: undefined }))).toMatchObject({ label: "Other teams", rate: 0.14 });
+    expect(baselineOf(placement({ peerRate: undefined }))).toMatchObject({ label: "All other teams, any agent", rate: 0.14 });
     expect(baselineOf(placement({ peerRate: 0.5 })).rate).toBe(0.5);
   });
 
   it("keeps a missing rate missing", () => {
-    expect(baselineOf(placement({ leagueRate: null }))).toEqual({ rate: null, label: "Other teams", rounds: null });
+    expect(baselineOf(placement({ leagueRate: null }))).toEqual({ rate: null, label: "All other teams, any agent", rounds: null });
     const snake = demoOpponentPlacements.concat(demoCloud9Placements).find((p) => p.peerRate === null)!;
     expect(baselineOf(snake)).toMatchObject({ rate: 0.05, label: "Other teams with this agent", rounds: 330 });
     expect(habitSentence(placement({ leagueRate: null }))).toContain("No other-team comparison was available.");
@@ -213,7 +213,7 @@ describe("audit summary", () => {
 describe("copy", () => {
   it("states counts first, with the baseline's rounds, and never uses an em dash", () => {
     const p = demoOpponentPlacements[0];
-    expect(habitSentence(p)).toBe("Used in 12 of 30 attack rounds (40%). Comparable teams: 20% of 220 rounds.");
+    expect(habitSentence(p)).toBe("Used in 12 of 30 attack rounds (40%). Comparable teams, same competitions: 20% of 220 rounds.");
     const chain = chainOf(p)!;
     const dash = String.fromCharCode(8212);
     for (const text of [habitSentence(p), repetitionSentence(p), chainSentence(chain, "Site B"), chainLaterSentence(chain, "Site B")]) {

@@ -1,5 +1,5 @@
-import { baselineOf, chainOf, checkOf, placeOf, rateOf, type Chain, type Check, type Located } from "./brief";
-import type { Placement } from "./data";
+import { baselineOf, chainOf, checkOf, curateRounds, placeOf, rateOf, type Chain, type Check, type Located } from "./brief";
+import type { ComparisonKey, HeldOut, Placement, RoundRef } from "./data";
 import { pct } from "./format";
 
 /**
@@ -32,7 +32,7 @@ export function hitsOf(rate: number | null | undefined, rounds: number | null | 
 }
 
 export interface Group {
-  key: "league" | "eligible" | "peer";
+  key: ComparisonKey;
   label: string;
   rate: number | null;
   rounds: number | null;
@@ -51,7 +51,7 @@ function group(key: Group["key"], label: string, rate: number | null | undefined
 export function comparisonGroups(p: Placement): Group[] {
   const b = p.baselineRounds ?? null;
   return [
-    group("league", "All other teams", p.leagueRate, b?.league),
+    group("league", "All other teams, any agent", p.leagueRate, b?.league),
     group("eligible", "Other teams that had this agent", p.eligibleRate, b?.eligible),
     group("peer", "Comparable teams in the same competitions", p.peerRate, b?.peer),
   ];
@@ -88,6 +88,24 @@ export function primaryComparison(p: Placement): Comparison {
   const b = baselineOf(p);
   const g = comparisonGroups(p).find((x) => x.rate === b.rate && x.rounds === b.rounds) ?? comparisonGroups(p).find((x) => x.rate === b.rate);
   return { key: g?.key ?? "league", label: b.label, rate: b.rate, rounds: b.rounds, hits: g?.hits ?? null, small: g?.small ?? false };
+}
+
+/** Where a comparison group's rounds come from, said plainly and kept with every comparison. */
+export const COMPARISON_SCOPE =
+  "Other teams' rounds on this map and side, counted over their full history in this data and only in games with ability data.";
+
+/** What the shown comparison covers. Narrower or broader than the same-agent group is said out loud. */
+export function comparisonScope(key: ComparisonKey | null): string {
+  switch (key) {
+    case "eligible":
+      return "Full history, so it describes what teams did and is not a test. Only teams that had this agent in the game are counted, because only they could make the same play.";
+    case "peer":
+      return "Full history, so it describes what teams did and is not a test. Only teams that had this agent, in the same competitions this team played in, are counted.";
+    case "league":
+      return "Full history, so it describes what teams did and is not a test. This is the broadest group: every other team on this map and side, whether or not they had this agent.";
+    default:
+      return "Without a comparison, we cannot say how unusual this is.";
+  }
 }
 
 export interface Later {
@@ -137,6 +155,98 @@ export function laterLine(p: Placement): string {
   return `${num(l.hits)} of ${num(l.rounds)} rounds in the last ${l.games === 1 ? "game" : `${num(l.games)} games`}.`;
 }
 
+/** The group of other teams a benchmark comes from, in a phrase that follows "for". */
+const COHORT_PHRASE: Record<ComparisonKey, string> = {
+  league: "all other teams, any agent",
+  eligible: "other teams that had this agent",
+  peer: "comparable teams in the same competitions",
+};
+
+const rate01 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null);
+
+export interface LaterBenchmark {
+  /** The highest comparison rate under the earlier definition, or null when none could be built. */
+  rate: number | null;
+  /** Its group. Null when the data predates the group being recorded. */
+  cohort: ComparisonKey | null;
+  rounds: number | null;
+  hits: number | null;
+  /** True when the group has fewer than SMALL_SAMPLE_ROUNDS rounds behind it. */
+  small: boolean;
+}
+
+/** The benchmark the later games were checked against. Older data carries only a bare rate, or nothing. */
+export function laterBenchmarkOf(p: Placement): LaterBenchmark {
+  const lc = p.laterCheck ?? null;
+  const rate = rate01(lc?.benchmark) ?? rate01(p.earlierBenchmark);
+  const rounds = typeof lc?.benchmarkRounds === "number" && lc.benchmarkRounds >= 0 ? lc.benchmarkRounds : null;
+  const cohort = rate !== null ? lc?.cohort ?? null : null;
+  return { rate, cohort, rounds, hits: hitsOf(rate, rounds), small: rate !== null && rounds !== null && rounds < SMALL_SAMPLE_ROUNDS };
+}
+
+/** The 95% range of the later rate, as sent. Never recomputed here. A malformed pair counts as missing. */
+export function laterRangeOf(p: Placement): [number, number] | null {
+  const r = p.laterCheck?.laterInterval;
+  if (!Array.isArray(r) || r.length !== 2) return null;
+  const [lo, hi] = [rate01(r[0]), rate01(r[1])];
+  return lo !== null && hi !== null && lo <= hi ? [lo, hi] : null;
+}
+
+/** The setup as defined on the earlier games: rounds with it, the team's rounds there, and the games. */
+export const earlierSampleOf = (p: Placement): HeldOut | null => p.laterCheck?.earlierSample ?? p.earlierSample ?? null;
+
+/** "20% for comparable teams in the same competitions (44 of 220 rounds)". Empty when there is no benchmark. */
+export function benchmarkPhrase(b: LaterBenchmark): string {
+  if (b.rate === null) return "";
+  const who = b.cohort ? COHORT_PHRASE[b.cohort] : "the other-team group with the highest rate";
+  const count = b.hits !== null && b.rounds !== null ? ` (${num(b.hits)} of ${num(b.rounds)} rounds)` : b.rounds !== null ? ` (${num(b.rounds)} rounds)` : "";
+  return `${precisePct(b.rate)} for ${who}${count}`;
+}
+
+/** Said beside the verdict whenever the later games are few. A display caveat, not a verdict. */
+export const limitedLaterLine = (games: number): string => `Only ${plural(games, "later game")}, so treat this as limited evidence.`;
+
+/** "95% range for the later rate: 30% to 70%.", or null when the backend sent no range. */
+export function laterRangeLine(p: Placement): string | null {
+  const r = laterRangeOf(p);
+  return r ? `95% range for the later rate: ${precisePct(r[0])} to ${precisePct(r[1])}.` : null;
+}
+
+/**
+ * What the later games were compared with, and how that came out. The low end of the later range must be above the
+ * highest comparison rate available when the setup was defined on the earlier games. Null when no later rounds exist.
+ */
+export function laterVerdictLine(p: Placement): string | null {
+  const l = laterOf(p);
+  if (!l.available) return null;
+  const b = laterBenchmarkOf(p);
+  const r = laterRangeOf(p);
+  const low = r ? ` (${precisePct(r[0])})` : "";
+  if (b.rate === null) {
+    return l.check === "unchecked"
+      ? "No earlier comparison rate was available, so the later rate has nothing to be compared with."
+      : "The benchmark rate was not included in this data.";
+  }
+  const against = `the highest earlier benchmark, ${benchmarkPhrase(b)}`;
+  switch (l.check) {
+    case "held":
+      return `The low end of the later range${low} is above ${against}.`;
+    case "not-held":
+      return `The low end of the later range${low} is not above ${against}.`;
+    default:
+      return `Highest earlier benchmark: ${benchmarkPhrase(b)}. It could not be compared with the later range.`;
+  }
+}
+
+/** Why the later check can differ from the full-history numbers above it. Null when there is nothing to explain. */
+export function earlierDefinitionLine(p: Placement): string | null {
+  const s = earlierSampleOf(p);
+  if (!s && !laterOf(p).available) return null;
+  const sample = s ? ` (${num(s.hits)} of ${num(s.rounds)} rounds in ${plural(s.games, "game")})` : "";
+  return `The later check counts the setup as defined on the earlier games${sample}, so it can differ slightly from the full-history setup above. ` +
+    "The comparison groups include other teams' rounds after those games, so this checks the setup against the data we have now, not what was known then.";
+}
+
 /** The sentence that leads the first question. Counts first. */
 export function keptDoingLine(p: Placement): string {
   const side = p.side.toLowerCase();
@@ -152,7 +262,7 @@ export function everyoneLine(p: Placement): string {
   return `${c.label}: ${count}.`;
 }
 
-export const WHY_THOSE_TEAMS = "We compare teams that could make the same play on this map and side.";
+export const WHY_THOSE_TEAMS = comparisonScope("eligible");
 
 /** How much more often than the comparison, in everyday words. Null when either side is missing or there is no gap. */
 export function standoutLine(p: Placement): string | null {
@@ -223,6 +333,8 @@ export interface NoteInput {
   /** Display name of the chain's site, e.g. "Site B". */
   siteLabel?: string;
   synthetic?: boolean;
+  /** Rounds to cite for the setup. Defaults to the placement's own rounds. */
+  refs?: RoundRef[];
 }
 
 const WALL_OR_ABILITY = (p: Placement): string => {
@@ -230,9 +342,57 @@ const WALL_OR_ABILITY = (p: Placement): string => {
   return known?.noun === "wall" ? `${p.ability} wall` : p.ability;
 };
 
+/** Cited rounds in a note. Short on purpose: a pointer to where to look, not the whole list. */
+export const NOTE_MAX_REFS = 5;
+
 /**
- * A short scouting note as plain text, built from the same evidence the finding shows. Aggregate counts only: no
- * identifiers, coordinates, round lists or links. A missing value is said to be missing, never written as zero.
+ * "Example rounds (5 of 14): Game 3 R13, R14; Game 2 R17." A varied pick, grouped by game. Game labels and round
+ * numbers only: no series or game ids, no links. Null when there are no rounds to cite.
+ */
+export function refsLine(title: string, refs: RoundRef[] | undefined | null, limit: number = NOTE_MAX_REFS): string | null {
+  const seen = new Set<string>();
+  const list = (Array.isArray(refs) ? refs : []).filter((r) => {
+    const key = `${r.gameId ?? r.game}|${r.round}`;
+    return seen.has(key) ? false : (seen.add(key), true);
+  });
+  if (list.length === 0) return null;
+  const picked = curateRounds(list, limit);
+  const games = new Map<string, { label: string; rounds: number[] }>();
+  for (const r of picked) {
+    const key = r.gameId ?? r.game;
+    const entry = games.get(key) ?? { label: r.gameLabel ?? r.game, rounds: [] };
+    entry.rounds.push(r.round);
+    games.set(key, entry);
+  }
+  const body = [...games.values()].map((g) => `${g.label} ${[...new Set(g.rounds)].sort((a, b) => a - b).map((n) => `R${n}`).join(", ")}`).join("; ");
+  return `${title} (${picked.length} of ${list.length}): ${body}.`;
+}
+
+/** Who a comparison counts, in the words a note uses. */
+const COMPARISON_WHO = (key: ComparisonKey, p: Placement): string =>
+  key === "eligible" ? `Other teams playing ${p.agent} used it in` : key === "peer" ? "Comparable teams in the same competitions used it in" : "All other teams, whatever their agents, used it in";
+
+/** What the chain's later games were compared with: the earlier, smoothed rate of the site without the chain. */
+export function chainBenchmarkLine(chain: Chain, site: string): string | null {
+  const b = chain.seq.benchmark;
+  if (!b || b.rate === null) return null;
+  const earlier = `${num(b.hits)} of ${plural(b.rounds, "earlier planted round")}`;
+  return `Benchmark for the later games: planted rounds without this chain went to ${site} in ${earlier}${b.smoothed ? `, smoothed to ${precisePct(b.rate)}` : ` (${precisePct(b.rate)})`}.`;
+}
+
+/** The limited-evidence line for a chain, when its later rounds come from few games. */
+export function chainLimitedLine(chain: Chain): string | null {
+  const l = chain.seq.later;
+  return l && l.rounds > 0 && l.games < FEW_LATER_GAMES ? limitedLaterLine(l.games) : null;
+}
+
+/** Said under every chain so a pattern in past rounds is not read as a cause or a forecast. */
+export const CHAIN_ASSOCIATION_NOTE = "This is a pattern in past rounds, not a cause or a forecast.";
+
+/**
+ * A short scouting note as plain text, built from the same evidence the finding shows. Aggregate counts and game and
+ * round numbers only: no ids, coordinates or links. Full-history counts are labelled descriptive and kept apart from
+ * the later check, which names the benchmark and its group. A missing value is said to be missing, never zero.
  */
 export function scoutingNote(input: NoteInput): string {
   const { teamName, side, placement: p } = input;
@@ -246,7 +406,7 @@ export function scoutingNote(input: NoteInput): string {
   parts.push(`Review ${p.agent}'s repeated ${WALL_OR_ABILITY(p)} setup from the same position and aim${place ? ` (near ${place})` : ""}.`);
 
   if (p.teamTrials > 0) {
-    parts.push(`It appeared in ${num(p.teamHits)} of ${num(p.teamTrials)} rounds across ${plural(p.games, "game")}.`);
+    parts.push(`Over its full history it appeared in ${num(p.teamHits)} of ${num(p.teamTrials)} rounds across ${plural(p.games, "game")}.`);
   } else {
     parts.push(`It was cast ${plural(p.casts, "time")} across ${plural(p.games, "game")}.`);
   }
@@ -255,17 +415,33 @@ export function scoutingNote(input: NoteInput): string {
   if (c.rate === null) {
     parts.push("No comparison with other teams was available.");
   } else {
-    const who = c.key === "eligible" ? `Other teams playing ${p.agent}` : c.label;
     const count = c.hits !== null && c.rounds !== null ? `${num(c.hits)} of ${num(c.rounds)} rounds` : c.rounds !== null ? `${precisePct(c.rate)} of ${num(c.rounds)} rounds` : precisePct(c.rate);
-    parts.push(`${who} used it in ${count}.${c.small ? ` That group is small (${plural(c.rounds ?? 0, "round")}), so a low rate does not prove nobody else does this.` : ""}`);
+    const broad = c.key === "league" ? " That group is every other team on this map and side, not only teams with this agent." : "";
+    const small = c.small ? ` That group is small (${plural(c.rounds ?? 0, "round")}), so a low rate does not prove nobody else does this.` : "";
+    parts.push(`${COMPARISON_WHO(c.key, p)} ${count}. This full-history comparison is descriptive.${broad}${small}`);
   }
 
   const l = laterOf(p);
   if (!l.available) {
     parts.push("Later games could not be checked for this setup.");
   } else {
-    const verdict = l.check === "held" ? " It cleared the comparison again." : l.check === "not-held" ? " It did not clear the comparison again." : " We could not verify it against other teams.";
-    parts.push(`It appeared in ${num(l.hits)} of ${num(l.rounds)} rounds in ${teamName}'s last ${l.games === 1 ? "game" : `${num(l.games)} games`}.${verdict}${l.few ? ` Only ${plural(l.games, "later game")}, so treat this as limited evidence.` : ""}`);
+    const range = laterRangeOf(p);
+    const b = laterBenchmarkOf(p);
+    const head = `Later check, with the setup as defined on the earlier games: it appeared in ${num(l.hits)} of ${num(l.rounds)} rounds in ${teamName}'s last ${l.games === 1 ? "game" : `${num(l.games)} games`}${range ? ` (95% range ${precisePct(range[0])} to ${precisePct(range[1])})` : ""}.`;
+    let verdict: string;
+    if (b.rate !== null && l.check !== "unchecked") {
+      const against = `the highest earlier benchmark, ${benchmarkPhrase(b)}`;
+      verdict = l.check === "held"
+        ? ` The low end of that range is above ${against}, so it cleared the comparison again.`
+        : ` The low end of that range is not above ${against}, so it did not clear the comparison again.`;
+    } else if (l.check === "held") {
+      verdict = " It cleared the comparison again.";
+    } else if (l.check === "not-held") {
+      verdict = " It did not clear the comparison again.";
+    } else {
+      verdict = b.rate !== null ? ` Highest earlier benchmark: ${benchmarkPhrase(b)}. We could not verify it against other teams.` : " We could not verify it against other teams.";
+    }
+    parts.push(`${head}${verdict}${l.few ? ` ${limitedLaterLine(l.games)}` : ""}`);
   }
 
   switch (p.landing) {
@@ -280,13 +456,27 @@ export function scoutingNote(input: NoteInput): string {
   }
   if (p.lowRate) parts.push("Positions were recorded once per second, so the spot and aim are less exact.");
 
+  const setupRefs = refsLine("Example rounds", input.refs ?? p.roundRefs);
+  if (setupRefs) parts.push(setupRefs);
+
   if (side === "Attack") {
     const chain = input.chain ?? chainOf(p);
     if (chain && input.siteLabel) {
       const { seq } = chain;
-      const base = `After ${seq.label}, the spike was planted on ${input.siteLabel} in ${num(seq.hits)} of ${plural(seq.rounds, "planted round")}.`;
-      const tail = chain.check === "held" ? " That cleared the comparison again on later games." : chain.check === "not-held" ? " That did not clear the comparison again on later games." : " Later games had too few planted rounds to check it.";
-      parts.push(base + tail);
+      const site = input.siteLabel;
+      let text = `After ${seq.label}, the spike was planted on ${site} in ${num(seq.hits)} of ${plural(seq.rounds, "planted round")} across all games.`;
+      const later = seq.later;
+      if (later && later.rounds > 0) {
+        const bench = seq.benchmark && seq.benchmark.rate !== null
+          ? `, against ${precisePct(seq.benchmark.rate)} for planted rounds without the chain on earlier games (smoothed from ${num(seq.benchmark.hits)} of ${num(seq.benchmark.rounds)})`
+          : "";
+        text += ` In later games, ${num(later.hits)} of ${plural(later.rounds, "planted round")} with the chain went to ${site}${bench}.`;
+      }
+      text += chain.check === "held" ? " That cleared the comparison again on later games." : chain.check === "not-held" ? " That did not clear the comparison again on later games." : " Later games had too few planted rounds to check it.";
+      const few = chainLimitedLine(chain);
+      parts.push(`${text}${few ? ` ${few}` : ""} ${CHAIN_ASSOCIATION_NOTE}`);
+      const chainRefs = refsLine("Chain rounds", seq.roundRefs, 4);
+      if (chainRefs) parts.push(chainRefs);
     } else {
       parts.push("No link to a particular attack destination was established.");
     }

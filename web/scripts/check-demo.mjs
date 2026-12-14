@@ -8,7 +8,7 @@ const base = server.resolvedUrls.local[0];
 let browser;
 try {
   browser = await chromium.launch({ channel: "chrome" });
-  for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
+  for (const [width, height] of [[1280, 800], [1440, 900], [1024, 768], [768, 1024], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
     page.setDefaultTimeout(6000);
     const errors = [];
@@ -60,18 +60,55 @@ try {
     await button("Copy scouting note").waitFor();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await check("brief", true);
+    await button("View supporting rounds").click();
+    const lists = page.locator(".round-lists").first();
+    const setup = lists.locator(".round-review").filter({ hasText: "Rounds with this setup" });
+    const chain = lists.locator(".round-review").filter({ hasText: "Planted rounds with this chain" });
+    await chain.waitFor();
+    for (const [target, other] of [[chain, setup], [setup, chain]]) {
+      const before = await target.locator("li").count();
+      const unchanged = await other.locator("li").allTextContents();
+      await target.getByRole("button", { name: "See every round" }).click();
+      assert.ok(await target.locator("li").count() > before);
+      assert.deepEqual(await other.locator("li").allTextContents(), unchanged);
+      await check("expanded rounds");
+      await target.getByRole("button", { name: "Show fewer rounds" }).click();
+      assert.equal(await target.locator("li").count(), before);
+    }
+    await button("Hide supporting rounds").click();
     await page.evaluate(() => { window.denyCopy = true; });
     await button("Copy scouting note").click();
     const fallback = page.getByRole("textbox", { name: "Scouting note text" });
     await fallback.waitFor();
     assert.match(await fallback.inputValue(), /Rivals/);
     await check("fallback");
-    await page.getByRole("button", { name: /Guide/i }).first().click();
+    assert.equal(await page.getByRole("main").count(), 1);
+    const guide = button("Guide");
+    await guide.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    for (const key of [null, "Shift+Tab", "Tab", "Tab"]) {
+      if (key) await page.keyboard.press(key);
+      assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)), "Guide lost focus");
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await guide.evaluate(el => document.activeElement === el), "Guide did not restore focus");
+    await guide.click();
     await button("Open Before site hits").click();
     await page.locator(".research-bar").waitFor();
     await page.goto(base + "?tab=window");
     await page.locator(".research-bar").waitFor();
     await check("research");
+    await page.goto(base + "?tab=replay&series=demo-series-1&game=demo-lotus-1&round=99");
+    await page.getByRole("heading", { name: "This replay link can't be opened" }).waitFor();
+    assert.equal(await page.locator(".replay-tab-body").count(), 0);
+    assert.equal(new URL(page.url()).searchParams.get("round"), "99");
+    await check("unavailable replay");
+    await page.getByRole("button", { name: /Open the synthetic example/ }).click();
+    await page.locator(".replay-tab-body").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("round"), "3");
     assert.deepEqual(errors, []);
     await page.close();
     console.log("Passed", width, height);

@@ -160,6 +160,11 @@ class Finding:
     earlier_hits: int = 0         # earlier games only: rounds with the sequence that planted on `site`
     earlier_rounds: int = 0       # earlier games only: planted rounds with the sequence
     earlier_team_rate: float | None = None  # earlier games only: share of the team's planted rounds on `site`
+    # The non-chain benchmark the later games are tested against: the earlier rate of `site` in planted rounds
+    # WITHOUT the sequence, smoothed as (hits + 1) / (rounds + 2). `rest_*` are its raw earlier counts.
+    benchmark: float | None = None
+    rest_hits: int = 0
+    rest_rounds: int = 0
 
 
 def analyse_sequences(spots: list[Placement], index: CastIndex, plants: pd.DataFrame, sites: SiteModel,
@@ -213,8 +218,8 @@ def analyse_sequences(spots: list[Placement], index: CastIndex, plants: pd.DataF
         later = [k for k in all_rounds if k[1] in test_games]
         l_hits = sum(site_of[k] == site for k in later)
         validated: bool | None = None
+        p0 = (rest_h + 1) / (rest_n + 2)  # earlier rate of this site without the sequence, smoothed
         if len(later) >= params.min_test_rounds:
-            p0 = (rest_h + 1) / (rest_n + 2)  # earlier rate of this site without the sequence, smoothed
             validated = bool(binom_sf(l_hits, len(later), p0) <= params.test_alpha and l_hits / len(later) > p0)
         last = {k: t for k, t in hits_list}
         refs = tuple((k[0], k[1], k[2], int(last[k])) for k in all_rounds)
@@ -224,6 +229,7 @@ def analyse_sequences(spots: list[Placement], index: CastIndex, plants: pd.DataF
             team_rate=n_site_all / len(site_of), validated=validated, adjusted_p=float(a),
             later_hits=l_hits, later_rounds=len(later), later_games=len({k[1] for k in later}), refs=refs,
             earlier_hits=h, earlier_rounds=n, earlier_team_rate=k_site[site] / n_tr,
+            benchmark=p0, rest_hits=rest_h, rest_rounds=rest_n,
         ))
     if stats is not None:
         stats["passed"] = len(out)

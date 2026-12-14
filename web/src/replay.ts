@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DEMO_REPLAY_MAX_MS, DEMO_REPLAY_MIN_MS, demoReplayProblem, isDemoId } from "./demoReplay";
 
 export interface GameTeamSummary {
   id: string;
@@ -173,7 +174,83 @@ export interface ReplayTarget {
   highlightAbility?: string | null;
   highlightAgent?: string | null;
   highlightCastMs?: number | null;
+  /** True when the target came from a link. A linked target is never swapped for another game when the filters change. */
+  linked?: boolean;
 }
+
+/** The replay part of a link, kept as written so the unavailable state can show what was asked for. */
+export interface RawReplayLink {
+  series: string | null;
+  game: string | null;
+  round: string | null;
+  t: string | null;
+}
+
+export type ReplayLink =
+  | { kind: "none" }
+  | { kind: "ok"; target: ReplayTarget }
+  | { kind: "invalid"; reason: string; raw: RawReplayLink };
+
+export interface ReplayLinkOptions {
+  /** Judges' build: demo ids are refused later with a snapshot error, so the synthetic pair check is skipped. */
+  judge?: boolean;
+  /** Demo build: only the synthetic games exist, so any other id is unavailable. */
+  demoOnly?: boolean;
+}
+
+const WHOLE_ROUND = /^[1-9]\d{0,5}$/;
+const SEEK_MS = /^-?\d{1,9}(\.\d+)?$/;
+
+/**
+ * Read `series`, `game`, `round` and `t` from a query string and check them together. The game and round are a pair:
+ * a malformed value or an impossible pair is reported as invalid, never repaired. A link with none of the keys is
+ * `none` (an ordinary visit). A missing `round` alone means round 1; every other absence or malformation is invalid.
+ */
+export function parseReplayLink(search: string, opts: ReplayLinkOptions = {}): ReplayLink {
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(search);
+  } catch {
+    return { kind: "none" };
+  }
+  const read = (key: string): string | null => {
+    const v = params.get(key);
+    return v === null ? null : v.trim().slice(0, 80);
+  };
+  const raw: RawReplayLink = { series: read("series"), game: read("game"), round: read("round"), t: read("t") };
+  const seriesId = raw.series || null;
+  const gameId = raw.game || null;
+  if (!seriesId && !gameId) {
+    // Round or time without a game cannot point at anything; only call it out when the link is plainly a replay link.
+    return raw.round !== null || raw.t !== null ? invalidLink("The link names a round or a time but not which game it belongs to.", raw) : { kind: "none" };
+  }
+  if (!seriesId || !gameId) return invalidLink("The link names a series or a game but not both, so it cannot say which match to open.", raw);
+
+  let roundNo = 1;
+  if (raw.round !== null) {
+    if (!WHOLE_ROUND.test(raw.round)) return invalidLink(`"${raw.round}" is not a round number. Rounds are whole numbers starting at 1.`, raw);
+    roundNo = Number(raw.round);
+  }
+  let seekMs: number | null = null;
+  if (raw.t !== null) {
+    if (!SEEK_MS.test(raw.t)) return invalidLink(`"${raw.t}" is not a time in milliseconds.`, raw);
+    seekMs = Number(raw.t);
+  }
+
+  if (!opts.judge) {
+    const eitherDemo = isDemoId(seriesId) || isDemoId(gameId);
+    if (eitherDemo || opts.demoOnly) {
+      const problem = demoReplayProblem(seriesId, gameId, roundNo);
+      if (problem) return invalidLink(problem, raw);
+      if (seekMs !== null && (seekMs < DEMO_REPLAY_MIN_MS || seekMs > DEMO_REPLAY_MAX_MS)) {
+        return invalidLink(`The synthetic replay runs from ${DEMO_REPLAY_MIN_MS / 1000}s to ${DEMO_REPLAY_MAX_MS / 1000}s, so ${seekMs / 1000}s is outside it.`, raw);
+      }
+    }
+  }
+  return { kind: "ok", target: { seriesId, gameId, roundNo, seekMs, linked: true } };
+}
+
+const invalidLink = (reason: string, raw: RawReplayLink): ReplayLink => ({ kind: "invalid", reason, raw });
 
 export interface InterpolatedPlayer extends ReplayPlayerMeta, ReplayPlayerFrame {
   damagedRecently: boolean;

@@ -1,6 +1,9 @@
 import { baselineOf, chainLaterSentence, chainSentence, repetitionSentence, type Chain } from "../brief";
-import { comparisonGroups, groupCount, smallSampleNote } from "../briefNote";
-import { pct, reliability } from "../format";
+import {
+  CHAIN_ASSOCIATION_NOTE, COMPARISON_SCOPE, chainBenchmarkLine, chainLimitedLine, comparisonGroups, earlierDefinitionLine, groupCount,
+  smallSampleNote,
+} from "../briefNote";
+import { reliability } from "../format";
 import type { Placement } from "../data";
 import { ComparisonBar } from "./ComparisonBar";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
@@ -10,12 +13,17 @@ import { BADGE_TIPS, LimitBadge } from "./InfoTip";
  * happened; it does not say what will happen. The team's overall plant share is the comparison.
  */
 export function ChainSummary({ chain, site }: { chain: Chain; site: string }) {
+  const benchmark = chainBenchmarkLine(chain, site);
+  const limited = chainLimitedLine(chain);
   return (
     <div className="chain-summary">
       <h4>Where did the attack end?</h4>
       <p className="chain-label">{chain.seq.label}</p>
       <p>{chainSentence(chain, site)}</p>
       <p className={`chain-later chain-${chain.check}`}>{chainLaterSentence(chain, site)}</p>
+      {benchmark && <p className="chain-benchmark">{benchmark}</p>}
+      {limited && <p className="chain-limited evidence-warn">{limited}</p>}
+      <p className="quiet">{CHAIN_ASSOCIATION_NOTE}</p>
     </div>
   );
 }
@@ -25,7 +33,7 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
   const rate = p.teamTrials ? p.teamHits / p.teamTrials : null;
   const rel = reliability(p.games);
   const base = baselineOf(p);
-  const earlier = p.earlierSample;
+  const definition = earlierDefinitionLine(p);
   const groups = comparisonGroups(p);
   return (
     <div className="evidence-body">
@@ -65,13 +73,8 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
           );
         })}
       </ul>
-      {earlier && (
-        <p className="evidence-held">
-          We fixed the spot and aim using the first {earlier.games} games ({earlier.hits} of {earlier.rounds} rounds).
-          The later check uses that earlier definition, which can differ slightly from the full-history map.
-          {p.earlierBenchmark != null && ` Its highest comparison rate was ${pct(p.earlierBenchmark)}.`}
-        </p>
-      )}
+      <p className="quiet">{COMPARISON_SCOPE}</p>
+      {definition && <p className="evidence-held">{definition}</p>}
       <p className="evidence-held">{repetitionSentence(p)}</p>
       {!!p.unobservedRounds && <p className="evidence-warn">Excluded {p.unobservedRounds} rounds from games without ability data.</p>}
       <div className="badge-row">

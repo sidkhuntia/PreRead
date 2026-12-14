@@ -33,11 +33,11 @@ export type Baseline = { rate: number | null; label: string; rounds: number | nu
  */
 export function baselineOf(p: Placement): Baseline {
   const options: Baseline[] = [
-    { rate: p.leagueRate, label: "Other teams", rounds: p.baselineRounds?.league ?? null },
+    { rate: p.leagueRate, label: "All other teams, any agent", rounds: p.baselineRounds?.league ?? null },
     { rate: p.eligibleRate ?? null, label: "Other teams with this agent", rounds: p.baselineRounds?.eligible ?? null },
-    { rate: p.peerRate ?? null, label: "Comparable teams", rounds: p.baselineRounds?.peer ?? null },
+    { rate: p.peerRate ?? null, label: "Comparable teams, same competitions", rounds: p.baselineRounds?.peer ?? null },
   ];
-  let best: Baseline = { rate: null, label: "Other teams", rounds: null };
+  let best: Baseline = { rate: null, label: "All other teams, any agent", rounds: null };
   for (const o of options) {
     if (o.rate !== null && (best.rate === null || o.rate >= best.rate)) best = o;
   }

@@ -116,3 +116,9 @@ Append new decisions at the top. Format: date, decision, reason.
 - Separate the full-history map from the fixed earlier setup used to check later games. Keep local details out of the judge export to preserve its approved format.
 - Flag groups below 100 rounds and checks below three games for context. These display warnings never determine a verdict.
 - Keep this work on the owner-requested preview branch. Publish only its forced synthetic bundle to a Pages preview.
+
+## 2026-12-14 | Preview review priorities
+
+- Keep the statistical rule fixed. Show the comparison used for the later check separately because the full-history rate answers a different question.
+- Keep placement and plant evidence separate. A matching cast alone cannot establish a plant outcome. Unavailable rounds must never silently open another example.
+- Lead the revised submission draft with the synthetic Viper and Fade comparison. The earlier Lotus result uses a different method and the private build has its own verification path.

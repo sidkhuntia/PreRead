@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Check } from "../brief";
 import {
-  LATER_LABEL, WHY_THOSE_TEAMS, everyoneLine, explainer, keptDoingLine, laterLine, laterOf, primaryComparison, smallSampleNote, standoutLine,
+  LATER_LABEL, comparisonScope, everyoneLine, explainer, keptDoingLine, laterLine, laterOf, laterRangeLine, laterVerdictLine, limitedLaterLine,
+  primaryComparison, smallSampleNote, standoutLine,
 } from "../briefNote";
 import type { Placement } from "../data";
 import { CopyNote } from "./CopyNote";
@@ -41,6 +42,8 @@ export function FindingStory({ p, teamName, lead = false, mirror = false }: { p:
   const compare = primaryComparison(p);
   const later = laterOf(p);
   const small = smallSampleNote(compare);
+  const range = laterRangeLine(p);
+  const verdictLine = laterVerdictLine(p);
   const rate = p.teamTrials > 0 ? p.teamHits / p.teamTrials : null;
   const tone = (mirror ? LATER_TONE_MIRROR : LATER_TONE)[later.check];
   return (
@@ -57,7 +60,7 @@ export function FindingStory({ p, teamName, lead = false, mirror = false }: { p:
         <h4>Does everyone do that?</h4>
         <p>{everyoneLine(p)}</p>
         <Bar rate={compare.rate} kind="others" label={compare.label} />
-        <p className="story-why">{compare.rate === null ? "Without a comparison, we cannot say how unusual this is." : compare.key === "eligible" ? WHY_THOSE_TEAMS : "The comparison uses the available group on the same map and side."}</p>
+        <p className="story-why">{comparisonScope(compare.rate === null ? null : compare.key)}</p>
         {small && <p className="story-warn">{small}</p>}
       </section>
 
@@ -67,8 +70,10 @@ export function FindingStory({ p, teamName, lead = false, mirror = false }: { p:
         <Bar rate={later.rate} kind="later" label="Later games" />
         <p className="story-verdict">
           <Verdict label={LATER_LABEL[later.check]} tone={tone} />
-          {later.few && <span className="story-warn-inline">Only {later.games === 1 ? "1 later game" : `${later.games} later games`}, so this is limited evidence.</span>}
+          {later.few && <span className="story-warn-inline">{limitedLaterLine(later.games)}</span>}
         </p>
+        {range && <p className="story-why story-range">{range}</p>}
+        {verdictLine && <p className="story-why story-benchmark">{verdictLine}</p>}
       </section>
     </div>
   );

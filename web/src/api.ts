@@ -2,7 +2,7 @@ import {
   demoInterpret, demoLeagues, demoMaps, demoMirror, demoPlacementsFor, demoRadar, demoTeams, demoWindows,
   type BaselineRounds, type HeldOut, type LaterSupport, type Placement, type RoundRef, type SequenceEvidence,
 } from "./data";
-import { demoGameDetailFor, demoGames, getDemoReplay, isDemoId } from "./demoReplay";
+import { demoGameDetailFor, demoGames, demoReplayProblem, getDemoReplay, isDemoId } from "./demoReplay";
 import { clockLabel } from "./format";
 import type { GameDetail, GameSummary, RoundReplay } from "./replay";
 
@@ -14,6 +14,7 @@ interface ApiHeldOut { hits: number; rounds: number; games: number }
 interface ApiSequence {
   label: string; hits: number; rounds: number; site: number; teamRate?: number | null; validated?: boolean | null;
   adjustedP?: number | null; later?: ApiHeldOut | null; members?: number[];
+  benchmark?: SequenceEvidence["benchmark"];
   roundRefs?: ApiRef[]; rounds_refs?: ApiRef[];
 }
 export interface ApiPlacement {
@@ -24,6 +25,7 @@ export interface ApiPlacement {
   /** Optional evidence fields; older snapshots do not carry them. */
   peerRate?: number | null; eligibleRate?: number | null; heldOut?: ApiHeldOut | null; sequence?: ApiSequence | ApiSequence[] | null;
   baselineRounds?: { league?: number | null; eligible?: number | null; peer?: number | null } | null;
+  laterCheck?: Placement["laterCheck"];
   repeated?: boolean | null;
   unobservedRounds?: number;
   earlier?: { rounds: number; teamRounds: number; sampleGames: number; strictestRate?: number | null } | null;
@@ -73,7 +75,11 @@ export function parseSequence(v: unknown): SequenceEvidence | null {
     const o = item as Partial<ApiSequence>;
     const hits = count(o.hits), rounds = count(o.rounds);
     if (typeof o.label !== "string" || !o.label || hits === null || rounds === null || rounds === 0 || hits > rounds || !isNum(o.site)) continue;
+    const b = o.benchmark;
+    const restHits = count(b?.hits), restRounds = count(b?.rounds);
     out.push({
+      benchmark: b && restHits !== null && restRounds !== null && restHits <= restRounds && b.smoothed === true
+        ? { rate: fraction(b.rate), hits: restHits, rounds: restRounds, smoothed: true } : null,
       label: o.label, hits, rounds, site: o.site, teamRate: fraction(o.teamRate), validated: parseVerdict(o.validated),
       adjustedP: fraction(o.adjustedP), later: parseLater(o.later),
       members: (Array.isArray(o.members) ? o.members : []).filter((m): m is number => isNum(m)),
@@ -82,6 +88,19 @@ export function parseSequence(v: unknown): SequenceEvidence | null {
   }
   out.sort((a, b) => verdictRank(b.validated) - verdictRank(a.validated) || b.hits / b.rounds - a.hits / a.rounds || b.rounds - a.rounds);
   return out[0] ?? null;
+}
+
+function parseLaterCheck(check: ApiPlacement["laterCheck"]): Placement["laterCheck"] {
+  if (!check || typeof check !== "object") return null;
+  const { cohort, laterInterval } = check;
+  const [low, high] = Array.isArray(laterInterval) && laterInterval.length === 2 ? laterInterval.map(fraction) : [];
+  return {
+    cohort: cohort === "league" || cohort === "eligible" || cohort === "peer" ? cohort : null,
+    benchmark: fraction(check.benchmark),
+    benchmarkRounds: count(check.benchmarkRounds),
+    laterInterval: low != null && high != null && low <= high ? [low, high] : null,
+    earlierSample: parseHeldOut(check.earlierSample),
+  };
 }
 
 export function fromApi(a: ApiPlacement): Placement {
@@ -100,6 +119,7 @@ export function fromApi(a: ApiPlacement): Placement {
     earlierSample: a.earlier ? parseHeldOut({
       hits: a.earlier.rounds, rounds: a.earlier.teamRounds, games: a.earlier.sampleGames,
     }) : null,
+    laterCheck: parseLaterCheck(a.laterCheck),
     earlierBenchmark: fraction(a.earlier?.strictestRate),
     unobservedRounds: count(a.unobservedRounds),
     sequence: parseSequence(a.sequence),
@@ -280,7 +300,8 @@ export async function loadGameDetail(gameId: string): Promise<{
   }
   const data = await getJson<GameDetail>(url, "Game scoreboard");
   if (data) return { detail: data, synthetic: false };
-  return { detail: demoGameDetailFor(gameId), synthetic: true };
+  // The service is not running and the id is not a synthetic game: there is no scoreboard, and none is made up.
+  return { detail: null, synthetic: false };
 }
 
 export interface ReplayLoadResult {
@@ -297,7 +318,17 @@ export async function loadReplay(
 ): Promise<ReplayLoadResult> {
   const url = `/api/replay/${encodeURIComponent(seriesId)}/${encodeURIComponent(gameId)}/${encodeURIComponent(String(roundNo))}`;
   const what = "2D replay";
-  const demo = () => ({ replay: getDemoReplay(roundNo, gameId), synthetic: true });
+  /** Serves the synthetic round only for an exact synthetic (series, game, round); anything else is reported, not swapped or clamped. */
+  const demo = (): ReplayLoadResult => {
+    const problem = demoReplayProblem(seriesId, gameId, roundNo);
+    if (problem) return { replay: null, synthetic: true, unavailableCode: "demo_replay_invalid", unavailableMessage: problem };
+    return { replay: getDemoReplay(roundNo, gameId), synthetic: true };
+  };
+  /** A real-looking id with no service to ask: say so instead of showing a synthetic game in its place. */
+  const unreachable = (): ReplayLoadResult =>
+    forceDemo() || isDemoId(seriesId) || isDemoId(gameId)
+      ? demo()
+      : { replay: null, synthetic: false, unavailableCode: "replay_unreachable", unavailableMessage: "The replay service could not be reached, so this round cannot be shown." };
   if (isJudge() && (isDemoId(seriesId) || isDemoId(gameId))) throw new SnapshotError(what, url, "demo-id");
   if (forceDemo() || isDemoId(seriesId) || isDemoId(gameId)) return demo();
   let res: Response;
@@ -305,7 +336,7 @@ export async function loadReplay(
     res = await fetch(url);
   } catch {
     if (isJudge()) throw new SnapshotError(what, url, "network");
-    return demo();
+    return unreachable();
   }
   if (res.ok) {
     let body: RoundReplay | null = null;
@@ -319,7 +350,7 @@ export async function loadReplay(
       return { replay: body, synthetic: false };
     }
     if (isJudge()) throw new SnapshotError(what, url, "invalid", res.status);
-    return demo();
+    return unreachable();
   }
   if (res.status === 404) {
     let code = "replay_unavailable";
@@ -341,5 +372,5 @@ export async function loadReplay(
     const failure = res.status === 401 || res.status === 403 ? "auth" : res.status >= 500 ? "server" : "invalid";
     throw new SnapshotError(what, url, failure, res.status);
   }
-  return demo();
+  return unreachable();
 }

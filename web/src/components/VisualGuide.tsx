@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { focusableWithin, trapFocusIndex } from "../a11y";
 import { replaysAvailable } from "../api";
 import { BADGE_TIPS } from "./InfoTip";
 
@@ -17,7 +18,7 @@ export function QuickCueStrip({
     tab === "scout"
       ? [
           { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
-          { glyph: "bar", text: "+pp = gap vs league baseline" },
+          { glyph: "bar", text: "+pp = percentage point gap against other teams on this map and side" },
           {
             glyph: "tip",
             text: replays
@@ -122,25 +123,68 @@ export function VisualGuideModal({
   open,
   onClose,
   onOpenResearch,
+  mode,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenResearch: () => void;
+  /** Carries the mirror accent colour, because the dialog sits outside the app shell. */
+  mode?: "scout" | "mirror";
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Move focus into the dialog when it opens. The app gives focus back to whatever opened it once the page is live
+  // again (App sets and clears `inert` on the page behind), because a control cannot take focus while it is inert.
   useEffect(() => {
     if (!open) return;
+    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   if (!open) return null;
 
+  /** Keep Tab and Shift+Tab inside the dialog. The page behind is also inert, so this only wraps the ends. */
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const controls = focusableWithin(panel);
+    if (controls.length === 0) {
+      e.preventDefault();
+      panel.focus();
+      return;
+    }
+    const at = controls.indexOf(document.activeElement as HTMLElement);
+    const next = trapFocusIndex(at, controls.length, e.shiftKey);
+    if (next !== null) {
+      e.preventDefault();
+      controls[next].focus();
+    }
+  };
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" data-mode={mode} onClick={onClose}>
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={trapTab}
+      >
         <div className="modal-head">
           <div>
             <h2 id="guide-title">How to read PreRead</h2>

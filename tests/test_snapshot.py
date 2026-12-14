@@ -135,7 +135,7 @@ def test_scout_preserves_approved_fields_and_bounds_round_links(snapshot_export)
             assert total == len(l["rounds_refs"]) == l["rounds"], "counts stay complete"
             assert len(refs) <= TEST_SELECTION.max_refs_per_placement
             assert all(r["game"] in game_ids for r in refs), "every round link opens a game the snapshot can show"
-            local_fields = {"earlier", "comparisonDates", "unobservedRounds"}
+            local_fields = {"earlier", "comparisonDates", "unobservedRounds", "laterCheck", "benchmark"}
             assert local_fields.isdisjoint(s)
             l = {k: v for k, v in l.items() if k not in local_fields | {"rounds_refs"}}
             assert s == l
@@ -151,7 +151,7 @@ def test_round_links_are_capped_and_only_point_at_exported_games(snapshot_export
 
 
 def test_local_validation_details_never_enter_judge_pack():
-    local = {"earlier": {"aim": [1, 0, 0]}, "comparisonDates": {"from": None}, "unobservedRounds": 4}
+    local = {"laterCheck": {"benchmark": 0.2}, "earlier": {"aim": [1, 0, 0]}, "comparisonDates": {"from": None}, "unobservedRounds": 4}
     payload = {"placements": [{**local, "repeated": True, "rounds_refs": []}]}
     result = snapshot._trim_refs(payload, set(), 1)
     assert result["placements"] == [{"repeated": True, "rounds_refs": [], "roundsRefsTotal": 0}]
@@ -160,11 +160,12 @@ def test_local_validation_details_never_enter_judge_pack():
 
 def test_nested_sequence_links_are_trimmed_too():
     payload = {"placements": [{"rounds_refs": [{"game": "a"}, {"game": "b"}, {"game": "a"}],
-                               "sequence": {"label": "x", "earlier": {"hits": 2}, "roundRefs": [{"game": "b"}, {"game": "a"}, {"game": "a"}]}}]}
+                               "sequence": {"label": "x", "earlier": {"hits": 2}, "benchmark": {"rate": 0.3},
+                                            "roundRefs": [{"game": "b"}, {"game": "a"}, {"game": "a"}]}}]}
     out = snapshot._trim_refs(payload, {"a"}, 1)
     p = out["placements"][0]
     assert p["rounds_refs"] == [{"game": "a"}] and p["roundsRefsTotal"] == 3
-    assert "earlier" not in p["sequence"]
+    assert {"earlier", "benchmark"}.isdisjoint(p["sequence"])
     assert p["sequence"]["roundRefs"] == [{"game": "a"}]
     assert len(payload["placements"][0]["rounds_refs"]) == 3, "the API's cached result is not mutated"
 

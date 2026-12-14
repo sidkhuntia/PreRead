@@ -4,7 +4,7 @@ Copy-ready text and a checklist for the Cloud9 x JetBrains "Sky's The Limit" Dev
 
 **Preview draft.** The public preview uses invented matches. The December 13 case below is historical. Reproduce the figures before using them in a submission for the revised build.
 
-This pack claims two kinds of things. First, what `README.md` and `docs/METHODOLOGY.md` document as built: the Brief, the Mirror Audit, fair baselines, the later-games check, Change Radar, the last-10-to-20-seconds panel and Replay & Stats. Second, one worked result, Cloud9 GC on Lotus attacking, with its numbers and limits in `docs/gates/lotus_case.md` (reproducible with the script in that file). No validated sequence is claimed: Cloud9 GC has none, and Gate 5 found 11 sequences across all teams, none testable on later games. Never submit a number that is not in `docs/gates/lotus_case.md`, another gate file or on a screen.
+Use the synthetic walkthrough for the revised workflow. The private judge snapshot predates this preview and has no replay. The [December 13 Lotus analysis](gates/lotus_case.md) documents the earlier method only. Verify the deployed workflow separately before submitting.
 
 ## Requirements and status
 
@@ -27,13 +27,13 @@ If Cloud9 were scouting Cloud9, what would stand out? PreRead helps coaches choo
 
 Scouts watch hours of video to find an opponent's habits, then hope the habits matter. We wanted two things a scout can defend in a meeting: a count they can check, and a clear line between "they do this" and "this tells you where the round is going".
 
-PreRead reads the match data and shows a team's utility habits for a map and side. The investigation we show is Cloud9 Game Changers on Lotus, attacking, over 7 games and 76 rounds. Their Viper put the same smoke wall, from the same spot and aim, in 42 of those rounds (55 percent, range 44 to 66 percent), mostly before the round clock starts. Other teams do it far less. Counted with the same rule, the spot appears in 2.1 percent of rounds across all other teams on the map and side, and in 4.7 percent (149 of 3,201 rounds) among teams that had a Viper. Teams from the same competitions did it in 0 of 33 rounds, which is too small a sample to lean on.
+In the synthetic Mirror walkthrough, a Viper wall appears in 18 of 36 Lotus attack rounds. Other teams with Viper use the same setup in 36 of 480 rounds. The map shows where the player stood and aimed. It cannot tell us where the wall landed or which site the team planned to attack.
 
-We then look for the habit in later games. PreRead finds habits in the earlier 5 games and counts only the last 2. In those it appears in 10 of 20 rounds (range 30 to 70 percent), above the 4.7 percent comparison. So the habit is repeated, unusual and still there later. That is repetition evidence, not a prediction: we see where the smoke was cast and aimed, not where it landed, and we make no claim about which site Cloud9 attacks. No placement for this team carries a sequence, and Gate 5, which tests utility sequences, found none it could test on later games (it needs teams with at least 8 games on a map; Cloud9 GC has 7). The full figures and limits are in `docs/gates/lotus_case.md`.
+Would we put that wall in a review queue? We define the setup using earlier games and check it in a game held back. The wall appears in 6 of 12 rounds. Even the low end of its estimated range clears the strongest available comparison for that earlier definition. The Fade setup appears just once in 12 later rounds and has weaker evidence. We would watch the wall first. One later game still leaves room for doubt.
 
 Separately, a map-level, retrospective model asks whether utility seen 10 to 20 seconds before an attack predicts the site on games the model never saw. It is not a Cloud9 result, it is not used for the finding above, and PreRead says "No reliable tell" where it does not hold (it fails on Bind in our documented run). It describes past rounds and is not a live warning.
 
-Start in Mirror and inspect one setup. The map shows where the player stood and aimed. Compare the counts, open the supporting rounds and copy a note. Switch to Scout opponent to use the same workflow on another team. Site associations appear only where the data supports a separate check.
+In the synthetic preview, start in Mirror and inspect one setup. Compare the counts, open the supporting rounds and copy a note. Switch to Scout opponent to use the same workflow on another team. Site associations appear only where the data supports a separate check.
 
 ## How it was built
 
@@ -78,7 +78,7 @@ Judge credentials and any private judge URL belong only in the Devpost "testing 
 ## Final pre-submit checks
 
 - [ ] Every claim in this file matches `docs/gates/lotus_case.md`, the README feature table and `docs/METHODOLOGY.md`. Rerun the script in `lotus_case.md` first.
-- [ ] README and `docs/METHODOLOGY.md` use the current figures (42 of 76) and list the Brief, Audit, peer comparison and later-match check as built. Search the repository for "66 of 76": it should appear only where the old figure is explained as superseded.
+- [ ] Verify revised figures against a local rerun before quoting them. Keep historical results separate and check the private build against its own testing instructions.
 - [ ] Screenshots: confirm the synthetic label is visible and no historical figures are attributed to invented matches.
 - [ ] YouTube video is public and 3 minutes or less; link added; every number said matches a number on screen.
 - [ ] Testing instructions: exactly one case kept. If Case 1, tested from a private browser window at 1280 x 800 and 390 x 844.

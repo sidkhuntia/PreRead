@@ -2,15 +2,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { chainOf } from "./brief";
 import {
-  NO_DESTINATION_NOTE, comparisonGroups, copyText, everyoneLine, explainer, groupCount, hitsOf, keptDoingLine, laterLine, laterOf,
-  primaryComparison, scoutingNote, smallSampleNote, standoutLine,
+  CHAIN_ASSOCIATION_NOTE, COMPARISON_SCOPE, NO_DESTINATION_NOTE, benchmarkPhrase, chainBenchmarkLine, chainLimitedLine, comparisonGroups,
+  comparisonScope, copyText, earlierDefinitionLine, everyoneLine, explainer, groupCount, hitsOf, keptDoingLine, laterBenchmarkOf, laterLine,
+  laterOf, laterRangeLine, laterRangeOf, laterVerdictLine, primaryComparison, refsLine, scoutingNote, smallSampleNote, standoutLine,
 } from "./briefNote";
 import { BriefTab } from "./components/BriefTab";
 import { AuditTab } from "./components/AuditTab";
-import { FindingEvidence } from "./components/FindingEvidence";
-import { demoOpponentPlacements, type Placement, type RoundRef, type SequenceEvidence } from "./data";
+import { ChainSummary, FindingEvidence } from "./components/FindingEvidence";
+import { FindingStory } from "./components/FindingStory";
+import { demoOpponentPlacements, type LaterCheck, type Placement, type RoundRef, type SequenceEvidence } from "./data";
 
-const ref = (gameId: string, round: number): RoundRef => ({ game: gameId, gameId, seriesId: "s", round, clock: "0:06", clockMs: 6000 });
+const ref = (gameId: string, round: number): RoundRef => ({ game: gameId, gameLabel: `Game ${gameId.slice(1)}`, gameId, seriesId: "sid-private", round, clock: "0:06", clockMs: 6000 });
+
+/** The recorded Lotus example's later check: the highest earlier benchmark is 20% from 220 comparable-team rounds. */
+const check = (over: Partial<LaterCheck> = {}): LaterCheck => ({
+  benchmark: 0.2, cohort: "peer", benchmarkRounds: 220, laterInterval: [0.299, 0.701], earlierSample: { hits: 32, rounds: 56, games: 5 }, ...over,
+});
 
 /** Synthetic stand-in shaped like the recorded Lotus example: 42 of 76, 149 of 3,201, 10 of 20 in 2 later games. */
 function wall(over: Partial<Placement> = {}): Placement {
@@ -27,26 +34,43 @@ const seq = (over: Partial<SequenceEvidence> = {}): SequenceEvidence => ({
   label: "Dark Cover then Toxic Screen", hits: 10, rounds: 12, site: 2, teamRate: 0.4, validated: true, adjustedP: 0.01,
   later: { hits: 3, rounds: 4, games: 1 }, members: [1, 2], roundRefs: [], ...over,
 });
+const benchmark = { rate: 5 / 18, hits: 4, rounds: 16, smoothed: true };
 
 const dash = String.fromCharCode(8212);
 const base = { teamName: "Cloud9 GC", map: "lotus", side: "Attack" as const };
 
 describe("scouting note", () => {
   it("writes the worked example from the displayed evidence", () => {
-    const note = scoutingNote({ ...base, placement: wall(), synthetic: false });
+    const note = scoutingNote({ ...base, placement: wall({ laterCheck: check(), roundRefs: [] }), synthetic: false });
     expect(note).toBe(
       "Cloud9 GC, Lotus, attack. Review Viper's repeated Toxic Screen wall setup from the same position and aim (near B main wall). " +
-        "It appeared in 42 of 76 rounds across 7 games. Other teams playing Viper used it in 149 of 3,201 rounds. " +
-        "It appeared in 10 of 20 rounds in Cloud9 GC's last 2 games. It cleared the comparison again. Only 2 later games, so treat this as limited evidence. " +
+        "Over its full history it appeared in 42 of 76 rounds across 7 games. " +
+        "Other teams playing Viper used it in 149 of 3,201 rounds. This full-history comparison is descriptive. " +
+        "Later check, with the setup as defined on the earlier games: it appeared in 10 of 20 rounds in Cloud9 GC's last 2 games (95% range 29.9% to 70.1%). " +
+        "The low end of that range is above the highest earlier benchmark, 20% for comparable teams in the same competitions (44 of 220 rounds), so it cleared the comparison again. " +
+        "Only 2 later games, so treat this as limited evidence. " +
         "The data shows aim only. No link to a particular attack destination was established.",
     );
+  });
+
+  it("keeps the full-history comparison apart from the later benchmark, and names both groups", () => {
+    const note = scoutingNote({ ...base, placement: wall({ laterCheck: check({ cohort: "eligible", benchmark: 149 / 3201, benchmarkRounds: 3201 }) }) });
+    expect(note).toContain("Other teams playing Viper used it in 149 of 3,201 rounds. This full-history comparison is descriptive.");
+    expect(note).toContain("the highest earlier benchmark, 4.7% for other teams that had this agent (149 of 3,201 rounds)");
+    expect(scoutingNote({ ...base, placement: wall({ laterCheck: check({ cohort: "league", benchmark: 0.03, benchmarkRounds: 9000 }) }) }))
+      .toContain("3% for all other teams, any agent (270 of 9,000 rounds)");
+  });
+
+  it("says the low end was not above the benchmark when the setup did not clear it", () => {
+    const note = scoutingNote({ ...base, placement: wall({ repeated: false, laterCheck: check({ benchmark: 0.5, benchmarkRounds: 100, cohort: "peer" }) }) });
+    expect(note).toContain("The low end of that range is not above the highest earlier benchmark, 50% for comparable teams in the same competitions (50 of 100 rounds), so it did not clear the comparison again.");
   });
 
   it("contains only aggregate text: no coordinates, ids, round lists, links or em dashes", () => {
     const p = wall({ gx: 4877, gy: -48 });
     const note = scoutingNote({ ...base, placement: p, synthetic: false });
     expect(note).not.toContain(dash);
-    expect(note).not.toMatch(/https?:|www\.|4877|-48|\bg1\b|round 1\b|0\.85/);
+    expect(note).not.toMatch(/https?:|www\.|4877|-48|\bg1\b|sid-private|0\.85/);
     expect(note).not.toContain("\n");
   });
 
@@ -71,7 +95,7 @@ describe("scouting note", () => {
 
   it("flags a small comparison group and keeps the claim modest", () => {
     const note = scoutingNote({ ...base, placement: wall({ eligibleRate: 0, baselineRounds: { league: 9000, eligible: 33, peer: 33 } }) });
-    expect(note).toContain("Other teams playing Viper used it in 0 of 33 rounds. That group is small (33 rounds), so a low rate does not prove nobody else does this.");
+    expect(note).toContain("Other teams playing Viper used it in 0 of 33 rounds. This full-history comparison is descriptive. That group is small (33 rounds), so a low rate does not prove nobody else does this.");
   });
 
   it("leaves the destination out on defence and explains the chain on attack", () => {
@@ -81,12 +105,67 @@ describe("scouting note", () => {
     const p = wall({ sequence: seq() });
     const chain = chainOf(p)!;
     const withChain = scoutingNote({ ...base, placement: p, chain, siteLabel: "Site B" });
-    expect(withChain).toContain("After Dark Cover then Toxic Screen, the spike was planted on Site B in 10 of 12 planted rounds. That cleared the comparison again on later games.");
+    expect(withChain).toContain("After Dark Cover then Toxic Screen, the spike was planted on Site B in 10 of 12 planted rounds across all games.");
+    expect(withChain).toContain("In later games, 3 of 4 planted rounds with the chain went to Site B. That cleared the comparison again on later games.");
     expect(withChain).not.toContain("No link to a particular attack destination");
     const failed = chainOf(wall({ sequence: seq({ validated: false }) }))!;
     expect(scoutingNote({ ...base, placement: wall(), chain: failed, siteLabel: "Site B" })).toContain("did not clear the comparison again on later games");
     const thin = chainOf(wall({ sequence: seq({ validated: null, later: null }) }))!;
     expect(scoutingNote({ ...base, placement: wall(), chain: thin, siteLabel: "Site B" })).toContain("too few planted rounds to check");
+  });
+
+  it("gives a chain's smoothed non-chain benchmark, the later counts and the limited-game caveat, without causal wording", () => {
+    const p = wall({ sequence: seq({ benchmark }) });
+    const note = scoutingNote({ ...base, placement: p, chain: chainOf(p)!, siteLabel: "Site B" });
+    expect(note).toContain("In later games, 3 of 4 planted rounds with the chain went to Site B, against 27.8% for planted rounds without the chain on earlier games (smoothed from 4 of 16).");
+    expect(note).toContain("Only 1 later game, so treat this as limited evidence. " + CHAIN_ASSOCIATION_NOTE);
+    expect(note).not.toMatch(/\bcaus(e|es|ed|ing)\b(?! or a forecast)|because|leads to|results in|makes them/i);
+    const many = wall({ sequence: seq({ benchmark, later: { hits: 6, rounds: 8, games: 3 } }) });
+    expect(scoutingNote({ ...base, placement: many, chain: chainOf(many)!, siteLabel: "Site B" })).not.toContain("Only 3 later games");
+  });
+
+  it("stays compatible with chains that carry no benchmark", () => {
+    const p = wall({ sequence: seq() });
+    const note = scoutingNote({ ...base, placement: p, chain: chainOf(p)!, siteLabel: "Site B" });
+    expect(note).toContain("3 of 4 planted rounds with the chain went to Site B.");
+    expect(note).not.toContain("against");
+    expect(chainBenchmarkLine(chainOf(p)!, "Site B")).toBeNull();
+  });
+
+  it("cites a few supporting rounds by game label and round number, with no ids or links", () => {
+    const refs = [ref("g1", 3), ref("g1", 9), ref("g2", 4), ref("g2", 11), ref("g3", 7), ref("g3", 8), ref("g3", 20)];
+    const note = scoutingNote({ ...base, placement: wall({ roundRefs: refs }) });
+    const line = note.match(/Example rounds \(5 of 7\): [^.]+\./)?.[0] ?? "";
+    expect(line).toMatch(/^Example rounds \(5 of 7\): (Game \d R\d+(, R\d+)*(; )?)+\.$/);
+    expect(note).not.toMatch(/sid-private|\bg\d\b|https?:/);
+    const chain = seq({ roundRefs: [ref("c1", 5), ref("c1", 12), ref("c2", 8)] });
+    const withChain = scoutingNote({ ...base, placement: wall({ sequence: chain }), chain: chainOf(wall({ sequence: chain }))!, siteLabel: "Site B" });
+    expect(withChain).toMatch(/Chain rounds \(3 of 3\): (Game \d R5, R12; Game \d R8|Game \d R8; Game \d R5, R12)\./);
+  });
+
+  it("omits the references when there are none, and never invents them", () => {
+    expect(scoutingNote({ ...base, placement: wall({ roundRefs: [] }) })).not.toContain("Example rounds");
+    expect(refsLine("Example rounds", [])).toBeNull();
+    expect(refsLine("Example rounds", undefined)).toBeNull();
+    expect(refsLine("Example rounds", [ref("g1", 2), ref("g1", 2)], 5)).toBe("Example rounds (1 of 1): Game 1 R2.");
+  });
+
+  it("stays compatible with data that has no later check block, and says what is missing", () => {
+    const legacy = scoutingNote({ ...base, placement: wall({ laterCheck: undefined, earlierBenchmark: 0.2 }) });
+    expect(legacy).toContain("so it cleared the comparison again.");
+    expect(legacy).toContain("the highest earlier benchmark, 20% for the other-team group with the highest rate");
+    expect(legacy).not.toContain("95% range");
+    const bare = scoutingNote({ ...base, placement: wall({ laterCheck: undefined, earlierBenchmark: undefined }) });
+    expect(bare).toContain("It cleared the comparison again.");
+    expect(bare).not.toMatch(/benchmark/);
+    const none = scoutingNote({ ...base, placement: wall({ repeated: null, laterCheck: check({ benchmark: null, cohort: null, benchmarkRounds: null }) }) });
+    expect(none).toContain("We could not verify it against other teams.");
+    expect(none).not.toMatch(/benchmark|\b0%/);
+  });
+
+  it("calls the broadest group broad when it is the only comparison", () => {
+    const p = wall({ eligibleRate: null, peerRate: null, leagueRate: 0.05, baselineRounds: { league: 700, eligible: null, peer: null } });
+    expect(scoutingNote({ ...base, placement: p })).toContain("All other teams, whatever their agents, used it in 35 of 700 rounds. This full-history comparison is descriptive. That group is every other team on this map and side, not only teams with this agent.");
   });
 
   it("states the limits that apply: estimated landings and low-rate positions", () => {
@@ -116,7 +195,7 @@ describe("finding copy", () => {
 
   it("falls back to the strictest group when other teams with this agent could not be built", () => {
     const p = wall({ eligibleRate: null, leagueRate: 0.06, peerRate: 0.1, baselineRounds: { league: 700, eligible: null, peer: 220 } });
-    expect(primaryComparison(p)).toMatchObject({ key: "peer", label: "Comparable teams", rate: 0.1, rounds: 220, hits: 22 });
+    expect(primaryComparison(p)).toMatchObject({ key: "peer", label: "Comparable teams, same competitions", rate: 0.1, rounds: 220, hits: 22 });
   });
 
   it("does not invent a count from a rounded rate", () => {
@@ -242,7 +321,7 @@ describe("Brief and Audit render", () => {
 describe("evidence panel", () => {
   it("keeps all three comparison groups with counts and flags the small sample", () => {
     const html = renderToStaticMarkup(<FindingEvidence p={wall()} />);
-    expect(html).toContain("All other teams:");
+    expect(html).toContain("All other teams, any agent:");
     expect(html).toContain("Other teams that had this agent: 149 of 3,201 rounds (4.7%)");
     expect(html).toContain("Comparable teams in the same competitions: 0 of 33 rounds (0%)");
     expect(html).toContain("Small sample: 33 rounds");
@@ -251,5 +330,129 @@ describe("evidence panel", () => {
   it("states a missing group as unavailable, never as 0%", () => {
     const html = renderToStaticMarkup(<FindingEvidence p={wall({ peerRate: null, baselineRounds: { league: 9000, eligible: 3201, peer: null } })} />);
     expect(html).toContain("Comparable teams in the same competitions: no comparison available.");
+  });
+});
+
+describe("later check", () => {
+  it("separates the full-history comparison from the later lower bound against the earlier benchmark", () => {
+    const p = wall({ laterCheck: check() });
+    expect(everyoneLine(p)).toBe("Other teams with Viper: 149 of 3,201 rounds (4.7%).");
+    expect(comparisonScope("eligible")).toMatch(/^Full history, so it describes what teams did and is not a test\./);
+    expect(laterRangeLine(p)).toBe("95% range for the later rate: 29.9% to 70.1%.");
+    expect(laterVerdictLine(p)).toBe("The low end of the later range (29.9%) is above the highest earlier benchmark, 20% for comparable teams in the same competitions (44 of 220 rounds).");
+    expect(laterBenchmarkOf(p)).toEqual({ rate: 0.2, cohort: "peer", rounds: 220, hits: 44, small: false });
+    expect(laterVerdictLine(wall({ repeated: false, laterCheck: check({ benchmark: 0.5, benchmarkRounds: 100 }) }))).toContain("is not above the highest earlier benchmark, 50%");
+  });
+
+  it("states the benchmark's group and flags a small one", () => {
+    expect(benchmarkPhrase(laterBenchmarkOf(wall({ laterCheck: check({ cohort: "eligible", benchmark: 0.1, benchmarkRounds: 80 }) }))))
+      .toBe("10% for other teams that had this agent (8 of 80 rounds)");
+    expect(laterBenchmarkOf(wall({ laterCheck: check({ benchmarkRounds: 33 }) })).small).toBe(true);
+    expect(laterBenchmarkOf(wall({ laterCheck: check({ benchmarkRounds: null }) }))).toMatchObject({ rounds: null, hits: null, small: false });
+  });
+
+  it("never turns a missing benchmark, range or later count into a result", () => {
+    const noBench = wall({ repeated: null, laterCheck: check({ benchmark: null, cohort: null, benchmarkRounds: null }) });
+    expect(laterBenchmarkOf(noBench).rate).toBeNull();
+    expect(laterVerdictLine(noBench)).toBe("No earlier comparison rate was available, so the later rate has nothing to be compared with.");
+    expect(laterVerdictLine(wall({ heldOut: null, repeated: null, laterCheck: check() }))).toBeNull();
+    expect(laterRangeLine(wall())).toBeNull();
+    expect(laterVerdictLine(wall({ laterCheck: undefined }))).toBe("The benchmark rate was not included in this data.");
+  });
+
+  it("rejects malformed values instead of showing them", () => {
+    expect(laterRangeOf(wall({ laterCheck: check({ laterInterval: [0.7, 0.3] }) }))).toBeNull();
+    expect(laterRangeOf(wall({ laterCheck: check({ laterInterval: [-1, 2] }) }))).toBeNull();
+    expect(laterRangeOf(wall({ laterCheck: check({ laterInterval: null }) }))).toBeNull();
+    expect(laterBenchmarkOf(wall({ laterCheck: check({ benchmark: 3 }) })).rate).toBeNull();
+    expect(laterBenchmarkOf(wall({ laterCheck: check({ benchmark: Number.NaN }) })).rate).toBeNull();
+  });
+
+  it("explains that the later check uses the earlier definition and a comparison that includes later rounds", () => {
+    const text = earlierDefinitionLine(wall({ laterCheck: check() }))!;
+    expect(text).toContain("as defined on the earlier games (32 of 56 rounds in 5 games)");
+    expect(text).toContain("can differ slightly from the full-history setup");
+    expect(text).toContain("include other teams' rounds after those games");
+    expect(earlierDefinitionLine(wall({ heldOut: null, laterCheck: null, earlierSample: null }))).toBeNull();
+    expect(earlierDefinitionLine(wall({ laterCheck: undefined, earlierSample: { hits: 5, rounds: 9, games: 2 } }))).toContain("(5 of 9 rounds in 2 games)");
+    expect(COMPARISON_SCOPE).toContain("full history");
+  });
+
+  it("labels the broad group as broad and the same-agent group as same-agent", () => {
+    expect(comparisonScope("league")).toContain("broadest group");
+    expect(comparisonScope("peer")).toContain("same competitions");
+    expect(comparisonScope(null)).toBe("Without a comparison, we cannot say how unusual this is.");
+  });
+
+  it("uses no em dashes in any later check copy", () => {
+    const p = wall({ laterCheck: check(), sequence: seq({ benchmark }) });
+    const chain = chainOf(p)!;
+    for (const t of [laterRangeLine(p), laterVerdictLine(p), earlierDefinitionLine(p), COMPARISON_SCOPE, comparisonScope("league"), chainBenchmarkLine(chain, "Site B"), CHAIN_ASSOCIATION_NOTE]) {
+      expect(t ?? "").not.toContain(dash);
+    }
+    expect(scoutingNote({ ...base, placement: p, chain, siteLabel: "Site B" })).not.toContain(dash);
+  });
+
+  it("describes the chain benchmark as the earlier, smoothed non-chain rate with its sample, and not as a cause", () => {
+    const chain = chainOf(wall({ sequence: seq({ benchmark }) }))!;
+    expect(chainBenchmarkLine(chain, "Site B")).toBe("Benchmark for the later games: planted rounds without this chain went to Site B in 4 of 16 earlier planted rounds, smoothed to 27.8%.");
+    expect(chainBenchmarkLine(chainOf(wall({ sequence: seq({ benchmark: { ...benchmark, smoothed: false, rate: 0.25 } }) }))!, "Site B")).toContain("(25%)");
+    expect(chainBenchmarkLine(chainOf(wall({ sequence: seq({ benchmark: { ...benchmark, rate: null } }) }))!, "Site B")).toBeNull();
+    expect(chainLimitedLine(chain)).toBe("Only 1 later game, so treat this as limited evidence.");
+    expect(chainLimitedLine(chainOf(wall({ sequence: seq({ later: null }) }))!)).toBeNull();
+    expect(chainLimitedLine(chainOf(wall({ sequence: seq({ later: { hits: 5, rounds: 8, games: 3 } }) }))!)).toBeNull();
+  });
+});
+
+describe("later check on screen", () => {
+  const html = (p: Placement, mirror = false) => renderToStaticMarkup(<FindingStory p={p} teamName="Cloud9 GC" mirror={mirror} />);
+
+  it("shows the benchmark, its group, the later range and the limited-game caveat beside the verdict", () => {
+    const out = html(wall({ laterCheck: check() }));
+    expect(out).toContain("Cleared the comparison again");
+    expect(out).toContain("95% range for the later rate: 29.9% to 70.1%.");
+    expect(out).toContain("the highest earlier benchmark, 20% for comparable teams in the same competitions (44 of 220 rounds)");
+    expect(out).toContain("Only 2 later games, so treat this as limited evidence.");
+    expect(out).toContain("10 of 20 rounds in the last 2 games");
+  });
+
+  it("labels the full-history comparison as descriptive and says which teams it counts", () => {
+    const out = html(wall());
+    expect(out).toContain("Full history, so it describes what teams did and is not a test.");
+    expect(out).toContain("only they could make the same play");
+    const broad = html(wall({ eligibleRate: null, peerRate: null, leagueRate: 0.05, baselineRounds: { league: 700, eligible: null, peer: null } }));
+    expect(broad).toContain("every other team on this map and side");
+  });
+
+  it("is backwards compatible: no later check block still renders, with nothing invented", () => {
+    const out = html(wall());
+    expect(out).toContain("Cleared the comparison again");
+    expect(out).toContain("The benchmark rate was not included in this data.");
+    expect(out).not.toContain("95% range");
+    const none = html(wall({ heldOut: null, repeated: null }));
+    expect(none).toContain("Later games could not be checked");
+    expect(none).not.toContain("benchmark");
+  });
+
+  it("shows the earlier definition and the chain benchmark in the evidence panel", () => {
+    const evidence = renderToStaticMarkup(<FindingEvidence p={wall({ laterCheck: check() })} />);
+    expect(evidence).toContain("as defined on the earlier games (32 of 56 rounds in 5 games)");
+    expect(evidence).toContain("counted over their full history in this data");
+    expect(COMPARISON_SCOPE).toContain("counted over their full history in this data");
+    const p = wall({ sequence: seq({ benchmark }) });
+    const summary = renderToStaticMarkup(<ChainSummary chain={chainOf(p)!} site="Site B" />);
+    expect(summary).toContain("smoothed to 27.8%");
+    expect(summary).toContain("Only 1 later game, so treat this as limited evidence.");
+    expect(summary).toContain(CHAIN_ASSOCIATION_NOTE);
+    expect(summary).toContain("Cleared the comparison again on later games.");
+  });
+
+  it("the synthetic Rivals walkthrough carries a real benchmark and cohort on every checked setup", () => {
+    const toxic = demoOpponentPlacements[0];
+    const out = html(toxic);
+    expect(out).toContain("20% for comparable teams in the same competitions (44 of 220 rounds)");
+    expect(out).toContain("Only 1 later game");
+    const chain = renderToStaticMarkup(<ChainSummary chain={chainOf(toxic)!} site="Site B" />);
+    expect(chain).toContain("4 of 16 earlier planted rounds, smoothed to 27.8%");
   });
 });

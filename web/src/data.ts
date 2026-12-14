@@ -57,6 +57,11 @@ export interface Placement {
   /** Local-only check using the setup defined on earlier games, independent of the all-game centre. */
   earlierSample?: HeldOut | null;
   earlierBenchmark?: number | null;
+  /**
+   * Aggregate summary of the later check, safe to travel in a snapshot: the highest earlier comparison rate, its
+   * group, and the range of the later rate. Older data has only `earlierSample` and `earlierBenchmark`.
+   */
+  laterCheck?: LaterCheck | null;
   unobservedRounds?: number | null;
   /** Backend verdict on the later games: true, false, or null when it was not checked. The UI never recomputes it. */
   repeated?: boolean | null;
@@ -74,6 +79,35 @@ export interface HeldOut {
   hits: number;
   rounds: number;
   games: number;
+}
+
+export type ComparisonKey = "league" | "eligible" | "peer";
+
+/**
+ * The later check for one setup. The setup is fixed on the earlier games, counted on the later games, and the lower
+ * end of the later 95% range is compared with `benchmark`: the highest comparison rate available under that same
+ * earlier definition. `cohort` names the group that rate comes from. A null is "not available", never zero.
+ */
+export interface LaterCheck {
+  benchmark: number | null;
+  cohort: ComparisonKey | null;
+  /** Rounds behind the benchmark group. */
+  benchmarkRounds: number | null;
+  /** 95% range of the later rate. The backend compares its lower end with `benchmark`. */
+  laterInterval: [number, number] | null;
+  /** The setup on the earlier games: rounds with it, the team's rounds there, and the games. */
+  earlierSample: HeldOut | null;
+}
+
+/**
+ * What the chain's later games were tested against: the earlier rate of the same site in planted rounds WITHOUT the
+ * chain, smoothed as (hits + 1) / (rounds + 2). `hits` and `rounds` are the raw earlier counts behind it.
+ */
+export interface ChainBenchmark {
+  rate: number | null;
+  hits: number;
+  rounds: number;
+  smoothed: boolean;
 }
 
 /** Later-games support for a chain: planted rounds that had the chain, and how many of them were on `site`. */
@@ -98,6 +132,8 @@ export interface SequenceEvidence {
   validated: boolean | null;
   adjustedP: number | null;
   later: LaterSupport | null;
+  /** The earlier non-chain benchmark the later games were tested against. Absent in older data. */
+  benchmark?: ChainBenchmark | null;
   /** Ids of the placements that make up the chain. The same chain is attached to each member. */
   members: number[];
   roundRefs: RoundRef[];
@@ -115,11 +151,34 @@ function refs(pairs: [1 | 2 | 3, number][], clockMs: number): RoundRef[] {
 }
 
 type Base = Pick<Placement, "id" | "label" | "agent" | "ability" | "agentSlug" | "abilitySlug" | "side" | "place" | "x" | "y" | "gx" | "gy" | "aim" | "buyPhase" | "landing">;
+/** 95% Wilson range, the same formula the backend uses. Demo data only: real ranges come from the API. */
+function wilson(hits: number, rounds: number): [number, number] {
+  const z = 1.96, p = hits / rounds, d = 1 + z * z / rounds;
+  const c = (p + z * z / (2 * rounds)) / d, h = z * Math.sqrt(p * (1 - p) / rounds + z * z / (4 * rounds * rounds)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+
+/** The later check for a demo setup, from the same rule as the backend: the highest comparison rate, in its group. */
+function demoLaterCheck(p: Placement): LaterCheck | null {
+  if (!p.heldOut || !p.earlierSample) return null;
+  const groups: [ComparisonKey, number | null | undefined, number | null | undefined][] = [
+    ["peer", p.peerRate, p.baselineRounds?.peer], ["eligible", p.eligibleRate, p.baselineRounds?.eligible], ["league", p.leagueRate, p.baselineRounds?.league],
+  ];
+  let best: [ComparisonKey, number, number | null] | null = null;
+  for (const [key, rate, rounds] of groups) {
+    if (typeof rate === "number" && (best === null || rate > best[1])) best = [key, rate, rounds ?? null];
+  }
+  return {
+    benchmark: best?.[1] ?? null, cohort: best?.[0] ?? null, benchmarkRounds: best?.[2] ?? null,
+    laterInterval: wilson(p.heldOut.hits, p.heldOut.rounds), earlierSample: p.earlierSample,
+  };
+}
+
 function make(
   b: Base, refList: RoundRef[], teamTrials: number, leagueRate: number, interval: [number, number] | null,
   extra: Partial<Placement> = {},
 ): Placement {
-  return {
+  const out: Placement = {
     ...b, casts: refList.length, games: new Set(refList.map((r) => r.gameId)).size, rounds: refList.length,
     teamHits: refList.length, teamTrials, leagueRate, interval, distinctive: true,
     leadSeconds: null, visibleFrom: null, roundRefs: refList,
@@ -128,6 +187,8 @@ function make(
     } : null,
     ...extra,
   };
+  if (!("laterCheck" in extra)) out.laterCheck = demoLaterCheck(out);
+  return out;
 }
 
 const R1: [1 | 2 | 3, number][] = [[1, 13], [1, 15], [1, 18], [2, 14], [2, 17], [2, 20], [3, 13], [3, 14], [3, 16], [3, 18], [3, 19], [3, 21]];
@@ -146,7 +207,7 @@ export const demoOpponentPlacements: Placement[] = [
     { peerRate: 0.2, eligibleRate: 0.18, baselineRounds: { league: 640, eligible: 410, peer: 220 },
       heldOut: { hits: 6, rounds: 10, games: 1 }, repeated: true, visibleFrom: "B site", leadSeconds: 14,
       sequence: { label: "Dark Cover then Toxic Screen", hits: 10, rounds: 12, site: 2, teamRate: 0.4, validated: true, adjustedP: 0.01,
-        later: { hits: 5, rounds: 6, games: 1 }, members: [5, 1], roundRefs: toxicRefs } },
+        later: { hits: 5, rounds: 6, games: 1 }, benchmark: { rate: 5 / 18, hits: 4, rounds: 16, smoothed: true }, members: [5, 1], roundRefs: toxicRefs } },
   ),
   make(
     { id: 4, label: "Sova Recon Bolt", agent: "Sova", ability: "Recon Bolt", agentSlug: "sova", abilitySlug: "recon-bolt", side: "Attack",
@@ -155,7 +216,7 @@ export const demoOpponentPlacements: Placement[] = [
     { peerRate: 0.14, eligibleRate: 0.1, baselineRounds: { league: 640, eligible: 380, peer: 220 },
       heldOut: { hits: 3, rounds: 10, games: 1 }, repeated: false, visibleFrom: "A main", leadSeconds: 11,
       sequence: { label: "Toxic Screen then Recon Bolt", hits: 5, rounds: 9, site: 3, teamRate: 0.3, validated: false, adjustedP: 0.03,
-        later: { hits: 1, rounds: 3, games: 1 }, members: [1, 4], roundRefs: reconRefs } },
+        later: { hits: 1, rounds: 3, games: 1 }, benchmark: { rate: 4 / 17, hits: 3, rounds: 15, smoothed: true }, members: [1, 4], roundRefs: reconRefs } },
   ),
   make(
     { id: 5, label: "Omen Dark Cover", agent: "Omen", ability: "Dark Cover", agentSlug: "omen", abilitySlug: "dark-cover", side: "Attack",
@@ -163,7 +224,7 @@ export const demoOpponentPlacements: Placement[] = [
     coverRefs, 30, 0.4, [0.25, 0.58],
     { distinctive: false, baselineRounds: { league: 640, eligible: 300, peer: 220 }, heldOut: { hits: 6, rounds: 10, games: 1 }, repeated: false,
       sequence: { label: "Dark Cover then Toxic Screen", hits: 10, rounds: 12, site: 2, teamRate: 0.4, validated: true, adjustedP: 0.01,
-        later: { hits: 5, rounds: 6, games: 1 }, members: [5, 1], roundRefs: toxicRefs } },
+        later: { hits: 5, rounds: 6, games: 1 }, benchmark: { rate: 5 / 18, hits: 4, rounds: 16, smoothed: true }, members: [5, 1], roundRefs: toxicRefs } },
   ),
   make(
     { id: 2, label: "Killjoy Alarmbot", agent: "Killjoy", ability: "Alarmbot", agentSlug: "killjoy", abilitySlug: "alarmbot", side: "Defense",
