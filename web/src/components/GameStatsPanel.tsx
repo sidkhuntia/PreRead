@@ -66,7 +66,7 @@ export function GameStatsPanel({
             </div>
           </div>
 
-          <div className="round-strip" role="list" aria-label="Select a round to watch">
+          <div className="round-strip" role="list" aria-label="Select a round to review">
             {detail.rounds.map((r) => {
               const glyph = outcomeGlyph(r);
               const isActive = r.roundNo === activeRoundNo;

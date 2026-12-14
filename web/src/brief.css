@@ -80,6 +80,8 @@
   gap: 24px;
 }
 
+.brief h4 { margin: 0; }
+
 .brief-head {
   display: flex;
   flex-direction: column;
@@ -459,83 +461,76 @@ ol.finding-list {
   color: var(--text-muted);
 }
 
-/* Mirror audit */
-.audit-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-}
-
-.audit-note {
-  max-width: 420px;
-}
-
-.audit-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.audit-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-  min-width: 200px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-}
-
-.audit-tile strong {
-  font-family: var(--font-display);
-  font-size: 26px;
-  line-height: 28px;
-  font-variant-numeric: tabular-nums;
-}
-
-.audit-tile span {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.audit-note {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--text-muted);
-}
-
-.audit-two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.audit-col {
+/* One supporting round and a review question, shown before the full lists are opened */
+.start-here {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  margin-top: 8px;
+}
+
+.start-here h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.start-here .round-pick {
+  max-width: 360px;
+}
+
+/* In a finding card the first replay sits right under the title, so it is the first thing to reach on any screen. */
+.finding > .start-here {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 0;
   padding: 12px;
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
 }
 
-.audit-col h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+.finding > .start-here h4 {
+  grid-column: 1 / -1;
 }
 
-.audit-col p {
+.finding > .start-here .round-pick {
+  max-width: none;
+  width: 100%;
+}
+
+.review-question {
+  margin: 0;
   font-size: 14px;
   line-height: 20px;
   color: var(--text-secondary);
 }
 
+.review-question strong {
+  color: var(--text-primary);
+}
+
+/* Separate labelled round lists: setup rounds, then chain rounds */
+.round-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.round-lists .round-review + .round-review {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.round-review .quiet {
+  margin: 0;
+}
+
+/* Mirror audit */
 .audit-toggle {
   padding: 0 4px;
 }
@@ -626,6 +621,281 @@ ol.finding-list {
   line-height: 20px;
 }
 
+/* Finding story: three questions with horizontal bars on one 0 to 100% scale */
+.brief-sub {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--text-primary);
+}
+
+.finding-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.finding-lead {
+  padding: 24px;
+  gap: 24px;
+}
+
+.finding-lead .finding-title h3 {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.story-standout {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+.story-lead .story-standout {
+  font-size: 28px;
+  line-height: 32px;
+  color: var(--accent);
+}
+
+.story-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.story-row h4,
+.map-explainer h4,
+.attack-end h4 {
+  margin: 0;
+}
+
+.story-row h4 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.story-lead .story-row h4 {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.story-row p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.story-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.story-track {
+  position: relative;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.story-lead .story-track {
+  height: 16px;
+}
+
+.story-track.missing {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--border-strong) 6px 7px);
+  border: 1px dashed var(--border-strong);
+}
+
+.story-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 200ms ease;
+}
+
+.story-fill.fill-team {
+  background: var(--accent);
+}
+
+.story-fill.fill-others {
+  background: #6f819b;
+}
+
+.story-fill.fill-later {
+  background: repeating-linear-gradient(135deg, var(--accent-intel) 0 6px, color-mix(in srgb, var(--accent-intel) 45%, transparent) 6px 12px);
+}
+
+.story-value {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+.story-lead .story-value {
+  font-size: 16px;
+}
+
+.story-row .story-why {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.story-row .story-warn,
+.evidence-warn {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--signal-warn);
+}
+
+.story-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.story-warn-inline {
+  font-size: 13px;
+  color: var(--signal-warn);
+}
+
+/* Keep the explanation next to the map at either reading order. */
+.brief-map { display: grid; gap: 8px; }
+.map-explainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.map-explainer h4 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.map-explainer p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.attack-end {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-canvas);
+}
+
+.attack-end h4 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.attack-end p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+/* Actions: copy the note, open the rounds */
+.finding-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.finding-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.copy-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.copy-note .btn-primary {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.copy-status {
+  font-size: 13px;
+  color: var(--signal-new);
+}
+
+.copy-status:empty {
+  display: none;
+}
+
+.copy-fallback {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.copy-fallback p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.copy-fallback textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: 400 14px/20px var(--font-body);
+  resize: vertical;
+}
+
+/* Put each question beside its count when the column has room for both. */
+@media (min-width: 1200px) {
+  .story-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 16px;
+  }
+  .story-row > :nth-child(n+3) { grid-column: 1 / -1; }
+  .story-row > h4 + p { text-align: right; }
+  .story, .finding { gap: 12px; }
+  .brief { gap: 16px; }
+}
+
 @media (max-width: 960px) {
   .brief-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -636,12 +906,25 @@ ol.finding-list {
 }
 
 @media (max-width: 600px) {
+  .finding > .start-here {
+    padding: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brief-lede {
+    font-size: 14px;
+    line-height: 20px;
+  }
   .brief-head h2 {
     font-size: 22px;
     line-height: 26px;
   }
-  .finding {
+  .finding,
+  .finding-lead {
     padding: 12px;
+  }
+  .story-lead .story-standout {
+    font-size: 24px;
+    line-height: 28px;
   }
   .finding-head {
     grid-template-columns: auto minmax(0, 1fr);
@@ -661,12 +944,6 @@ ol.finding-list {
   }
   .audit-row .finding-head .finding-title {
     grid-column: auto;
-  }
-  .audit-two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .audit-tile {
-    flex: 1 1 100%;
   }
   .snapshot-notice {
     margin: 16px;
@@ -695,6 +972,7 @@ ol.finding-list {
 
 @media (prefers-reduced-motion: reduce) {
   .finding,
+  .story-fill,
   .round-pick,
   .scope-more summary,
   .btn-secondary,

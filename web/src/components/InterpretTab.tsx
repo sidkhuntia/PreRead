@@ -224,7 +224,7 @@ export function InterpretTab({
         </div>
       </div>
 
-      <main className="workspace">
+      <div className="workspace">
         <MapView
           mapMeta={mapMeta}
           mapName={map}
@@ -353,7 +353,7 @@ export function InterpretTab({
             <p className="empty-list">Select a utility tell to inspect site lift and team comparison.</p>
           )}
         </aside>
-      </main>
+      </div>
     </div>
   );
 }

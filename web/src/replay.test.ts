@@ -1,14 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { groupRoundsByGame } from "./aim";
 import { fromApi, loadGameDetail, loadGames, loadReplay } from "./api";
-import { DEMO_GAME_ID, DEMO_SERIES_ID, getDemoReplay } from "./demoReplay";
+import { ReplayLinkProblem } from "./components/ReplayLinkProblem";
+import { DEMO_GAME_ID, DEMO_ROUND_COUNT, DEMO_SERIES_ID, demoGameDetailFor, demoReplayProblem, getDemoReplay } from "./demoReplay";
 import {
   computeSeekForCast,
   findBracketingFrames,
   formatReplayClock,
   interpolateRoundAt,
+  parseReplayLink,
+  replayTargetForRound,
   type RoundReplay,
 } from "./replay";
+import { buildViewSearch } from "./selection";
 
 function makeReplay(): RoundReplay {
   return {
@@ -242,7 +248,7 @@ describe("roundRefs deep-link preservation and offline replay loaders", () => {
     const rRes = await loadReplay(DEMO_SERIES_ID, DEMO_GAME_ID, 3);
     expect(rRes.synthetic).toBe(true);
     expect(rRes.replay?.players).toHaveLength(10);
-    expect(getDemoReplay(3).synthetic).toBe(true);
+    expect(getDemoReplay(3)?.synthetic).toBe(true);
 
     // Structured 404 from live API should NOT fall back to synthetic
     vi.stubGlobal("fetch", () =>
@@ -258,5 +264,219 @@ describe("roundRefs deep-link preservation and offline replay loaders", () => {
     expect(missing.replay).toBeNull();
     expect(missing.unavailableCode).toBe("feed_missing");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("synthetic replay game and round are one pair", () => {
+  it("serves exact synthetic pairs and nothing else, with no clamping or substitution", () => {
+    expect(demoReplayProblem("demo-series-2", "demo-lotus-2", 22)).toBeNull();
+    expect(getDemoReplay(22, "demo-lotus-2")?.gameId).toBe("demo-lotus-2");
+    expect(getDemoReplay(1, "demo-lotus-3")?.seriesId).toBe("demo-series-3");
+    for (const round of [0, 23, -1, 2.5, Number.NaN]) {
+      expect(getDemoReplay(round, DEMO_GAME_ID)).toBeNull();
+      expect(demoReplayProblem(DEMO_SERIES_ID, DEMO_GAME_ID, round)).toMatch(/rounds 1 to 22/);
+    }
+    expect(getDemoReplay(3, "demo-lotus-9")).toBeNull();
+    expect(demoGameDetailFor("demo-lotus-9")).toBeNull();
+    expect(demoGameDetailFor("2877137")).toBeNull();
+    expect(demoGameDetailFor("demo-lotus-2")?.summary.gameId).toBe("demo-lotus-2");
+    expect(demoReplayProblem("demo-series-1", "demo-lotus-2", 3)).toMatch(/does not belong/);
+    expect(demoReplayProblem("2877137", "real-game", 3)).toMatch(/only has the synthetic example games/);
+  });
+});
+
+describe("parseReplayLink", () => {
+  const ok = (search: string, opts = {}) => {
+    const link = parseReplayLink(search, opts);
+    if (link.kind !== "ok") throw new Error(`expected ok, got ${link.kind}: ${link.kind === "invalid" ? link.reason : ""}`);
+    return link.target;
+  };
+  const bad = (search: string, opts = {}) => {
+    const link = parseReplayLink(search, opts);
+    if (link.kind !== "invalid") throw new Error(`expected invalid, got ${link.kind}`);
+    return link;
+  };
+
+  it("keeps a valid synthetic link and marks it as linked", () => {
+    expect(ok("?tab=replay&series=demo-series-2&game=demo-lotus-2&round=22&t=-8000")).toEqual({
+      seriesId: "demo-series-2", gameId: "demo-lotus-2", roundNo: 22, seekMs: -8000, linked: true,
+    });
+    expect(ok("?series=demo-series-1&game=demo-lotus-1").roundNo).toBe(1);
+  });
+
+  it("keeps a valid live link, including ids no demo knows", () => {
+    expect(ok("?series=2877137&game=game-abcd-1234&round=9&t=41000")).toMatchObject({ seriesId: "2877137", gameId: "game-abcd-1234", roundNo: 9, seekMs: 41000 });
+  });
+
+  it("round-trips what the view writes", () => {
+    const search = buildViewSearch({
+      mode: "scout", tab: "replay", map: "lotus", side: "Attack", team: "",
+      replay: { seriesId: "demo-series-3", gameId: "demo-lotus-3", roundNo: 12, seekMs: 6000 },
+    });
+    expect(ok(`?${search}`)).toMatchObject({ seriesId: "demo-series-3", gameId: "demo-lotus-3", roundNo: 12, seekMs: 6000 });
+  });
+
+  it("keeps the scouted cast highlight through a link, with identity only", () => {
+    const target = replayTargetForRound(
+      { seriesId: "demo-series-1", gameId: "demo-lotus-1", round: 4, clockMs: 6000 },
+      { ability: "Cloud Burst", agent: "brimstone" },
+    )!;
+    const search = buildViewSearch({ mode: "scout", tab: "replay", map: "lotus", side: "Attack", team: "t1", replay: target });
+    expect([...new URLSearchParams(search).keys()].sort()).toEqual(["ability", "agent", "cast", "game", "map", "mode", "round", "series", "side", "t", "tab", "team"]);
+    expect(ok(`?${search}`)).toMatchObject({ highlightAbility: "cloud-burst", highlightAgent: "brimstone", highlightCastMs: 6000, seekMs: 4000, linked: true });
+  });
+
+  it("ignores a malformed highlight but still opens the replay", () => {
+    const t = ok("?series=demo-series-1&game=demo-lotus-1&round=2&ability=%3Cscript%3E&agent=x&cast=9");
+    expect(t).toMatchObject({ roundNo: 2 });
+    expect(t.highlightAbility).toBeUndefined();
+    const half = ok("?series=demo-series-1&game=demo-lotus-1&ability=smoke&agent=A%20B!&cast=1.5");
+    expect(half).toMatchObject({ highlightAbility: "smoke", highlightAgent: null, highlightCastMs: null });
+  });
+
+  it("seeks a chain-end round to its clock without marking an agent or ability", () => {
+    const target = replayTargetForRound(
+      { seriesId: "s", gameId: "g", round: 7, clockMs: 12000, chainEnd: true },
+      { ability: "smoke", agent: "omen" },
+    )!;
+    expect(target).toMatchObject({ seekMs: 10000, highlightAbility: null, highlightAgent: null, highlightCastMs: null });
+    const search = buildViewSearch({ mode: "scout", tab: "replay", map: "lotus", side: "Attack", team: "", replay: target });
+    expect(search).not.toMatch(/ability|agent|cast/);
+    expect(replayTargetForRound({ round: 7 }, { ability: "smoke" })).toBeNull();
+  });
+
+  it("names the way out of an unopenable link", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReplayLinkProblem, { reason: "x", example: null, loadingExample: false, onLeave: () => undefined, leaveLabel: "Back to the Audit" }),
+    );
+    expect(html).toContain("Back to the Audit");
+  });
+
+  it("is an ordinary visit when the link names no replay", () => {
+    expect(parseReplayLink("").kind).toBe("none");
+    expect(parseReplayLink("?mode=mirror&tab=replay&map=lotus").kind).toBe("none");
+    expect(parseReplayLink("?series=&game=").kind).toBe("none");
+  });
+
+  it("rejects malformed rounds instead of repairing them", () => {
+    for (const round of ["abc", "0", "-3", "2.5", "1e1", "", " ", "999999999", "23"]) {
+      const link = bad(`?series=demo-series-1&game=demo-lotus-1&round=${round}`);
+      expect(link.reason.length).toBeGreaterThan(0);
+      expect(link.raw.game).toBe("demo-lotus-1");
+    }
+  });
+
+  it("rejects a round that exists in no synthetic game rather than clamping it to 22", () => {
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=23").reason).toMatch(/rounds 1 to 22/);
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=99999").reason).toMatch(/rounds 1 to 22/);
+    expect(DEMO_ROUND_COUNT).toBe(22);
+  });
+
+  it("rejects a game that is not paired with its series, and unknown or half-given games", () => {
+    expect(bad("?series=demo-series-1&game=demo-lotus-2&round=3").reason).toMatch(/does not belong/);
+    expect(bad("?series=demo-series-1&game=demo-lotus-9&round=3").reason).toMatch(/not one of the synthetic/);
+    expect(bad("?series=2877137&game=demo-lotus-1&round=3").reason).toMatch(/does not belong/);
+    expect(bad("?series=demo-series-1&game=2877137&round=3").reason).toMatch(/only has the synthetic example games/);
+    expect(bad("?series=demo-series-1&round=3").reason).toMatch(/not both/);
+    expect(bad("?game=demo-lotus-1&round=3").reason).toMatch(/not both/);
+    expect(bad("?round=3").reason).toMatch(/not which game/);
+  });
+
+  it("rejects malformed or out-of-range times", () => {
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=3&t=soon").reason).toMatch(/not a time/);
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=3&t=Infinity").reason).toMatch(/not a time/);
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=3&t=99000").reason).toMatch(/outside it/);
+    expect(bad("?series=2877137&game=g1&round=3&t=NaN").reason).toMatch(/not a time/);
+  });
+
+  it("keeps what was asked for so the unavailable state can show it", () => {
+    expect(bad("?series=demo-series-1&game=demo-lotus-1&round=0&t=5").raw).toEqual({ series: "demo-series-1", game: "demo-lotus-1", round: "0", t: "5" });
+  });
+
+  it("in the demo build, ids that are not synthetic are unavailable", () => {
+    expect(bad("?series=2877137&game=g1&round=3", { demoOnly: true }).reason).toMatch(/only has the synthetic example games/);
+    expect(ok("?series=demo-series-1&game=demo-lotus-1&round=3", { demoOnly: true }).roundNo).toBe(3);
+  });
+
+  it("in the judges' build, leaves the synthetic pair check to the snapshot error", () => {
+    expect(ok("?series=demo-series-1&game=demo-lotus-9&round=40", { judge: true }).roundNo).toBe(40);
+    expect(bad("?series=demo-series-1&game=g1&round=abc", { judge: true }).reason).toMatch(/not a round number/);
+  });
+});
+
+describe("replay loaders never swap or clamp", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("reports an impossible synthetic pair as unavailable instead of opening another game or round", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    const badRound = await loadReplay("demo-series-1", "demo-lotus-1", 23);
+    expect(badRound.replay).toBeNull();
+    expect(badRound.unavailableCode).toBe("demo_replay_invalid");
+    expect(badRound.unavailableMessage).toMatch(/rounds 1 to 22/);
+    const mismatched = await loadReplay("demo-series-1", "demo-lotus-2", 3);
+    expect(mismatched.replay).toBeNull();
+    expect(mismatched.unavailableMessage).toMatch(/does not belong/);
+    const unknown = await loadReplay("demo-series-1", "demo-lotus-9", 3);
+    expect(unknown.replay).toBeNull();
+    const good = await loadReplay("demo-series-2", "demo-lotus-2", 22);
+    expect(good.replay?.roundNo).toBe(22);
+    expect(good.replay?.gameId).toBe("demo-lotus-2");
+  });
+
+  it("does not show a synthetic game for a real id when no service answers", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    const res = await loadReplay("2877137", "real-game-1", 3);
+    expect(res.replay).toBeNull();
+    expect(res.synthetic).toBe(false);
+    expect(res.unavailableCode).toBe("replay_unreachable");
+    expect((await loadGameDetail("real-game-1")).detail).toBeNull();
+    expect((await loadGameDetail("demo-lotus-9")).detail).toBeNull();
+    expect((await loadGameDetail("demo-lotus-2")).detail?.summary.gameId).toBe("demo-lotus-2");
+  });
+
+  it("in the demo build a real id is unavailable, not replaced by a synthetic round", async () => {
+    vi.stubEnv("VITE_DEMO", "1");
+    const res = await loadReplay("2877137", "real-game-1", 3);
+    expect(res.replay).toBeNull();
+    expect(res.unavailableCode).toBe("demo_replay_invalid");
+  });
+
+  it("keeps the judges' build refusing synthetic ids with a snapshot error", async () => {
+    vi.stubEnv("VITE_JUDGE", "1");
+    await expect(loadReplay("demo-series-1", "demo-lotus-1", 3)).rejects.toMatchObject({ failure: "demo-id" });
+  });
+
+  it("keeps serving a real replay from a live service", async () => {
+    const live = { seriesId: "2877137", gameId: "g1", map: "lotus", roundNo: 9, frames: [], players: [], events: [] };
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify(live), { status: 200 })));
+    const res = await loadReplay("2877137", "g1", 9);
+    expect(res.synthetic).toBe(false);
+    expect(res.replay?.roundNo).toBe(9);
+  });
+});
+
+describe("unavailable replay link state", () => {
+  const render = (example: { label: string; onChoose: () => void } | null, loading = false) =>
+    renderToStaticMarkup(createElement(ReplayLinkProblem, { reason: 'The round "0" is not allowed.', example, loadingExample: loading, onLeave: () => undefined }));
+
+  it("says what was wrong and offers an explicit route back to a valid example", () => {
+    const html = render({ label: "Open the synthetic example (Game 1, round 3)", onChoose: () => undefined });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("This replay link can&#x27;t be opened");
+    expect(html).toContain("The round &quot;0&quot; is not allowed.");
+    expect(html).toContain("Nothing was opened in its place");
+    expect(html).toContain(">Open the synthetic example (Game 1, round 3)</button>");
+    expect(html).toContain(">Back to the Brief</button>");
+  });
+
+  it("still offers the way out when there is no example to open", () => {
+    const html = render(null);
+    expect(html).not.toContain("btn-primary");
+    expect(html).toContain("No matches are available to open instead.");
+    expect(html).toContain(">Back to the Brief</button>");
+    expect(render(null, true)).toContain("Loading the match list...");
   });
 });

@@ -180,8 +180,10 @@ export async function loadAgentCatalog(): Promise<AgentCatalog> {
 }
 
 export function useAgentCatalog(): AgentCatalog {
-  const [catalog, setCatalog] = useState<AgentCatalog>(() => memoryCatalog ?? readCachedCatalog() ?? {});
+  const [catalog, setCatalog] = useState<AgentCatalog>(() => import.meta.env.VITE_DEMO === "1" ? {} : memoryCatalog ?? readCachedCatalog() ?? {});
   useEffect(() => {
+    // The public demo uses its own schematic and initials, including when offline.
+    if (import.meta.env.VITE_DEMO === "1") return;
     let active = true;
     loadAgentCatalog().then((loaded) => {
       if (active && Object.keys(loaded).length > 0) setCatalog(loaded);

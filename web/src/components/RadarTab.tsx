@@ -229,7 +229,7 @@ export function RadarTab({
         </div>
       )}
 
-      <main className="workspace">
+      <div className="workspace">
         <MapView
           mapMeta={mapMeta}
           mapName={map}
@@ -393,7 +393,7 @@ export function RadarTab({
             <p className="empty-list">Select a changed placement to compare both splits.</p>
           )}
         </aside>
-      </main>
+      </div>
     </div>
   );
 }

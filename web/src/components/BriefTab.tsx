@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
-import { replaysAvailable } from "../api";
-import "./setup.css";
-import { chainOf, curateRounds, placeOf, rankFindings, siteName, type Finding, type Located } from "../brief";
+import { placeOf, rankFindings, siteName, type Finding, type Located } from "../brief";
+import { NO_DESTINATION_NOTE, isSynthetic, scoutingNote } from "../briefNote";
 import type { RoundRef, Placement } from "../data";
 import type { MapMeta } from "../maps";
 import { AgentPortrait } from "./AgentAvatar";
 import { BriefMap, type BriefPin } from "./BriefMap";
 import { ChainSummary, FindingEvidence } from "./FindingEvidence";
+import { AttackEndNote, FindingActions, FindingStory, MapExplainer } from "./FindingStory";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
 import type { MapSiteMarker } from "./MapView";
-import { RoundReview } from "./RoundReview";
+import { RoundLists, StartHere, roundSets } from "./RoundReview";
 
+/** "window" is kept so older callers still type-check. The Brief no longer links to it. */
 export type ExploreTarget = "scout" | "window" | "radar";
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -26,6 +27,7 @@ export function BriefTab({
   mapMeta,
   sites,
   lowRate,
+  synthetic,
   onOpenRound,
   onExplore,
 }: {
@@ -37,6 +39,8 @@ export function BriefTab({
   mapMeta: MapMeta | null;
   sites: MapSiteMarker[];
   lowRate: boolean;
+  /** Label the page and every copied note as synthetic. Defaults to true when the team name says so. */
+  synthetic?: boolean;
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onExplore: (tab: ExploreTarget, placementId?: number) => void;
 }) {
@@ -49,8 +53,9 @@ export function BriefTab({
   const pins: BriefPin[] = findings.map((f, i) => ({
     id: f.placement.id, n: i + 1, x: f.placement.x, y: f.placement.y, agent: f.placement.agent, aim: f.placement.aim, label: f.placement.label,
   }));
-  const selected = active?.placement;
   const sideWord = side.toLowerCase();
+  const synth = isSynthetic(teamName, synthetic);
+  const needsDestinationNote = side === "Attack" && findings.some((f) => !f.chain && f.chainElsewhere === null);
 
   return (
     <div className="tab-body brief">
@@ -58,7 +63,11 @@ export function BriefTab({
         <h2>
           {teamName} on {cap(map)}, {sideWord}
         </h2>
-        {!active && <p className="brief-lede">No {sideWord} habit on {cap(map)} stands out yet.</p>}
+        <p className="brief-lede">
+          {findings.length > 0
+            ? "Compared with other teams on this map and side across the available competitions and seasons."
+            : `No ${sideWord} habit on ${cap(map)} is clear enough to prepare for yet.`}
+        </p>
         {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
       </header>
 
@@ -68,45 +77,54 @@ export function BriefTab({
             A habit is listed when the analysis finds it clearly more often than other teams do, from the same spot and aim.
             {items.length > 0 ? ` ${items.length} setup${items.length === 1 ? "" : "s"} were seen but none cleared that bar.` : " No repeated setups were found for this selection."}
           </p>
+          <p>Try another map or side, or browse every placement to see what was cast.</p>
           <div className="brief-actions">
             <button type="button" className="btn-secondary" onClick={() => onExplore("scout")}>
               Browse every placement
             </button>
-            <button type="button" className="btn-link" onClick={() => onExplore("window")}>
-              See the last 10 to 20 seconds before site hits
-            </button>
           </div>
         </div>
       ) : (
-        <div className="setup-board">
+        <div className="brief-grid">
+          <div className="finding-column">
+            <ol className="finding-list" aria-label="Findings">
+              {findings.map((f, i) => (
+                <FindingCard
+                  key={f.placement.id}
+                  f={f}
+                  n={i + 1}
+                  teamName={teamName}
+                  map={map}
+                  side={side}
+                  synthetic={synth}
+                  active={f.placement.id === active?.placement.id}
+                  catalog={catalog}
+                  siteLabel={siteLabel}
+                  chainRank={f.chainElsewhere === null ? null : findings.findIndex((o) => o.placement.id === f.chainElsewhere) + 1 || null}
+                  onSelect={() => setActiveId(f.placement.id)}
+                  onOpenRound={onOpenRound}
+                  onSeeAll={() => {
+                    onExplore("scout", f.placement.id);
+                  }}
+                />
+              ))}
+            </ol>
+            {needsDestinationNote && <AttackEndNote>{NO_DESTINATION_NOTE}</AttackEndNote>}
+          </div>
+
           <div className="brief-map">
             <BriefMap
               mapMeta={mapMeta}
               mapName={map}
               sites={sites}
               pins={pins}
-              activeId={selected?.id ?? null}
+              activeId={active?.placement.id ?? null}
+              activeSite={active?.chain && active.chain.check !== "not-held" ? active.chain.seq.site : null}
               onSelect={setActiveId}
               catalog={catalog}
-              note={selected?.aim ? "Pin = cast position. Arrow = aim direction only." : "Pins show cast positions. Aim direction unavailable."}
+              note="Numbers match the findings. The line shows where the player aimed."
             />
-          </div>
-          <div className="setup-panel">
-            <h3>Repeated setups</h3>
-            <ol aria-label="Findings" className="setup-list">
-              {findings.map(({ placement: p }, i) => (
-                <li key={p.id}>
-                  <button type="button" aria-pressed={selected?.id === p.id} onClick={() => setActiveId(p.id)}>
-                    <span className="setup-number">{i + 1}</span>
-                    <AgentPortrait catalog={catalog} agentName={p.agent} size="sm" />
-                    <span>{p.label}</span>
-                    <span className="setup-count">{p.teamHits} of {p.teamTrials}<small>rounds</small></span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {active && <SetupDetail key={active.placement.id} finding={active} teamName={teamName}
-              siteLabel={siteLabel} onOpenRound={onOpenRound} onSeeAll={() => onExplore("scout", active.placement.id)} />}
+            {active && <MapExplainer p={active.placement} />}
           </div>
         </div>
       )}
@@ -117,9 +135,6 @@ export function BriefTab({
           <button type="button" className="btn-link" onClick={() => onExplore("scout")}>
             All placements
           </button>
-          <button type="button" className="btn-link" onClick={() => onExplore("window")}>
-            Last 10 to 20 seconds before site hits
-          </button>
           <button type="button" className="btn-link" onClick={() => onExplore("radar")}>
             What changed between splits
           </button>
@@ -129,61 +144,59 @@ export function BriefTab({
   );
 }
 
-function Frequency({ label, rate, count }: { label: string; rate: number; count: string }) {
-  const percent = Math.round(rate * 1000) / 10;
-  return (
-    <div className="setup-frequency">
-      <span>{label} <small>{count}</small></span>
-      <strong>{rate > 0 && percent === 0 ? "<0.1" : percent}%</strong>
-      <div aria-hidden="true"><span style={{ width: `${rate * 100}%` }} /></div>
-    </div>
-  );
-}
-
-function SetupDetail({ finding, teamName, siteLabel, onOpenRound, onSeeAll }: {
-  finding: Finding;
+function FindingCard({
+  f, n, teamName, map, side, synthetic, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
+}: {
+  f: Finding;
+  n: number;
   teamName: string;
+  map: string;
+  side: "Attack" | "Defense";
+  synthetic: boolean;
+  active: boolean;
+  catalog: AgentCatalog;
   siteLabel: (n: number) => string;
+  /** Rank of the finding that shows this setup's chain, when it is a different one. */
+  chainRank: number | null;
+  onSelect: () => void;
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onSeeAll: () => void;
 }) {
-  const p = finding.placement;
+  const p = f.placement as Located;
   const place = placeOf(p);
-  const base = finding.repetition.baseline;
-  const first = curateRounds(p.roundRefs)[0];
-  // A shared sequence can be opened from either setup, but never supplies the primary replay.
-  const chain = p.side === "Attack" ? chainOf(p) : null;
+  const chain = side === "Attack" ? f.chain : null;
+  const sets = roundSets(p, chain);
+  const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
   return (
-    <section className="setup-detail" aria-label="Selected setup">
-      <div aria-live="polite" aria-atomic="true">
-        <h3>{p.label}{place && ` near ${place}`}</h3>
-        <p>{p.buyPhase ? "Usually set up before the round starts" : "Typically cast during the round"}
-          {p.games < 3 && <span className="setup-warning">Limited games</span>}
-        </p>
+    <li className={`finding ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
+      <div className="finding-head">
+        <span className="finding-rank" aria-hidden="true">
+          {n}
+        </span>
+        <AgentPortrait catalog={catalog} agentName={p.agent} size="md" />
+        <div className="finding-title">
+          <h3>
+            <button type="button" className="finding-select" aria-pressed={active} onClick={onSelect}>
+              {p.label}
+              {place ? ` at ${place}` : ""}
+            </button>
+          </h3>
+        </div>
       </div>
-      <Frequency label={teamName} rate={finding.rate} count={`${p.teamHits} of ${p.teamTrials} rounds`} />
-      <Frequency label={base.label} rate={finding.baseline}
-        count={base.rounds === null ? "" : `across ${base.rounds.toLocaleString("en-US")} rounds`} />
-      {first ? (
-        <button type="button" className="setup-watch" onClick={() => onOpenRound(p, first)}>
-          {replaysAvailable() && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1l11 7-11 7z" /></svg>}
-          {replaysAvailable() ? "Watch a round" : "Open match stats"}
-        </button>
-      ) : <p>No linked rounds for this setup.</p>}
-      {p.roundRefs.length > 0 && (
-        <details className="finding-more">
-          <summary>Review setup rounds</summary>
-          <RoundReview refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />
-        </details>
-      )}
+
+      <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
+
+      <FindingStory p={p} teamName={teamName} lead={n === 1} />
+
+      {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
+      {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under finding {chainRank}.</p>}
+
+      <FindingActions note={note} rounds={<RoundLists sets={sets} placement={p} onOpenRound={onOpenRound} onSeeAll={onSeeAll} />} />
+
       <details className="finding-more">
         <summary>Show the evidence</summary>
         <FindingEvidence p={p} />
-        {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
-        {chain && chain.seq.roundRefs.length > 0 && (
-          <RoundReview refs={chain.seq.roundRefs} placement={p} onOpenRound={onOpenRound} heading="Planted rounds with this chain" />
-        )}
       </details>
-    </section>
+    </li>
   );
 }

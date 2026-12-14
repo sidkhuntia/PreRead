@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { focusableWithin, trapFocusIndex } from "../a11y";
 import { forceDemo, isJudge, replaysAvailable } from "../api";
 import { BADGE_TIPS } from "./InfoTip";
 
@@ -12,13 +13,19 @@ export function QuickCueStrip({
   onDismiss: () => void;
   onOpenGuide: () => void;
 }) {
-  if (tab === "replay" && !replaysAvailable()) return null;
+  const replays = replaysAvailable();
+  if (tab === "replay" && !replays) return null;
   const cues =
     tab === "scout"
       ? [
           { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
           { glyph: "bar", text: "40% vs 25% is a gap of 15 percentage points (pp)" },
-          { glyph: "tip", text: "Select a round to review it" },
+          {
+            glyph: "tip",
+            text: replays
+              ? "Click any round chip under Rounds to watch to open its 2D replay"
+              : "Click any round chip under Rounds to review to open its match stats",
+          },
         ]
       : tab === "window"
         ? [
@@ -26,7 +33,13 @@ export function QuickCueStrip({
             { glyph: "pin", text: "Pins = casts 10 to 20s before site contact" },
             { glyph: "bar", text: "Compare site share vs other rounds" },
           ]
-        : tab === "replay"
+        : tab === "replay" && !replays
+          ? [
+              { glyph: "bar", text: "Pick a match on the left to see its scoreboard" },
+              { glyph: "pin", text: "The round strip shows who won each round; click one to select it" },
+              { glyph: "tip", text: "Casts is the number of ability casts each player made" },
+            ]
+          : tab === "replay"
           ? [
               { glyph: "pin", text: "Red = Attack, cyan = Defense, gold ring = scouted cast or spike" },
               { glyph: "bar", text: "Ticks: cyan cast, red kill, gold plant or detonation, green defuse" },
@@ -113,25 +126,74 @@ function CueGlyph({ kind }: { kind: string }) {
   );
 }
 
-export function VisualGuideModal({ open, onClose, onNavigate }: {
+export function VisualGuideModal({
+  open,
+  onClose,
+  onOpenResearch,
+  onNavigate,
+  mode,
+}: {
   open: boolean;
   onClose: () => void;
+  onOpenResearch: () => void;
   onNavigate: (view: "brief" | "scout" | "patterns" | "window" | "radar" | "replay" | "mirror") => void;
+  /** Carries the mirror accent colour, because the dialog sits outside the app shell. */
+  mode?: "scout" | "mirror";
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Move focus into the dialog when it opens. The app gives focus back to whatever opened it once the page is live
+  // again (App sets and clears `inert` on the page behind), because a control cannot take focus while it is inert.
   useEffect(() => {
     if (!open) return;
+    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   if (!open) return null;
 
+  /** Keep Tab and Shift+Tab inside the dialog. The page behind is also inert, so this only wraps the ends. */
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const controls = focusableWithin(panel);
+    if (controls.length === 0) {
+      e.preventDefault();
+      panel.focus();
+      return;
+    }
+    const at = controls.indexOf(document.activeElement as HTMLElement);
+    const next = trapFocusIndex(at, controls.length, e.shiftKey);
+    if (next !== null) {
+      e.preventDefault();
+      controls[next].focus();
+    }
+  };
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" data-mode={mode} onClick={onClose}>
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={trapTab}
+      >
         <div className="modal-head">
           <div>
             <h2 id="guide-title">How to read PreRead</h2>
@@ -247,11 +309,13 @@ export function VisualGuideModal({ open, onClose, onNavigate }: {
                 <text x="82" y="34" textAnchor="middle" fontSize="8" fill="#0D1117" fontWeight="700">1</text>
               </svg>
             </div>
-            <h3>Last 10 to 20 seconds</h3>
+            <h3>Research results: before site hits</h3>
             <p>
-              Shows which casts appeared just before past attacks reached each site. Only displays rows when a held-out test
-              confirms real lift over the map and team base rates.
+              Shows which casts appeared in the 10 to 20 seconds before past attacks reached each site. This was useful close to the attack, but weak at fixed times in a round. It cannot give an early warning.
             </p>
+            <button type="button" className="btn-link" onClick={onOpenResearch}>
+              Open Before site hits
+            </button>
           </div>
 
           <div className="guide-block">

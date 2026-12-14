@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentCatalog } from "../agents";
 import { loadGameDetail, loadGames, loadReplay, replaysAvailable } from "../api";
+import { DEMO_EXAMPLE_ROUND, demoGames, isDemoId } from "../demoReplay";
 import { resolveMap, type MapCatalog } from "../maps";
 import type { GameDetail, GameSummary, ReplayTarget, RoundReplay } from "../replay";
 import type { MapSiteMarker } from "./MapView";
 import { GameStatsPanel } from "./GameStatsPanel";
 import { SnapshotNotice } from "./SnapshotNotice";
 import { ReplayPlayer } from "./ReplayPlayer";
+import { ReplayLinkProblem, type ReplayRoute } from "./ReplayLinkProblem";
 
 export interface ReplayTabProps {
   map: string;
@@ -16,6 +18,12 @@ export interface ReplayTabProps {
   sites?: MapSiteMarker[];
   target: ReplayTarget | null;
   onTargetChange: (next: ReplayTarget) => void;
+  /** Why the replay named in the link cannot be opened. While set, no game is chosen for the person. */
+  linkProblem?: string | null;
+  /** Leaves the replay view for the Brief, from the unavailable state. */
+  onLeave?: () => void;
+  /** Names where onLeave goes, so the Audit does not say "Brief". */
+  leaveLabel?: string;
 }
 
 export function ReplayTab({
@@ -26,6 +34,9 @@ export function ReplayTab({
   sites,
   target,
   onTargetChange,
+  linkProblem = null,
+  onLeave,
+  leaveLabel,
 }: ReplayTabProps) {
   const [games, setGames] = useState<GameSummary[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
@@ -43,6 +54,9 @@ export function ReplayTab({
   const [attempt, setAttempt] = useState(0);
   /** False in the judges' build: the snapshot has scoreboards and round results but no replay frames to request. */
   const replays = replaysAvailable();
+  const blocked = Boolean(linkProblem);
+  const blockedRef = useRef(blocked);
+  blockedRef.current = blocked;
 
   // Load filtered games whenever map or team changes
   useEffect(() => {
@@ -57,9 +71,10 @@ export function ReplayTab({
 
       // If no target is set yet, or the current target is not in the newly filtered list (and has no highlight deep link),
       // auto-select the newest matching game at Round 1.
-      if (res.games.length > 0) {
+      // A link that could not be opened is never repaired by picking a game for the person, and a linked target stays put.
+      if (res.games.length > 0 && !blockedRef.current) {
         const hasMatch = target && res.games.some((g) => g.gameId === target.gameId);
-        const isDeepLinked = Boolean(target?.highlightAbility || target?.seekMs != null);
+        const isDeepLinked = Boolean(target?.linked || target?.highlightAbility || target?.seekMs != null);
         if (!target || (!hasMatch && !isDeepLinked)) {
           const first = res.games[0];
           onTargetChange({
@@ -83,12 +98,13 @@ export function ReplayTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, team, attempt]);
 
-  const activeGameId = target?.gameId ?? games[0]?.gameId ?? null;
-  const activeSeriesId =
-    target?.seriesId ??
-    games.find((g) => g.gameId === activeGameId)?.seriesId ??
-    detail?.summary.seriesId ??
-    null;
+  const activeGameId = blocked ? null : (target?.gameId ?? games[0]?.gameId ?? null);
+  const activeSeriesId = blocked
+    ? null
+    : (target?.seriesId ??
+      games.find((g) => g.gameId === activeGameId)?.seriesId ??
+      detail?.summary.seriesId ??
+      null);
   const activeRoundNo = target?.roundNo ?? 1;
 
   // Load GameDetail whenever activeGameId changes
@@ -170,6 +186,26 @@ export function ReplayTab({
     };
   }, [target?.highlightAbility, target?.highlightAgent, target?.highlightCastMs]);
 
+  if (linkProblem) {
+    // An explicit route to something that exists: the synthetic example when the games are synthetic, else the newest match.
+    const first = games[0];
+    const example: ReplayRoute | null = first
+      ? isDemoId(first.gameId)
+        ? {
+            label: `Open the synthetic example (Game 1, round ${DEMO_EXAMPLE_ROUND})`,
+            onChoose: () => {
+              const g = demoGames.find((x) => x.gameId === "demo-lotus-1") ?? first;
+              onTargetChange({ seriesId: g.seriesId, gameId: g.gameId, roundNo: DEMO_EXAMPLE_ROUND, seekMs: null });
+            },
+          }
+        : {
+            label: `Open the newest match, round 1`,
+            onChoose: () => onTargetChange({ seriesId: first.seriesId, gameId: first.gameId, roundNo: 1, seekMs: null }),
+          }
+      : null;
+    return <ReplayLinkProblem reason={linkProblem} example={example} loadingExample={gamesLoading} onLeave={onLeave ?? (() => undefined)} leaveLabel={leaveLabel} />;
+  }
+
   const failure = gamesError ?? replayError ?? detailError;
   if (failure) return <SnapshotNotice error={failure} onRetry={() => setAttempt((n) => n + 1)} />;
 
@@ -201,7 +237,7 @@ export function ReplayTab({
         />
       ) : (
         <p className="quiet replay-absent" role="note">
-          2D replays are not part of this snapshot. Game scoreboards and round results are shown; replays are only available in the local build.
+          Match stats: scoreboards and round results for each game.
         </p>
       )}
 

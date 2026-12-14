@@ -129,3 +129,30 @@ The arrow marks aim only. Leave plant destinations out of the map highlight beca
 - Test non-player comprehension separately from analyst usefulness. These answer different product questions.
 - Show verified coverage now and defer the exclusion ledger, export expansion and smaller round splits. Unattributable games and small samples could give misleading precision.
 - Evaluate official scouting and private practice separately. Rights and customer needs differ, and isolation must precede any private imports.
+
+## 2026-12-14 | Preview implementation
+
+- Use the existing three-game synthetic story for the preview. Make Viper the repeated play and Fade the weaker one, with counts backed by the example round links. This keeps the public demo distinct from historical results.
+- Use an illustrative map and initials in demo mode. The walkthrough remains usable without an external game-art service.
+- Count a game as observed when its supplement contains an ability record. This preserves zero-cast rounds while excluding wholly missing games. Partial gaps remain a limitation.
+- Separate the full-history map from the fixed earlier setup used to check later games. Keep local details out of the judge export to preserve its approved format.
+- Flag groups below 100 rounds and checks below three games for context. These display warnings never determine a verdict.
+- Keep this work on the owner-requested preview branch. Publish only its forced synthetic bundle to a Pages preview.
+
+## 2026-12-14 | Preview review priorities
+
+- Keep the statistical rule fixed. Show the comparison used for the later check separately because the full-history rate answers a different question.
+- Keep placement and plant evidence separate. A matching cast alone cannot establish a plant outcome. Unavailable rounds must never silently open another example.
+- Lead the revised submission draft with the synthetic Viper and Fade comparison. The earlier Lotus result uses a different method and the private build has its own verification path.
+
+## 2026-12-14 | Synthetic evidence acceptance
+
+- Use one round model so the replay, scoreboard and scouting note can be checked against each other. The second chain shares rounds with the first, so its illustrative site split now follows the actual plant sites.
+- Omit adjusted significance values from the demo because it does not run the full candidate search. Keep external comparison rates illustrative.
+- Open chain evidence at the last cast without guessing its identity from the finding title. Setup links preserve the marker so a coach can reopen the same evidence.
+- Keep the first replay within the initial Brief viewport. Freeze feature expansion after the acceptance check to prioritize human evaluation.
+
+## 2026-12-15: merge of preview/focus-plan into main
+
+- Where both branches redesigned the Brief, the preview's finding list (story rows, round sets, scouting note, map explainer) wins, because the owner asked for that branch to go to production. The map-first setup board from `main` (`setup.css`, `SetupDetail`) is no longer used by the Brief. Reason: one Brief, and the preview is the reviewed one. `main`'s Patterns tab, filters, navigation, ability-use comparison, aim arrow and keyboard pin navigation are kept. Recorded as a DECISION note so the owner can reverse it.
+- Patterns is hidden in the synthetic demo and the judges' build (`patternsAvailable`), and a link to it falls back to the Brief there.

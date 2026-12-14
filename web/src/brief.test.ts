@@ -135,13 +135,13 @@ describe("verdicts come from the backend", () => {
     expect(assessRepetition(placement({ games: 1 })).check).toBe("unchecked");
   });
 
-  it("repetition and chain are independent: Cloud9 repeats Haunt and its chain held, the Toxic Screen did neither", () => {
+  it("separates a repeated wall from a weaker setup without inferring a destination", () => {
     const haunt = demoCloud9Placements.find((p) => p.abilitySlug === "haunt")!;
-    expect(assessRepetition(haunt).check).toBe("held");
-    expect(chainOf(haunt)?.check).toBe("held");
+    expect(assessRepetition(haunt).check).toBe("not-held");
+    expect(chainOf(haunt)).toBeNull();
     const toxic = demoCloud9Placements.find((p) => p.abilitySlug === "toxic-screen")!;
-    expect(assessRepetition(toxic).check).toBe("not-held");
-    expect(chainOf(toxic)?.check).toBe("not-held");
+    expect(assessRepetition(toxic).check).toBe("held");
+    expect(chainOf(toxic)).toBeNull();
     const trap = demoCloud9Placements.find((p) => p.abilitySlug === "trapwire")!;
     expect(assessRepetition(trap).check).toBe("held");
     expect(chainOf(trap)).toBeNull();
@@ -150,15 +150,15 @@ describe("verdicts come from the backend", () => {
 
 describe("baselines", () => {
   it("beats the strictest baseline and carries the rounds behind it", () => {
-    expect(baselineOf(placement({ peerRate: 0.2 }))).toMatchObject({ label: "Comparable teams", rate: 0.2 });
+    expect(baselineOf(placement({ peerRate: 0.2 }))).toMatchObject({ label: "Comparable teams, same competitions", rate: 0.2 });
     const b = baselineOf(placement({ eligibleRate: 0.18, peerRate: 0.1, baselineRounds: { league: 640, eligible: 410, peer: 220 } }));
     expect(b).toEqual({ rate: 0.18, label: "Other teams with this agent", rounds: 410 });
-    expect(baselineOf(placement({ peerRate: undefined }))).toMatchObject({ label: "Other teams", rate: 0.14 });
+    expect(baselineOf(placement({ peerRate: undefined }))).toMatchObject({ label: "All other teams, any agent", rate: 0.14 });
     expect(baselineOf(placement({ peerRate: 0.5 })).rate).toBe(0.5);
   });
 
   it("keeps a missing rate missing", () => {
-    expect(baselineOf(placement({ leagueRate: null }))).toEqual({ rate: null, label: "Other teams", rounds: null });
+    expect(baselineOf(placement({ leagueRate: null }))).toEqual({ rate: null, label: "All other teams, any agent", rounds: null });
     const snake = demoOpponentPlacements.concat(demoCloud9Placements).find((p) => p.peerRate === null)!;
     expect(baselineOf(snake)).toMatchObject({ rate: 0.05, label: "Other teams with this agent", rounds: 330 });
     expect(habitSentence(placement({ leagueRate: null }))).toContain("No other-team comparison was available.");
@@ -167,10 +167,10 @@ describe("baselines", () => {
 
 describe("audit summary", () => {
   it("separates repetition from the chain and counts each chain once", () => {
-    const attack = demoPlacementsFor("demo", "attack");
+    const attack = demoPlacementsFor("demo-opp", "attack");
     const rows = auditRows(attack);
     const s = summariseAudit(attack, rows);
-    expect(rows[0].placement.abilitySlug).toBe("haunt");
+    expect(rows[0].placement.abilitySlug).toBe("toxic-screen");
     expect(s.setups).toBe(2);
     expect(s.repeatHeld).toBe(1);
     expect(s.repeatNotHeld).toBe(1);
@@ -179,26 +179,26 @@ describe("audit summary", () => {
     expect(s.chainsHeld).toBe(1);
     expect(s.chainsNotHeld).toBe(1);
     expect(s.hidden).toBe(1);
-    expect(s.headline).toContain("held on later games");
+    expect(s.headline).toContain("passed the chain check on later games");
     const defense = demoPlacementsFor("demo", "defense");
     const d = summariseAudit(defense, auditRows(defense), "Defense");
     expect(d.chains).toBe(0);
     expect(d.repeatHeld).toBe(1);
     expect(d.repeatUnchecked).toBe(1);
-    expect(d.headline).toBe("1 setup repeats and held on later games. Chains that lead to a site are only checked for attacks.");
+    expect(d.headline).toBe("1 setup repeats and cleared the comparison again on later games. Chains that lead to a site are only checked for attacks.");
   });
 
   it("says when a chain failed or could not be checked, never that it held", () => {
-    const failed = [demoCloud9Placements[1]];
-    expect(summariseAudit(failed, auditRows(failed)).headline).toContain("did not hold on later games");
+    const failed = [demoOpponentPlacements[1]];
+    expect(summariseAudit(failed, auditRows(failed)).headline).toContain("did not pass the chain check on later games");
     const unchecked = [placement({ sequence: seq({ validated: null, later: null }) })];
     const s = summariseAudit(unchecked, auditRows(unchecked));
     expect(s.chainsHeld).toBe(0);
     expect(s.headline).toContain("too few rounds to check");
     const noVerdict = [placement()];
-    expect(summariseAudit(noVerdict, auditRows(noVerdict)).headline).toBe("No setup is confirmed as repeating. 1 setup could not be checked on later games.");
+    expect(summariseAudit(noVerdict, auditRows(noVerdict)).headline).toBe("No setup is confirmed as clearing the comparison again. 1 setup could not be checked on later games.");
     const notHeld = [placement({ repeated: false })];
-    expect(summariseAudit(notHeld, auditRows(notHeld)).headline).toBe("Nothing here is confirmed as repeating.");
+    expect(summariseAudit(notHeld, auditRows(notHeld)).headline).toBe("Nothing here is confirmed as clearing the comparison again.");
   });
 
   it("reviews the chain's planted rounds unless the chain failed", () => {
@@ -213,7 +213,7 @@ describe("audit summary", () => {
 describe("copy", () => {
   it("states counts first, with the baseline's rounds, and never uses an em dash", () => {
     const p = demoOpponentPlacements[0];
-    expect(habitSentence(p)).toBe("Used in 12 of 30 attack rounds (40%). Comparable teams: 20% of 220 rounds.");
+    expect(habitSentence(p)).toBe("Used in 12 of 30 attack rounds (40%). Comparable teams, same competitions: 20% of 220 rounds.");
     const chain = chainOf(p)!;
     const dash = String.fromCharCode(8212);
     for (const text of [habitSentence(p), repetitionSentence(p), chainSentence(chain, "Site B"), chainLaterSentence(chain, "Site B")]) {
@@ -227,19 +227,19 @@ describe("copy", () => {
     expect(text).toContain("After Dark Cover then Toxic Screen");
     expect(text).toContain("planted on Site B in 10 of 12 planted rounds with this chain (83%)");
     expect(text).toContain("plants on Site B 40% of the time");
-    expect(chainLaterSentence(chain, "Site B")).toBe("Held on later games. 3 of 4 planted rounds with the chain over 1 later game went to Site B.");
+    expect(chainLaterSentence(chain, "Site B")).toBe("Passed the chain check on later games. 5 of 6 planted rounds with the chain over 1 later game went to Site B.");
     expect(text).not.toMatch(/predict|will |going to|expect/i);
     expect(chainSentence(chainOf(placement({ sequence: seq({ teamRate: null }) }))!, "Site B")).not.toContain("plants on");
   });
 
   it("separates not held from not checked", () => {
-    const failed = chainOf(demoCloud9Placements[1])!;
-    expect(chainLaterSentence(failed, "Site B")).toContain("Did not hold on later games.");
+    const failed = chainOf(demoOpponentPlacements[1])!;
+    expect(chainLaterSentence(failed, "Site B")).toContain("Did not pass the chain check on later games.");
     const thin = chainOf(placement({ sequence: seq({ validated: null, later: { hits: 1, rounds: 2, games: 1 } }) }))!;
     expect(chainLaterSentence(thin, "Site B")).toBe("Too few later rounds to check. 1 of 2 planted rounds with the chain over 1 later game went to Site B.");
     const none = chainOf(placement({ sequence: seq({ validated: null, later: null }) }))!;
-    expect(chainLaterSentence(none, "Site B")).toContain("Not checked");
-    expect(repetitionSentence(placement({ repeated: null, heldOut: null }))).toContain("no later games");
-    expect(repetitionSentence(demoOpponentPlacements[0])).toBe("Held on later games. It appeared in 6 of 10 rounds (60%) over 1 later game.");
+    expect(chainLaterSentence(none, "Site B")).toContain("Could not check");
+    expect(repetitionSentence(placement({ repeated: null, heldOut: null }))).toContain("Later games could not be checked");
+    expect(repetitionSentence(demoOpponentPlacements[0])).toBe("Cleared the comparison again on later games. It appeared in 6 of 10 rounds (60%) over 1 later game.");
   });
 });

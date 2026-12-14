@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-15 (merge of preview/focus-plan)
+
+- Merged the synthetic focus preview into main. Where the two lines changed the Brief, the preview's finding list, round sets and scouting note won. Patterns, filters, navigation and the aim arrow from main stay.
+
 ## 2026-12-15 (Patterns filters and navigation)
 
 - Grouped all Patterns controls above the tabs. Search and select multiple teams, tournament events and games. Choices persist through reloads and replay review.
@@ -21,6 +25,25 @@ Newest first.
 
 - Select a numbered setup on the map or in the list to compare round frequency and open a matching round. More rounds and evidence expand on demand. The judge build opens match stats.
 - Added a directional aim arrow, keyboard navigation between map pins and regression tests for comparison selection, missing rounds and empty results.
+
+## 2026-12-14 (preview round consistency)
+
+- Derive setup and chain references, scores, plants and replay events from 66 synthetic rounds. Check both cited and uncited rounds against replay events.
+- Put a replay next to each finding, distinguish the two validation rules and clarify the scope of opponent filters.
+- Preserve the cast marker on reopened setup links, omit ambiguous chain highlights and move keyboard focus to the destination view.
+
+## 2026-12-14 (preview evidence and navigation)
+
+- Show the later check's benchmark separately from the full-history comparison and keep the new details out of the judge export.
+- Give each setup and plant chain its own round list, a direct route to a supporting round and a review question.
+- Reject invalid synthetic replay links, restore Guide focus on close and support keyboard navigation between views.
+- Test independent round lists, Guide focus and replay recovery at five screen widths. Separate the synthetic submission walkthrough from historical Lotus results.
+
+## 2026-12-14 (synthetic preview branch)
+
+- Added a direct Mirror example, frequency comparisons, a selectable scouting note fallback, supporting rounds and a Guide entry for the research view. Judge round links lead to match statistics.
+- Checked later games against an earlier setup definition, excluded games with unknown ability coverage from scouting denominators and separated full-history and earlier candidate totals. New diagnostics stay local.
+- Added synthetic browser checks and refreshed the README images, demo script, methodology and deployment instructions. Historical results have not been recalculated.
 
 ## 2026-12-14 (focus plan approved)
 

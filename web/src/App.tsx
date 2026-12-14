@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { resolveAgent, ROLE_COLORS, useAgentCatalog, type AgentCatalog } from "./agents";
+import { nextTabIndex } from "./a11y";
 import { aimRayEndpoint, formatGapPp, gapPp, groupRoundsByGame } from "./aim";
 import {
-  isJudge,
   forceDemo,
+  isJudge,
   replaysAvailable,
   loadInterpret,
   loadLeagues,
@@ -31,30 +32,44 @@ import { SnapshotNotice } from "./components/SnapshotNotice";
 import { QuickCueStrip, VisualGuideModal } from "./components/VisualGuide";
 import type { Located } from "./brief";
 import { type Placement, type RoundRef } from "./data";
-import { DEMO_GAME_ID, DEMO_SERIES_ID } from "./demoReplay";
 import { gamesLabel, pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
-import { computeSeekForCast, type ReplayTarget } from "./replay";
-import { pickLeagueYear } from "./selection";
+import { parseReplayLink, replayTargetForRound, type RawReplayLink, type ReplayTarget } from "./replay";
+import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
-type Tab = "patterns" | "brief" | "scout" | "window" | "radar" | "replay";
+/** The window tab is not a main tab any more: it lives under Guide > Research results, and old links still open it. */
+type MainTab = Exclude<Tab, "window">;
+/** Patterns reads the local match service, so it is absent from the judges' snapshot and the synthetic demo. */
 const patternsAvailable = !isJudge() && !forceDemo();
-const EXPLORE_TABS: { id: Tab; label: string; tip: string }[] = [
-  { id: "scout", label: "All placements", tip: "Find repeated lineups and compare them with the league." },
+const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
+const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
+  { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
   { id: "patterns", label: "Patterns", tip: "Compare ability use across teams, events and games." },
-  { id: "window", label: "Before site hits", tip: "See utility used 10 to 20 seconds before site hits." },
   { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
-  { id: "replay", label: "Replay and stats", tip: "Scoreboards, round outcomes and the 2D minimap replay." },
+  {
+    id: "replay",
+    label: replaysAvailable() ? "Replay and stats" : "Match stats",
+    tip: replaysAvailable()
+      ? "Scoreboards, round outcomes and the 2D minimap replay."
+      : "Scoreboards and round results for each game.",
+  },
 ];
-type Mode = "scout" | "mirror";
 const SIDES = ["Attack", "Defense"] as const;
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-function readInitialParam(key: string): string | null {
+function readInitialReplay() {
   try {
-    return new URLSearchParams(window.location.search).get(key);
+    return parseReplayLink(window.location.search, { judge: isJudge(), demoOnly: forceDemo() });
   } catch {
-    return null;
+    return parseReplayLink("");
+  }
+}
+
+function readInitialView() {
+  try {
+    return parseInitialView(window.location.search, { patterns: patternsAvailable });
+  } catch {
+    return parseInitialView("");
   }
 }
 
@@ -62,44 +77,43 @@ export default function App() {
   const catalog = useAgentCatalog();
   const mapCatalog = useMapCatalog();
 
-  const [mode, setMode] = useState<Mode>(() => (readInitialParam("mode") === "mirror" ? "mirror" : "scout"));
-  const [tab, setTab] = useState<Tab>(() => {
-    const t = readInitialParam("tab");
-    return (patternsAvailable && t === "patterns" && mode === "scout") || t === "scout" || t === "window" || t === "radar" || t === "replay" ? t : "brief";
-  });
+  const initial = useRef(readInitialView()).current;
+  const [mode, setMode] = useState<Mode>(initial.mode);
+  const [tab, setTab] = useState<Tab>(initial.tab);
   const [patternFilters, setPatternFilters] = useState(() => readFilters(new URLSearchParams(window.location.search)));
-  const [patternReplay, setPatternReplay] = useState(() => patternsAvailable && tab === "replay" && readInitialParam("source") === "patterns");
+  const [patternReplay, setPatternReplay] = useState(
+    () => patternsAvailable && initial.tab === "replay" && new URLSearchParams(window.location.search).get("source") === "patterns",
+  );
   const patterns = tab === "patterns";
   const reviewingPattern = tab === "replay" && patternReplay;
-  const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(() => {
-    const seriesId = readInitialParam("series");
-    const gameId = readInitialParam("game");
-    if (!seriesId || !gameId) return null;
-    const roundRaw = Number(readInitialParam("round"));
-    const tRaw = readInitialParam("t");
-    const tNum = tRaw != null ? Number(tRaw) : null;
-    return {
-      seriesId,
-      gameId,
-      roundNo: Number.isFinite(roundRaw) && roundRaw >= 1 ? Math.round(roundRaw) : 1,
-      seekMs: tNum != null && Number.isFinite(tNum) ? tNum : null,
-    };
-  });
-  const [side, setSide] = useState<(typeof SIDES)[number]>(() =>
-    readInitialParam("side") === "defense" ? "Defense" : "Attack",
+  const initialReplay = useRef(readInitialReplay()).current;
+  const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(initialReplay.kind === "ok" ? initialReplay.target : null);
+  /** Why the replay named in the link cannot be opened. Nothing is opened in its place until the user picks something. */
+  const [replayProblem, setReplayProblem] = useState<{ reason: string; raw: RawReplayLink } | null>(
+    initialReplay.kind === "invalid" ? { reason: initialReplay.reason, raw: initialReplay.raw } : null,
   );
+  /** Bumped when the view changes under the person's focus, so focus lands on the new view instead of a removed control. */
+  const [focusTick, setFocusTick] = useState(0);
+  const moveFocusToView = () => setFocusTick((n) => n + 1);
+  const changeReplayTarget = (next: ReplayTarget) => {
+    // Picking a way out of an unopenable link replaces the box that held focus.
+    if (replayProblem) moveFocusToView();
+    setReplayProblem(null);
+    setReplayTarget(next);
+  };
+  const [side, setSide] = useState<(typeof SIDES)[number]>(initial.side);
   const [selected, setSelected] = useState<number | null>(null);
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const [maps, setMaps] = useState<string[]>(["lotus"]);
-  const [map, setMap] = useState(() => readInitialParam("map") || "lotus");
+  const [map, setMap] = useState(initial.map);
   const [leagues, setLeagues] = useState<League[]>([]);
   const [league, setLeague] = useState("Game Changers NA");
   const [year, setYear] = useState("2026");
   const wanted = useRef({ league, year });
   wanted.current = { league, year };
   const [teams, setTeams] = useState<Team[]>([]);
-  const [team, setTeam] = useState(() => readInitialParam("team") || "");
+  const [team, setTeam] = useState(initial.team);
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(false);
   const [reload, setReload] = useState(0);
@@ -111,8 +125,14 @@ export default function App() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [rawMapSites, setRawMapSites] = useState<InterpretSite[]>([]);
   const [mirror, setMirror] = useState<MirrorTeam[]>([]);
+  /** False until the Cloud9 roster list has loaded, so a team named in the link is not dropped while it is empty. */
+  const [mirrorReady, setMirrorReady] = useState(false);
   const [onlyDistinct, setOnlyDistinct] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const appRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const guideOpener = useRef<HTMLElement | null>(null);
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const [showCue, setShowCue] = useState(() => {
     try {
       return localStorage.getItem("preread:hide-cue") !== "1";
@@ -138,6 +158,7 @@ export default function App() {
           setYear(pick.year);
         }
         setMirror(mi);
+        setMirrorReady(true);
       })
       .catch((e) => live && setBootError(e));
     return () => {
@@ -182,16 +203,17 @@ export default function App() {
     if (patterns || reviewingPattern) return;
     setTeamsError(null);
     if (mode === "mirror") {
-      const own = mirror.filter((m) => m.games > 0);
-      setTeams(own.map((m) => ({ id: m.id, name: m.name, games: m.games })));
-      setTeam((cur) => (own.some((m) => m.id === cur) ? cur : own[0]?.id ?? ""));
+      if (!mirrorReady) return;
+      const own = mirror.filter((m) => m.games > 0).map((m) => ({ id: m.id, name: m.name, games: m.games }));
+      setTeams(own);
+      setTeam((cur) => pickMirrorTeam(own, cur));
       return;
     }
     loadTeams(map, league, year)
       .then((t) => {
         if (!live) return;
         setTeams(t);
-        setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0]?.id ?? ""));
+        setTeam((cur) => pickOpponent(t, cur));
       })
       .catch((e) => {
         if (!live) return;
@@ -202,7 +224,7 @@ export default function App() {
     return () => {
       live = false;
     };
-  }, [map, league, year, mode, mirror, reload, patterns, reviewingPattern]);
+  }, [map, league, year, mode, mirror, mirrorReady, reload, patterns, reviewingPattern]);
 
   useEffect(() => {
     let live = true;
@@ -237,48 +259,59 @@ export default function App() {
   // Keep key scouting filters and replay selection persisted in the URL so coaches can share direct views.
   useEffect(() => {
     try {
-      const params = new URLSearchParams();
-      params.set("mode", mode);
-      params.set("tab", tab);
-      params.set("map", map);
-      params.set("side", side.toLowerCase());
+      const params = new URLSearchParams(
+        buildViewSearch({ mode, tab, map, side, team: patterns || reviewingPattern ? "" : team, replay: replayTarget }),
+      );
       if (patterns || reviewingPattern) {
         if (reviewingPattern) params.set("source", "patterns");
         writeFilters(params, patternFilters);
-      } else if (team && !team.startsWith("demo")) params.set("team", team);
-      if (tab === "replay" && replayTarget) {
-        params.set("series", replayTarget.seriesId);
-        params.set("game", replayTarget.gameId);
-        params.set("round", String(replayTarget.roundNo));
-        if (replayTarget.seekMs != null && Number.isFinite(replayTarget.seekMs)) {
-          params.set("t", String(Math.round(replayTarget.seekMs)));
-        }
       }
-      const next = `${window.location.pathname}?${params.toString()}`;
-      window.history.replaceState(null, "", next);
+      // A replay link that could not be opened stays in the address bar as written, so it can be read, fixed or reported.
+      if (replayProblem && tab === "replay") {
+        for (const [key, value] of Object.entries(replayProblem.raw)) if (value !== null) params.set(key, value);
+      }
+      window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
     } catch {
       // Ignore history errors in restricted frames.
     }
-  }, [mode, tab, map, side, team, replayTarget, patterns, reviewingPattern, patternFilters]);
+  }, [mode, tab, map, side, team, replayTarget, replayProblem, patterns, reviewingPattern, patternFilters]);
+
+  /** While the Guide is open the page behind it is inert; closing it hands focus back to the control that opened it. */
+  useEffect(() => {
+    appRef.current?.toggleAttribute("inert", guideOpen);
+    if (guideOpen) return;
+    const opener = guideOpener.current;
+    guideOpener.current = null;
+    if (opener?.isConnected) opener.focus();
+  }, [guideOpen]);
+
+  // Declared after the Guide effect above, so the page is no longer inert when focus moves.
+  useEffect(() => {
+    if (focusTick > 0) panelRef.current?.focus({ preventScroll: true });
+  }, [focusTick]);
+
+  const openGuide = () => {
+    guideOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setGuideOpen(true);
+  };
 
   const openRoundInReplay = (p: Placement, ref: RoundRef) => {
-    if (isJudge() && (!ref.seriesId || !ref.gameId)) {
-      setActionError(`Round ${ref.round} has no replay link in this snapshot, so it cannot be opened. Nothing synthetic is shown instead.`);
+    if (!ref.seriesId || !ref.gameId) {
+      setActionError(
+        isJudge()
+          ? `Round ${ref.round} has no match link in this snapshot, so its match stats cannot be opened. Nothing synthetic is shown instead.`
+          : `Round ${ref.round} has no match link, so it cannot be opened. No other game is shown in its place.`,
+      );
       return;
     }
     setPatternReplay(false);
     setActionError(null);
-    const seekMs = computeSeekForCast(ref.clockMs);
-    setReplayTarget({
-      seriesId: ref.seriesId ?? DEMO_SERIES_ID,
-      gameId: ref.gameId ?? DEMO_GAME_ID,
-      roundNo: ref.round,
-      seekMs,
-      highlightAbility: p.abilitySlug ?? p.ability,
-      highlightAgent: p.agentSlug ?? p.agent,
-      highlightCastMs: ref.clockMs ?? null,
-    });
+    // A chain-end round seeks to its clock but highlights nothing: its final agent and ability are not known.
+    const next = replayTargetForRound(ref, { ability: p.abilitySlug ?? p.ability, agent: p.agentSlug ?? p.agent });
+    if (!next) return;
+    changeReplayTarget(next);
     setTab("replay");
+    moveFocusToView();
     try {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -286,8 +319,9 @@ export default function App() {
     }
   };
 
+  /** Go to a view. Opponent views and Patterns open in scout mode, "mirror" opens the Audit. Leaving a pattern replay clears it. */
   const navigate = (view: Tab | "mirror", opponentBrief = false) => {
-    const nextMode = view === "mirror" ? "mirror" : view === "patterns" || (view === "brief" && opponentBrief) ? "scout" : mode;
+    const nextMode: Mode = view === "mirror" ? "mirror" : view === "patterns" || (view === "brief" && opponentBrief) ? "scout" : mode;
     if (nextMode !== mode) {
       setItems([]);
       setTeams([]);
@@ -300,16 +334,23 @@ export default function App() {
       setReplayTarget(null);
     }
     setTab(view === "mirror" ? "brief" : view);
-    setGuideOpen(false);
-    window.scrollTo({ top: 0 });
+    try {
+      window.scrollTo({ top: 0 });
+    } catch {
+      // Ignore scroll errors in non-browser test environments.
+    }
   };
 
-  const exploreFrom = (next: ExploreTarget, placementId?: number) => {
+  /** The two ways to use the tool each open on their main view: the Audit in mirror mode, the Brief for an opponent. */
+  const switchMode = (next: Mode) => navigate(next === "mirror" ? "mirror" : "brief", true);
+
+  const exploreFrom = (next: ExploreTarget | "window", placementId?: number) => {
     if (placementId !== undefined) {
       setOnlyDistinct(false);
       setSelected(placementId);
     }
     setTab(next);
+    moveFocusToView();
     try {
       window.scrollTo({ top: 0 });
     } catch {
@@ -397,9 +438,34 @@ export default function App() {
   const explore = tab !== "brief";
   const needsSide = patterns || tab === "brief" || tab === "scout" || tab === "radar";
   const retry = () => setReload((n) => n + 1);
+  const backLabel = mode === "mirror" ? "Back to the Audit" : "Back to the Brief";
+  const leaveToBrief = () => {
+    setTab("brief");
+    moveFocusToView();
+  };
+
+  const tabList = [
+    { id: BRIEF_TAB.id as MainTab, label: mode === "mirror" ? "Audit" : "Brief", tip: mode === "mirror" ? "See which Cloud9 setups opponents could spot." : BRIEF_TAB.tip },
+    ...EXPLORE_TABS.filter((t) => t.id !== "patterns" || (patternsAvailable && mode === "scout")),
+  ];
+  const tabIndex = tabList.findIndex((t) => t.id === tab);
+  /** The research view has no tab of its own, so the first tab stays reachable with the keyboard while it is open. */
+  const tabStop = tabIndex < 0 ? 0 : tabIndex;
+  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = tabList.findIndex((t) => tabRefs.current.get(t.id) === document.activeElement);
+    const next = nextTabIndex(e.key, from, tabList.length);
+    if (next === null) return;
+    e.preventDefault();
+    navigate(tabList[next].id);
+    tabRefs.current.get(tabList[next].id)?.focus();
+  };
 
   return (
-    <div className="app" data-mode={mode}>
+    <>
+    <div className="app" data-mode={mode} ref={appRef}>
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
+        Skip to content
+      </a>
       <header className="topbar">
         <div className="brand-block">
           <span className="brand-mark" aria-hidden="true">
@@ -412,30 +478,31 @@ export default function App() {
           <div className="brand-text">
             <h1>PreRead</h1>
             <p className="tagline">
-              {mode === "mirror" ? "What opponents can read from your utility." : "What their utility gives away before the execute."}
+              {mode === "mirror" ? "Which of our plays stand out?" : "Which plays are worth reviewing?"}
             </p>
           </div>
         </div>
 
         <div className="topbar-actions">
           <div role="group" aria-label="Scouting mode" className="mode-switch">
-            <button type="button" aria-pressed={mode === "scout"} onClick={() => navigate("brief", true)}>
+            <button type="button" aria-pressed={mode === "scout"} onClick={() => switchMode("scout")}>
               Scout opponent
             </button>
-            <button type="button" aria-pressed={mode === "mirror"} onClick={() => navigate("mirror")}>
+            <button type="button" aria-pressed={mode === "mirror"} onClick={() => switchMode("mirror")}>
               Audit Cloud9
             </button>
           </div>
 
           {synthetic && <LimitBadge label="Synthetic demo data" tip={BADGE_TIPS.synthetic} tone="warn" />}
 
-          <button type="button" className="btn-guide" onClick={() => setGuideOpen(true)}>
+          <button type="button" className="btn-guide" onClick={openGuide}>
             <span className="guide-q" aria-hidden="true">?</span>
             Guide
           </button>
         </div>
       </header>
 
+      <main id="main" className="app-main" tabIndex={-1}>
       <section className={patterns ? "filter-rail pattern-filters" : "filter-rail"} aria-label="Match scope">
         {!patterns && !reviewingPattern && <label className="filter-field wide">
           <span>{mode === "mirror" ? "Cloud9 roster" : "Opponent"}</span>
@@ -478,9 +545,9 @@ export default function App() {
         {mode === "scout" && !patterns && !reviewingPattern && (
           <details className="scope-more">
             <summary>
-              Team list · {league}, {year}
+              Opponent list: {league}, {year}
             </summary>
-            <div className="scope-more-body">
+            <div className="scope-more-body" role="group" aria-label="Opponent list filters">
               <label className="filter-field">
                 <span>League</span>
                 <select
@@ -519,26 +586,45 @@ export default function App() {
             <InfoTip
               align="right"
               label="Why hide common spots?"
-              tip="Hides default spots that the rest of the league casts at similar rates, so only this team's rehearsed signatures remain."
+              tip="Hides spots that other teams use at similar rates on this map and side across available competitions and seasons."
             />
           </label>
         )}
       </section>
 
-      <nav className="tab-bar" role="tablist" aria-label="Views">
-        <ViewTab selected={tab === "brief"} onSelect={() => navigate("brief")}
-          tip={mode === "mirror" ? "See which Cloud9 setups opponents could spot." : "Review the opponent’s standout setups and example rounds."}>
-          <span>{mode === "mirror" ? "Audit" : "Brief"}</span>
-        </ViewTab>
-        {EXPLORE_TABS.filter((t) => t.id !== "patterns" || (patternsAvailable && mode === "scout")).map((t) => (
-          <ViewTab key={t.id} selected={tab === t.id} onSelect={() => navigate(t.id)}
-            tip={t.id === "replay" && !replaysAvailable() ? "Check scores and round results." : t.tip}>
-            <span>{t.id === "replay" && !replaysAvailable() ? "Games and scoreboards" : t.label}</span>
-            {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
-          </ViewTab>
+      <div className="tab-bar" role="tablist" aria-label="Views" onKeyDown={onTabKey}>
+        {tabList.map((t, i) => (
+          <Fragment key={t.id}>
+            <button
+              ref={(el) => {
+                if (el) tabRefs.current.set(t.id, el);
+                else tabRefs.current.delete(t.id);
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="view-panel"
+              tabIndex={i === tabStop ? 0 : -1}
+              onClick={() => navigate(t.id)}
+              title={t.tip}
+            >
+              <span>{t.label}</span>
+              {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
+            </button>
+          </Fragment>
         ))}
-      </nav>
+      </div>
 
+      <div
+        className="view-panel"
+        role={tab === "window" ? "region" : "tabpanel"}
+        id="view-panel"
+        ref={panelRef}
+        tabIndex={-1}
+        aria-labelledby={tab === "window" ? undefined : `tab-${tab}`}
+        aria-label={tab === "window" ? "Research results" : undefined}
+      >
       {mode === "mirror" && explore && (
         <div className="mirror-banner">
           <span>
@@ -548,8 +634,19 @@ export default function App() {
         </div>
       )}
 
-      {tab !== "brief" && showCue && (
-        <QuickCueStrip tab={tab} onDismiss={dismissCue} onOpenGuide={() => setGuideOpen(true)} />
+      {tab === "window" && (
+        <div className="research-bar">
+          <span>
+            <strong>Research results:</strong> casts seen in the 10 to 20 seconds before past site hits.
+          </span>
+          <button type="button" className="btn-link" onClick={leaveToBrief}>
+            {backLabel}
+          </button>
+        </div>
+      )}
+
+      {explore && showCue && (
+        <QuickCueStrip tab={tab} onDismiss={dismissCue} onOpenGuide={openGuide} />
       )}
 
       {actionError && (
@@ -582,7 +679,8 @@ export default function App() {
       {tab === "brief" && !placeError && !placeLoading && mode === "scout" && (
         <BriefTab
           items={located}
-          teamName={activeTeamName}
+          teamName={synthetic ? activeTeamName.replace(/ Demo \(synthetic\)$/, "") : activeTeamName}
+          synthetic={synthetic || /\bsynthetic\b/i.test(activeTeamName)}
           map={map}
           side={side}
           catalog={catalog}
@@ -597,7 +695,8 @@ export default function App() {
       {tab === "brief" && !placeError && !placeLoading && mode === "mirror" && (
         <AuditTab
           items={located}
-          teamName={activeTeamName}
+          teamName={synthetic ? activeTeamName.replace(/ Demo \(synthetic\)$/, "") : activeTeamName}
+          synthetic={synthetic || /\bsynthetic\b/i.test(activeTeamName)}
           map={map}
           side={side}
           catalog={catalog}
@@ -644,7 +743,10 @@ export default function App() {
           catalog={catalog}
           sites={mapSites}
           target={replayTarget}
-          onTargetChange={setReplayTarget}
+          linkProblem={replayProblem?.reason ?? null}
+          onTargetChange={changeReplayTarget}
+          onLeave={leaveToBrief}
+          leaveLabel={backLabel}
         />
       )}
 
@@ -760,7 +862,7 @@ export default function App() {
             </div>
           )}
 
-          <main className="workspace">
+          <div className="workspace">
             <MapView
               mapMeta={mapMeta}
               mapName={map}
@@ -915,24 +1017,45 @@ export default function App() {
             </section>
 
             <Evidence p={current} catalog={catalog} onOpenRound={openRoundInReplay} />
-          </main>
+          </div>
         </div>
       )}
         </>
       )}
+      </div>
+      </main>
 
       <footer className="app-footer">
         <p>
           PreRead isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or
           anyone officially involved in producing or managing Riot Games properties. Agent visuals and minimaps loaded live from valorant-api.com.
         </p>
-        <button type="button" className="btn-link" onClick={() => setGuideOpen(true)}>
+        <button type="button" className="btn-link" onClick={openGuide}>
           Method and badges
         </button>
       </footer>
 
-      <VisualGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={(view) => navigate(view, true)} />
     </div>
+
+    <VisualGuideModal
+      open={guideOpen}
+      mode={mode}
+      onClose={() => setGuideOpen(false)}
+      onNavigate={(view) => {
+        // Focus goes to the chosen view, not back to the Guide button that is about to be left behind.
+        guideOpener.current = null;
+        setGuideOpen(false);
+        navigate(view, true);
+        moveFocusToView();
+      }}
+      onOpenResearch={() => {
+        // Focus goes to the research view, not back to the Guide button that is about to be left behind.
+        guideOpener.current = null;
+        setGuideOpen(false);
+        exploreFrom("window");
+      }}
+    />
+    </>
   );
 }
 
@@ -946,6 +1069,7 @@ function Evidence({
   onOpenRound: (p: Placement, ref: RoundRef) => void;
 }) {
   const [expandedRounds, setExpandedRounds] = useState(false);
+  const replays = replaysAvailable();
 
   useEffect(() => {
     setExpandedRounds(false);
@@ -1053,7 +1177,7 @@ function Evidence({
 
         <div className="inspector-section">
           <div className="section-head">
-            <h3>Rounds to watch</h3>
+            <h3>{replays ? "Rounds to watch" : "Rounds to review"}</h3>
             <span className="section-meta">
               {p.roundRefs.length} rounds across {grouped.length} {grouped.length === 1 ? "game" : "games"}
             </span>
@@ -1073,7 +1197,7 @@ function Evidence({
                       type="button"
                       className="round-chip-btn"
                       onClick={() => onOpenRound(p, r)}
-                      title={`Open ${g.game} Round ${r.round} (${r.clock}) ${replaysAvailable() ? "in 2D replay" : "in the game scoreboard"}`}
+                      title={`Open ${g.game} Round ${r.round} (${r.clock}) ${replays ? "in 2D replay" : "in match stats"}`}
                     >
                       <strong>R{r.round}</strong>
                       <span>{r.clock}</span>
@@ -1106,12 +1230,16 @@ function Evidence({
               if (firstRef) onOpenRound(p, firstRef);
             }}
           >
-            Watch in 2D replay
+            {replays ? "Watch in 2D replay" : "Open first round in match stats"}
           </button>
           <span className="replay-cta-note">
             {p.roundRefs[0]
-              ? `Opens ${p.roundRefs[0].game} R${p.roundRefs[0].round} (${p.roundRefs[0].clock}) with a 2s lead-in. Broadcast VOD timestamp sync remains gated (Gate 4 open).`
-              : "No round references available. Broadcast VOD timestamp sync remains gated (Gate 4 open)."}
+              ? replays
+                ? `Opens ${p.roundRefs[0].game} R${p.roundRefs[0].round} (${p.roundRefs[0].clock}) with a 2s lead-in. Broadcast VOD timestamp sync remains gated (Gate 4 open).`
+                : `Opens the ${p.roundRefs[0].game} scoreboard at round ${p.roundRefs[0].round}.`
+              : replays
+                ? "No round references available. Broadcast VOD timestamp sync remains gated (Gate 4 open)."
+                : "No rounds are linked to this setup."}
           </span>
         </div>
       </div>
