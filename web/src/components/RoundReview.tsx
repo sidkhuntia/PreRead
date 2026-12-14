@@ -3,8 +3,8 @@ import { curateRounds } from "../brief";
 import type { Placement, RoundRef } from "../data";
 
 /**
- * A short, varied watch list of rounds. Each row opens the 2D replay at the cast, or the game scoreboard in the
- * judges' build, where replays are not part of the snapshot.
+ * A short, varied watch list of rounds. Each row opens the 2D replay at the cast, or the game's match stats in the
+ * judges' build, where replays are not part of the snapshot. Without replays no replay wording or control is shown.
  */
 export function RoundReview({
   refs,
@@ -36,7 +36,7 @@ export function RoundReview({
                 </span>
                 <span className="round-pick-sub">{r.clockMs !== undefined && r.clockMs < 0 ? "Set up before the round starts" : `Cast at ${r.clock}`}</span>
                 <span className="round-pick-go" aria-hidden="true">
-                  {replays ? "Watch replay" : "Open scoreboard"}
+                  {replays ? "Watch replay" : "Open match stats"}
                 </span>
               </button>
             </li>

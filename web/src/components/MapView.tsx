@@ -142,6 +142,17 @@ export function MapView({
             strokeWidth="0.4"
           />
 
+          {import.meta.env.VITE_DEMO === "1" && (
+            <g pointerEvents="none" aria-label="Illustrative playing field">
+              <path fill="#243345" stroke="#52657e" strokeWidth=".38" fillRule="evenodd" d="
+                M5 36H11V30H22V24H37V17H56V22H67L74 29H92V46H87V54H93V66H76V73H66L55 84H37L26 73H17V61H7V48H5Z
+                M16 34H27V29H32V39H21V37H16Z M42 22H51V28H42Z M58 27H65L71 33V39H61V34H58Z
+                M25 45H32V55H22V51H25Z M44 34H55V39H44Z M58 52H68V59H64V63H58Z
+                M74 41H80V53H73V48H69V44H74Z M39 64H50V70H47V74H39Z M13 53H17V57H13Z" />
+              <path stroke="#506783" strokeWidth=".4" fill="none" d="M8 38H19V49H8Z M43 41H56V51H43Z M81 31H90V41H81Z M35 78H55 M39 80H51"/>
+              <text x="50" y="94" textAnchor="middle" fill="#bcc7d8" fontSize="2.7">Illustrative map · Synthetic matches</text>
+            </g>
+          )}
           {mapMeta?.minimapUrl && (
             <image
               href={mapMeta.minimapUrl}

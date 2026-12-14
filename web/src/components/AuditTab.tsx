@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
-import { auditRows, placeOf, repetitionSentence, siteName, summariseAudit, type AuditRow, type Check, type Located } from "../brief";
+import { auditRows, placeOf, siteName, summariseAudit, type AuditRow, type Located } from "../brief";
+import { NO_DESTINATION_NOTE, isSynthetic, scoutingNote } from "../briefNote";
 import type { Placement, RoundRef } from "../data";
-import { pct } from "../format";
 import type { MapMeta } from "../maps";
 import { AgentPortrait } from "./AgentAvatar";
 import { BriefMap, type BriefPin } from "./BriefMap";
 import { ChainSummary, FindingEvidence } from "./FindingEvidence";
+import { AttackEndNote, FindingActions, FindingStory, MapExplainer } from "./FindingStory";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
 import type { MapSiteMarker } from "./MapView";
 import { RoundReview } from "./RoundReview";
@@ -14,24 +15,11 @@ import { RoundReview } from "./RoundReview";
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const MAX_ROWS = 6;
 
-type Tone = "ok" | "warn" | "neutral" | "bad";
-
-const REPETITION_TEXT: Record<Check, { label: string; tone: Tone }> = {
-  held: { label: "Repeats, and held on later games", tone: "bad" },
-  unchecked: { label: "Not checked on later games", tone: "warn" },
-  "not-held": { label: "Did not hold on later games", tone: "ok" },
-};
-
-const CHAIN_TEXT: Record<Check, { label: string; tone: Tone }> = {
-  held: { label: "Followed by one site, and held on later games", tone: "bad" },
-  unchecked: { label: "Followed by one site, not checked on later games", tone: "warn" },
-  "not-held": { label: "Followed by one site, did not hold on later games", tone: "ok" },
-};
-
 /**
- * Mirror audit. Two separate questions per setup: does the team repeat it (repetition), and in past rounds was a
- * chain of casts including it followed by the spike going down on one site (chain). A setup can do one without the
- * other. Both verdicts come from the backend; this is what happened in past rounds, not a forecast.
+ * Mirror audit: your own team seen through an opponent's eyes. Each setup answers the same three questions as the
+ * Brief (what did the team keep doing, does everyone do that, did it happen again). For attacks, a chain of casts
+ * followed by one plant site is described once, where it exists. Verdicts come from the backend; this is what
+ * happened in past rounds, not a forecast.
  */
 export function AuditTab({
   items,
@@ -42,6 +30,7 @@ export function AuditTab({
   mapMeta,
   sites,
   lowRate,
+  synthetic,
   onOpenRound,
   onExplore,
 }: {
@@ -53,6 +42,8 @@ export function AuditTab({
   mapMeta: MapMeta | null;
   sites: MapSiteMarker[];
   lowRate: boolean;
+  /** Label the page and every copied note as synthetic. Defaults to true when the team name says so. */
+  synthetic?: boolean;
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onExplore: (tab: "scout", placementId?: number) => void;
 }) {
@@ -72,81 +63,74 @@ export function AuditTab({
     id: r.placement.id, n: i + 1, x: r.placement.x, y: r.placement.y, agent: r.placement.agent, aim: r.placement.aim, label: r.placement.label,
   }));
   const sideWord = side.toLowerCase();
+  const synth = isSynthetic(teamName, synthetic);
+  const needsDestinationNote = side === "Attack" && rows.some((r) => !r.chain && r.chainElsewhere === null);
 
   return (
     <div className="tab-body brief audit">
       <header className="brief-head">
-        <h2>
-          What opponents can read about {teamName} on {cap(map)}, {sideWord}
-        </h2>
-        <p className="brief-lede">{summary.headline}</p>
-        <div className="audit-summary">
-        <div className="audit-tiles">
-          <div className="audit-tile">
-            <strong>
-              {summary.repeatHeld} of {summary.setups}
-            </strong>
-            <span>setups repeat and held on later games{summary.repeatUnchecked > 0 ? ` (${summary.repeatUnchecked} not checked)` : ""}</span>
-          </div>
-          <div className="audit-tile">
-            <strong>
-              {summary.chainsHeld} of {summary.chains}
-            </strong>
-            <span>chains of casts held on later games{summary.chainsUnchecked > 0 ? ` (${summary.chainsUnchecked} not checked)` : ""}</span>
-          </div>
-        </div>
-        <p className="audit-note">
-          Repeating a setup is not the same as being followed by one site. Each chain is counted once, even when several setups belong to it.
+        <h2>If {teamName} were scouting itself, what would stand out?</h2>
+        <p className="brief-lede">
+          {cap(map)} · {cap(sideWord)} · {summary.setups} unusual {summary.setups === 1 ? "setup" : "setups"}.
+          {summary.repeatHeld > 0 && ` ${summary.repeatHeld} still stood out in later games.`}
+          {summary.repeatUnchecked > 0 && ` We couldn't check ${summary.repeatUnchecked} in later games.`}
         </p>
-        </div>
         {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
       </header>
 
       {rows.length === 0 ? (
         <div className="brief-empty">
           <p>No distinctive setups were found for this roster, map and side.</p>
+          <p>Try another map or side, or browse every placement to see what was cast.</p>
           <button type="button" className="btn-secondary" onClick={() => onExplore("scout")}>
             Browse every placement
           </button>
         </div>
       ) : (
         <div className="brief-grid">
-          <ol className="finding-list" aria-label="Setups an opponent can read">
-            {rows.map((r, i) => (
-              <AuditCard
-                key={r.placement.id}
-                r={r}
-                n={i + 1}
-                side={side}
-                active={r.placement.id === active?.placement.id}
-                catalog={catalog}
-                siteLabel={siteLabel}
-                chainRank={r.chainElsewhere === null ? null : rows.findIndex((o) => o.placement.id === r.chainElsewhere) + 1 || null}
-                onSelect={() => setActiveId(r.placement.id)}
-                onOpenRound={onOpenRound}
-                onSeeAll={() => onExplore("scout", r.placement.id)}
-              />
-            ))}
-            {all.length > MAX_ROWS && (
-              <li className="audit-toggle">
-                <button type="button" className="btn-link" onClick={() => setShowAll((v) => !v)}>
-                  {showAll ? "Show fewer setups" : `Show all ${all.length} setups`}
-                </button>
-              </li>
-            )}
-          </ol>
+          <div className="finding-column">
+            <ol className="finding-list" aria-label="Setups an opponent can read">
+              {rows.map((r, i) => (
+                <AuditCard
+                  key={r.placement.id}
+                  r={r}
+                  n={i + 1}
+                  teamName={teamName}
+                  map={map}
+                  side={side}
+                  synthetic={synth}
+                  active={r.placement.id === active?.placement.id}
+                  catalog={catalog}
+                  siteLabel={siteLabel}
+                  chainRank={r.chainElsewhere === null ? null : rows.findIndex((o) => o.placement.id === r.chainElsewhere) + 1 || null}
+                  onSelect={() => setActiveId(r.placement.id)}
+                  onOpenRound={onOpenRound}
+                  onSeeAll={() => onExplore("scout", r.placement.id)}
+                />
+              ))}
+              {all.length > MAX_ROWS && (
+                <li className="audit-toggle">
+                  <button type="button" className="btn-link" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? "Show fewer setups" : `Show all ${all.length} setups`}
+                  </button>
+                </li>
+              )}
+            </ol>
+            {needsDestinationNote && <AttackEndNote>{NO_DESTINATION_NOTE}</AttackEndNote>}
+          </div>
 
           <div className="brief-map">
+            {active && <MapExplainer p={active.placement} />}
             <BriefMap
               mapMeta={mapMeta}
               mapName={map}
               sites={sites}
               pins={pins}
               activeId={active?.placement.id ?? null}
-              activeSite={active?.chain && active.chain.check !== "not-held" ? active.chain.seq.site : null}
+              activeSite={side === "Attack" && active?.chain && active.chain.check !== "not-held" ? active.chain.seq.site : null}
               onSelect={setActiveId}
               catalog={catalog}
-              note="Numbers match the setups. The highlighted site is where the selected setup's chain ended in past rounds."
+              note="Choose a numbered spot to inspect its aim."
             />
           </div>
         </div>
@@ -161,16 +145,15 @@ export function AuditTab({
   );
 }
 
-function Verdict({ label, tone }: { label: string; tone: "ok" | "warn" | "neutral" | "bad" }) {
-  return <span className={`verdict verdict-${tone}`}>{label}</span>;
-}
-
 function AuditCard({
-  r, n, side, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
+  r, n, teamName, map, side, synthetic, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
 }: {
   r: AuditRow;
   n: number;
+  teamName: string;
+  map: string;
   side: "Attack" | "Defense";
+  synthetic: boolean;
   active: boolean;
   catalog: AgentCatalog;
   siteLabel: (n: number) => string;
@@ -182,11 +165,10 @@ function AuditCard({
 }) {
   const p = r.placement as Located;
   const place = placeOf(p);
-  const rep = r.repetition;
-  const rt = REPETITION_TEXT[rep.check];
-  const b = rep.baseline;
+  const chain = side === "Attack" ? r.chain : null;
+  const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
   return (
-    <li className={`finding audit-row ${active ? "active" : ""}`}>
+    <li className={`finding audit-row ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
       <div className="finding-head">
         <span className="finding-rank" aria-hidden="true">
           {n}
@@ -202,45 +184,28 @@ function AuditCard({
         </div>
       </div>
 
-      <div className="audit-two">
-        <section className="audit-col" aria-label="Repetition">
-          <h4>Do you repeat it?</h4>
-          <Verdict {...rt} />
-          <p>
-            Used in {p.teamHits} of {p.teamTrials} {side.toLowerCase()} rounds{rep.rate !== null ? ` (${pct(rep.rate)})` : ""}.{" "}
-            {b.rate === null
-              ? "No other-team comparison was available."
-              : `${b.label}: ${pct(b.rate)}${b.rounds === null ? "" : ` of ${b.rounds} rounds`}.`}
-          </p>
-          <p className="quiet">{repetitionSentence(p)}</p>
-        </section>
-        <section className="audit-col" aria-label="Chain">
-          <h4>Is it followed by one site?</h4>
-          {r.chain ? (
-            <>
-              <Verdict {...CHAIN_TEXT[r.chain.check]} />
-              <ChainSummary chain={r.chain} site={siteLabel(r.chain.seq.site)} />
-            </>
-          ) : chainRank !== null ? (
-            <p>Part of the chain described under setup {chainRank}.</p>
-          ) : (
-            <p>{side === "Defense" ? "Chains that lead to a site only apply to attacks. Switch to Attack to see them." : "No chain of casts including this setup was followed by one site often enough."}</p>
-          )}
-        </section>
-      </div>
+      <FindingStory p={p} teamName={teamName} lead={n === 1} mirror />
+
+      {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
+      {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under setup {chainRank}.</p>}
+
+      <FindingActions
+        note={note}
+        rounds={
+          <RoundReview
+            refs={r.refs}
+            placement={p}
+            onOpenRound={onOpenRound}
+            onSeeAll={onSeeAll}
+            heading={r.refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
+          />
+        }
+      />
 
       <details className="finding-more">
         <summary>Show the evidence</summary>
         <FindingEvidence p={p} />
       </details>
-
-      <RoundReview
-        refs={r.refs}
-        placement={p}
-        onOpenRound={onOpenRound}
-        onSeeAll={onSeeAll}
-        heading={r.refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
-      />
     </li>
   );
 }

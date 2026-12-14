@@ -109,7 +109,7 @@ const REPEAT_BONUS: Record<Check, number> = { held: 0.1, unchecked: 0, "not-held
 /**
  * Up to three findings worth a coach's time. A habit qualifies when the backend marks it distinctive (its interval
  * clears the strictest baseline). Ordering is a presentation choice: bigger gap first, then chains and repeats that
- * held on later games. Fewer than three is fine: the brief never pads. A chain is attached to the best-ranked setup
+ * cleared the comparison again on later games. Fewer than three is fine: the brief never pads. A chain is attached to the best-ranked setup
  * that belongs to it and is not repeated on the others.
  */
 export function rankFindings(items: Placement[], limit = MAX_FINDINGS): Finding[] {
@@ -224,11 +224,11 @@ export function repetitionSentence(p: Placement): string {
   const counts = h && h.rounds > 0 ? ` It appeared in ${h.hits} of ${h.rounds} rounds (${pct(h.hits / h.rounds)}) over ${plural(h.games, "later game")}.` : "";
   switch (checkOf(p.repeated)) {
     case "held":
-      return `Held on later games.${counts}`;
+      return `Cleared the comparison again on later games.${counts}`;
     case "not-held":
-      return `Did not hold on later games.${counts}`;
+      return `Did not clear the comparison again on later games.${counts}`;
     default:
-      return h ? `Later games were too thin to check.${counts}` : "There were no later games to check it on.";
+      return h && h.rounds > 0 ? `We could not verify this against other teams.${counts}` : "Later games could not be checked for this setup.";
   }
 }
 
@@ -246,11 +246,11 @@ export function chainLaterSentence(chain: Chain, site: string): string {
   const counts = l && l.rounds > 0 ? ` ${l.hits} of ${plural(l.rounds, "planted round")} with the chain over ${plural(l.games, "later game")} went to ${site}.` : "";
   switch (chain.check) {
     case "held":
-      return `Held on later games.${counts}`;
+      return `Cleared the comparison again on later games.${counts}`;
     case "not-held":
-      return `Did not hold on later games.${counts}`;
+      return `Did not clear the comparison again on later games.${counts}`;
     default:
-      return l && l.rounds > 0 ? `Too few later rounds to check.${counts}` : "Not checked: no later planted round had this chain.";
+      return l && l.rounds > 0 ? `Too few later rounds to check.${counts}` : "Could not check: no later planted round had this chain.";
   }
 }
 
@@ -324,19 +324,19 @@ export function summariseAudit(items: Placement[], rows: AuditRow[], side: "Atta
   const n = (k: number, one: string, many: string) => (k === 1 ? one : many);
   let headline: string;
   if (chainsHeld > 0) {
-    headline = `In past rounds, ${plural(chainsHeld, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual for this team, and that held on later games.`;
+    headline = `In past rounds, ${plural(chainsHeld, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual for this team, and that cleared the comparison again on later games.`;
   } else if (chainsUnchecked > 0) {
     headline = `In past rounds, ${plural(chainsUnchecked, "chain of casts was", "chains of casts were")} followed by a plant on the same site more often than usual, but later games had too few rounds to check ${n(chainsUnchecked, "it", "them")}.`;
   } else if (chainsNotHeld > 0) {
-    headline = `${plural(chainsNotHeld, "chain of casts", "chains of casts")} looked linked to a site in earlier games, but ${n(chainsNotHeld, "it", "none")} did not hold on later games.`;
+    headline = `${plural(chainsNotHeld, "chain of casts", "chains of casts")} looked linked to a site in earlier games, but ${n(chainsNotHeld, "it", "none")} did not clear the comparison again on later games.`;
   } else if (repeatHeld > 0 && side === "Defense") {
-    headline = `${plural(repeatHeld, "setup")} repeat${repeatHeld === 1 ? "s" : ""} and held on later games. Chains that lead to a site are only checked for attacks.`;
+    headline = `${plural(repeatHeld, "setup")} repeat${repeatHeld === 1 ? "s" : ""} and cleared the comparison again on later games. Chains that lead to a site are only checked for attacks.`;
   } else if (repeatHeld > 0) {
-    headline = `${plural(repeatHeld, "setup")} repeat${repeatHeld === 1 ? "s" : ""} and held on later games, but no chain of casts was followed by one site often enough to count.`;
+    headline = `${plural(repeatHeld, "setup")} repeat${repeatHeld === 1 ? "s" : ""} and cleared the comparison again on later games, but no chain of casts was followed by one site often enough to count.`;
   } else if (repeatUnchecked > 0) {
-    headline = `No setup is confirmed as repeating. ${plural(repeatUnchecked, "setup")} could not be checked on later games.`;
+    headline = `No setup is confirmed as clearing the comparison again. ${plural(repeatUnchecked, "setup")} could not be checked on later games.`;
   } else {
-    headline = "Nothing here is confirmed as repeating.";
+    headline = "Nothing here is confirmed as clearing the comparison again.";
   }
   return {
     setups: rows.length, repeatHeld, repeatNotHeld, repeatUnchecked, chains, chainsHeld, chainsNotHeld, chainsUnchecked,

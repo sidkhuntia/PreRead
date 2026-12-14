@@ -1,10 +1,10 @@
 # PreRead
 
-**Know their habits. Find your own tells.**
+**If Cloud9 were scouting Cloud9, what would stand out?**
 
-PreRead is a scouting tool for VALORANT Game Changers staff, built for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It reads match data and answers two questions an analyst has before a match: what does this team keep repeating, and what are we giving away ourselves. Every number shows its counts, a comparison with other teams and the rounds behind it. When the evidence is thin, it says so instead of showing a pattern.
+PreRead helps VALORANT coaches decide which plays to review first. It compares a team's recurring setups with other teams that could make the same play, then checks if the habit continued in later games.
 
-The default screen is the Brief: up to three habits for a team, map and side, each with its counts, a range, the comparison with other teams and a short list of rounds to watch. In Mirror mode the same data becomes the Audit: for each setup, two separate verdicts, "do you repeat it" and "does it show the site".
+On this preview branch, open `/?mode=mirror` on the synthetic build. Compare the Viper wall with the second finding, inspect the rounds and copy a scouting note. Switch to Scout opponent for the Brief. The invented example has 18 wall setups in 36 rounds. The historical case below uses different data and predates the preview's evidence audit.
 
 Method and limits: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Plan: [docs/PLAN.md](docs/PLAN.md). Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Gate results: [docs/gates/SUMMARY.md](docs/gates/SUMMARY.md). Decisions: [designs.decisions.md](designs.decisions.md). Submission text: [docs/DEVPOST.md](docs/DEVPOST.md). Video script: [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md). AI and tooling: [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md) and [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 
@@ -27,7 +27,7 @@ The demo follows one team, one map, one side, the way an analyst would. The figu
 | Fair baselines | How often do others do the same: league, agent-eligible and same-competition rates. A placement must beat the strictest | Built |
 | Later-match check | Habits found in earlier games, counted in later games | Built |
 | Brief | Up to three habits per team, map and side, with counts, ranges and rounds to watch | Built |
-| Audit (Mirror on Cloud9) | For each setup an opponent can read: does the team repeat it, and does it show the site, as two separate verdicts | Built |
+| Audit (Mirror on Cloud9) | Compare repetition and later evidence, with site detail only where supported | Built |
 | Last 10 to 20 seconds | What appeared before an attack reached a site, checked on held-out games, with a "No reliable tell" state | Built |
 | Change Radar | What a team started or stopped doing between two splits, with a "Window too thin" warning | Built |
 | Replay & Stats | 2D replay of a round and match scoreboards, opened from any round list | Built |
@@ -44,7 +44,12 @@ Cast position, not where the utility lands (landing is estimated for 6 abilities
 
 ## Screens
 
-No screenshots are embedded here. The earlier ones in `docs/screens/` were taken before the Brief and Audit work and show superseded figures (66 of 76 rounds for the Lotus habit, 17 placements). The current figures are 42 of 76 and 18 placements. Screenshots will be retaken from the current build, with aggregate counts only, and embedded then.
+Synthetic preview, with invented matches throughout.
+
+![Cloud9 self-review](docs/screens/mirror.png)
+![Opponent brief](docs/screens/brief.png)
+![Evidence behind a finding](docs/screens/evidence.png)
+![Rounds for review](docs/screens/rounds.png)
 
 ## Try it
 
@@ -99,22 +104,9 @@ cd web && pnpm install && pnpm dev                      # http://localhost:5173
 
 Environment variables: `STL_DATA_DIR` (data clone), `PREREAD_CACHE` (derived tables), `VITE_DEMO=1` (what `pnpm demo` sets), `VITE_JUDGE=1` (judges' build, set by `pnpm build:judge`).
 
-## Analyst usability evaluation (protocol only, not yet run)
+## Usability checks
 
-**No analyst or coach has evaluated PreRead. Nothing in this repository is a human validation result, and nothing here may be cited as one.** This is the protocol we intend to follow, so that anyone running it records the same things.
-
-- **Who.** 3 to 5 people who prepare for VALORANT matches: Game Changers or VCT analysts or coaches, or equivalent. Note experience, and whether each person knows Lotus. Participation is voluntary and anonymous.
-- **Setup.** Public synthetic demo, or the judges' build if it exists. 30 minutes each, laptop at 1280 x 800, screen and voice recorded only with consent. No licensed data leaves the owner's machine, so no participant gets raw files.
-- **Tasks (think aloud).**
-  1. From the brief for one team on Lotus, name the three habits you would watch for and say how sure you are of each.
-  2. Find a habit that is only a popular spot. Say how you could tell.
-  3. Pick a finding and say whether it shows that the team repeats a setup, or that the setup points to a site.
-  4. Open the rounds behind one number and say whether the claim matches what you see.
-  5. Use Mirror and name one thing you would check about your own team.
-- **Seeded checks.** Before the session, confirm the data in use contains one habit seen in only two games, one map showing "No reliable tell", and one thin comparison window. If one is missing, say so in the report instead of skipping it. A task counts as passed only if the participant notices the limit without being told.
-- **Record.** Time to first correct statement, pass or fail on each seeded check, where the participant stopped to ask what a word meant, and a 1 to 5 rating of "I would trust this enough to act on it" with the reason.
-- **How to report.** Counts per task, in full, with the number of participants next to every figure. No percentages from fewer than 10 people, no claim of statistical significance, no quotes without consent.
-- **What would change the product.** If most participants miss a seeded check, the limit's wording or placement changes. If most confuse a habit with a tell, the labels change. Report these as findings either way.
+No analyst or non-player session has been recorded. Follow the [two separate tasks](docs/FOCUS_PLAN.md#4-work-in-order) using only the public synthetic demo and already public aggregates. Record help needed, mistaken conclusions and the resulting scouting note. Never share judge credentials with participants.
 
 ## Data licence
 

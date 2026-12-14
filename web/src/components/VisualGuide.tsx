@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { replaysAvailable } from "../api";
 import { BADGE_TIPS } from "./InfoTip";
 
 /** Compact visual reading ribbon shown above the workspace; dismissible so returning coaches stay fast. */
@@ -11,12 +12,18 @@ export function QuickCueStrip({
   onDismiss: () => void;
   onOpenGuide: () => void;
 }) {
+  const replays = replaysAvailable();
   const cues =
     tab === "scout"
       ? [
           { glyph: "pin", text: "Dot + ray = cast spot and aim (size = casts, color = role)" },
           { glyph: "bar", text: "+pp = gap vs league baseline" },
-          { glyph: "tip", text: "Click any round chip under Rounds to watch to open its 2D replay" },
+          {
+            glyph: "tip",
+            text: replays
+              ? "Click any round chip under Rounds to watch to open its 2D replay"
+              : "Click any round chip under Rounds to review to open its match stats",
+          },
         ]
       : tab === "window"
         ? [
@@ -24,7 +31,13 @@ export function QuickCueStrip({
             { glyph: "pin", text: "Pins = casts 10 to 20s before site contact" },
             { glyph: "bar", text: "Compare site share vs other rounds" },
           ]
-        : tab === "replay"
+        : tab === "replay" && !replays
+          ? [
+              { glyph: "bar", text: "Pick a match on the left to see its scoreboard" },
+              { glyph: "pin", text: "The round strip shows who won each round; click one to select it" },
+              { glyph: "tip", text: "Casts is the number of ability casts each player made" },
+            ]
+          : tab === "replay"
           ? [
               { glyph: "pin", text: "Red = Attack, cyan = Defense, gold = scouted cast / spike" },
               { glyph: "bar", text: "Scrubber ticks mark casts, kills, plants, and defuses" },
@@ -105,7 +118,15 @@ function CueGlyph({ kind }: { kind: string }) {
   );
 }
 
-export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function VisualGuideModal({
+  open,
+  onClose,
+  onOpenResearch,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenResearch: () => void;
+}) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -159,11 +180,13 @@ export function VisualGuideModal({ open, onClose }: { open: boolean; onClose: ()
                 <text x="82" y="34" textAnchor="middle" fontSize="8" fill="#0D1117" fontWeight="700">1</text>
               </svg>
             </div>
-            <h3>Last 10 to 20 seconds</h3>
+            <h3>Research results: before site hits</h3>
             <p>
-              Shows which casts appeared just before past attacks reached each site. Only displays rows when a held-out test
-              confirms real lift over the map and team base rates.
+              Shows which casts appeared in the 10 to 20 seconds before past attacks reached each site. This was useful close to the attack, but weak at fixed times in a round. It cannot give an early warning.
             </p>
+            <button type="button" className="btn-link" onClick={onOpenResearch}>
+              Open Before site hits
+            </button>
           </div>
 
           <div className="guide-block">

@@ -5,6 +5,10 @@ Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadli
 
 **Legend.** **[V]** = verified by me this session against a primary source. **[B]** = taken from the brief, not re-checked by me. **[A]** = assumption, to be confirmed. **[P]** = my proposal.
 
+## 0.5 Synthetic focus preview
+
+The branch `preview/focus-plan` implements the [focus plan](FOCUS_PLAN.md) for synthetic review. Open `/?mode=mirror` to start on the wall. The public preview uses invented matches, and the private judge deployment remains separate. Later checks now use earlier definitions for both team and comparison counts. Game-level coverage cannot detect every partial recording. Historical Gate 5 and Lotus numbers need a local rerun before reuse as revised results. Human evaluation and video recording remain open.
+
 ## 0.4 Approved focus plan
 
 **14 December 2026.** Follow the [complete working plan](FOCUS_PLAN.md) for remaining submission work. It supersedes conflicting scope, claims, judging guidance and demo instructions below. Older sections are historical. Section 0.3 records the existing build. Approval does not mean these changes have shipped.

@@ -273,9 +273,19 @@ def _frame_source(c: dict) -> tuple[dict | None, str]:
 
 
 def extract_casts(series_id: str, feed: dict[str, Any]) -> list[dict]:
+    return _extract_casts(series_id, feed)[0]
+
+
+def _extract_casts(series_id: str, feed: dict[str, Any]) -> tuple[list[dict], set[str] | None]:
+    """Cast rows and the games the supplement covers. Coverage is None when the series has no supplement.
+
+    A game is covered when the supplement holds any ability record for it, whether or not that record
+    produced a usable cast row. Only covered games can say that nobody cast an ability.
+    """
     sp = supplement_path(series_id)
     if not sp.exists():
-        return []
+        return [], None
+    covered: set[str] = set()
     by_game: dict[str, list[tuple[int, int, dict]]] = defaultdict(list)
     for (gid, rn), r in feed["rounds"].items():
         by_game[gid].append((rn, r["start_ts"], r))
@@ -285,6 +295,8 @@ def extract_casts(series_id: str, feed: dict[str, Any]) -> list[dict]:
     for raw in _lines(sp):
         c = orjson.loads(raw)
         gid = c["game_id"]
+        if c.get("ability") is not None:
+            covered.add(str(gid))
         if gid not in by_game or c.get("ability") is None:
             continue
         ts = parse_ts(c["occurred_at"])
@@ -320,7 +332,7 @@ def extract_casts(series_id: str, feed: dict[str, Any]) -> list[dict]:
             "lowrate": bool(c.get("frame_before") and c.get("frame_after")
                             and c["frame_after"]["offset_ms"] - c["frame_before"]["offset_ms"] > 600),
         })
-    return rows
+    return rows, covered
 
 
 def _build_player_games(
@@ -417,7 +429,7 @@ def _build_player_games(
 
 def extract_series(series_id: str, event: str | None = None) -> dict[str, list[dict]]:
     feed = extract_feed(series_id)
-    casts = extract_casts(series_id, feed)
+    casts, covered = _extract_casts(series_id, feed)
     rounds = []
     for (gid, rn), r in feed["rounds"].items():
         p = r["plant"] or {}
@@ -431,6 +443,8 @@ def extract_series(series_id: str, event: str | None = None) -> dict[str, list[d
             "defender": next((t for t, s in r["side"].items() if s == "defender"), None),
             "plant_ts": p.get("ts"), "plant_x": p.get("x"), "plant_y": p.get("y"),
             "plant_player": p.get("player"), "defuse_ts": r["defuse_ts"],
+            # False: no supplement, or it does not cover this game. Such a round has unknown casts, not zero casts.
+            "ability_data": covered is not None and gid in covered,
         })
     kills = [{"series_id": series_id, **k} for k in feed["kills"] if k["game_id"] not in feed["rolled_back"]]
     damages = [{"series_id": series_id, **k} for k in feed["damages"] if k["game_id"] not in feed["rolled_back"]]

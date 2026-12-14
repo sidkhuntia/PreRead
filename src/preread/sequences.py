@@ -157,6 +157,9 @@ class Finding:
     later_rounds: int
     later_games: int
     refs: tuple[tuple[str, str, int, int], ...]  # (series, game, round, clock ms of the last element)
+    earlier_hits: int = 0         # earlier games only: rounds with the sequence that planted on `site`
+    earlier_rounds: int = 0       # earlier games only: planted rounds with the sequence
+    earlier_team_rate: float | None = None  # earlier games only: share of the team's planted rounds on `site`
 
 
 def analyse_sequences(spots: list[Placement], index: CastIndex, plants: pd.DataFrame, sites: SiteModel,
@@ -220,6 +223,7 @@ def analyse_sequences(spots: list[Placement], index: CastIndex, plants: pd.DataF
             spots=seq, site=site, hits=sum(site_of[k] == site for k in all_rounds), rounds=len(all_rounds),
             team_rate=n_site_all / len(site_of), validated=validated, adjusted_p=float(a),
             later_hits=l_hits, later_rounds=len(later), later_games=len({k[1] for k in later}), refs=refs,
+            earlier_hits=h, earlier_rounds=n, earlier_team_rate=k_site[site] / n_tr,
         ))
     if stats is not None:
         stats["passed"] = len(out)

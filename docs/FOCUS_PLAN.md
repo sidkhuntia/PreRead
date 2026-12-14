@@ -2,6 +2,10 @@
 
 **Approved direction, 14 December 2026.** This is the working plan for the submission. The changes below are planned unless explicitly marked as built. [PLAN.md, section 0.4](PLAN.md#04-approved-focus-plan) sets precedence over earlier proposals.
 
+### Preview status
+
+The preview implements the revised evidence check, Mirror entry, opponent Brief, round review, copy action and synthetic walkthrough. Use [the synthetic script](VIDEO_SCRIPT.md) and the README screenshots for this branch. Section 2 describes the historical real-data example. No human session or revised real-data result is claimed. The private judge build has not been updated.
+
 ## 1. The whole idea in plain English
 
 A coach preparing for a match has hours of recordings. A play that keeps showing up might be something almost every team does. It might also be something this team stopped doing. Which clips deserve a closer look?

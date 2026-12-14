@@ -52,16 +52,20 @@ export function BriefMap({
       legend={legend}
     >
       {active && ray && (
-        <line
-          x1={active.x}
-          y1={active.y}
-          x2={ray.x2}
-          y2={ray.y2}
-          stroke={resolveAgent(catalog, active.agent).color}
-          strokeWidth={0.9}
-          strokeLinecap="round"
-          pointerEvents="none"
-        />
+        <g pointerEvents="none" aria-label="Aim direction">
+          <path d="M-2 -1.3L1 0L-2 1.3Z" fill={resolveAgent(catalog, active.agent).color}
+            transform={`translate(${ray.x2} ${ray.y2}) rotate(${Math.atan2(ray.screen.dy, ray.screen.dx) * 180 / Math.PI})`} />
+          <line
+            x1={active.x}
+            y1={active.y}
+            x2={ray.x2}
+            y2={ray.y2}
+            stroke={resolveAgent(catalog, active.agent).color}
+            strokeWidth={0.9}
+            strokeLinecap="round"
+            pointerEvents="none"
+          />
+        </g>
       )}
       {[...pins]
         .sort((a, b) => Number(a.id === activeId) - Number(b.id === activeId))
@@ -77,7 +81,12 @@ export function BriefMap({
               role="button"
               aria-label={`Finding ${p.n}: ${p.label}`}
               aria-pressed={on}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(p.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(p.id);
+                }
+              }}
             >
               {on && <circle className="pin-halo" cx={p.x} cy={p.y} r={5.2} stroke={color} />}
               <circle className="pin-dot" cx={p.x} cy={p.y} r={on ? 3.4 : 2.9} fill={color} />

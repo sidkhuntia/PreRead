@@ -201,7 +201,7 @@ export function ReplayTab({
         />
       ) : (
         <p className="quiet replay-absent" role="note">
-          2D replays are not part of this snapshot. Game scoreboards and round results are shown; replays are only available in the local build.
+          Match stats: scoreboards and round results for each game.
         </p>
       )}
 

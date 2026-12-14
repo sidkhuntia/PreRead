@@ -334,6 +334,9 @@ REF_LISTS = ("rounds_refs", "roundRefs")
 def _trim_lists(node: Any, game_ids: set[str], cap: int) -> None:
     """Keep only round links whose game has a scoreboard in the snapshot, at most `cap` per list."""
     if isinstance(node, dict):
+        # Local check details on placements and nested sequences are outside the approved snapshot.
+        for local_key in ("earlier", "comparisonDates", "unobservedRounds"):
+            node.pop(local_key, None)
         for key, value in node.items():
             if key in REF_LISTS and isinstance(value, list):
                 node[key] = [r for r in value if str(r.get("game")) in game_ids][:cap]

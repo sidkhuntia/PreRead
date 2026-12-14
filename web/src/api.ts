@@ -25,6 +25,8 @@ export interface ApiPlacement {
   peerRate?: number | null; eligibleRate?: number | null; heldOut?: ApiHeldOut | null; sequence?: ApiSequence | ApiSequence[] | null;
   baselineRounds?: { league?: number | null; eligible?: number | null; peer?: number | null } | null;
   repeated?: boolean | null;
+  unobservedRounds?: number;
+  earlier?: { rounds: number; teamRounds: number; sampleGames: number; strictestRate?: number | null } | null;
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -95,6 +97,11 @@ export function fromApi(a: ApiPlacement): Placement {
     roundRefs: mapRefs(a.rounds_refs),
     peerRate: fraction(a.peerRate), eligibleRate: fraction(a.eligibleRate),
     baselineRounds: parseBaselineRounds(a.baselineRounds), heldOut: parseHeldOut(a.heldOut), repeated: parseVerdict(a.repeated),
+    earlierSample: a.earlier ? parseHeldOut({
+      hits: a.earlier.rounds, rounds: a.earlier.teamRounds, games: a.earlier.sampleGames,
+    }) : null,
+    earlierBenchmark: fraction(a.earlier?.strictestRate),
+    unobservedRounds: count(a.unobservedRounds),
     sequence: parseSequence(a.sequence),
   };
 }

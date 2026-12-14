@@ -1,14 +1,9 @@
 import { baselineOf, chainLaterSentence, chainSentence, repetitionSentence, type Chain } from "../brief";
+import { comparisonGroups, groupCount, smallSampleNote } from "../briefNote";
 import { pct, reliability } from "../format";
 import type { Placement } from "../data";
 import { ComparisonBar } from "./ComparisonBar";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
-
-/** One baseline line: the rate and the rounds behind it, or a plain note when it could not be built. */
-function baselineLine(label: string, rate: number | null | undefined, rounds: number | null | undefined): string {
-  if (typeof rate !== "number") return `${label}: no comparison available.`;
-  return `${label}: ${pct(rate)}${typeof rounds === "number" ? ` of ${rounds} rounds` : ""}.`;
-}
 
 /**
  * A chain of casts and the site where the spike was planted next, as seen in past planted rounds. It describes what
@@ -17,7 +12,7 @@ function baselineLine(label: string, rate: number | null | undefined, rounds: nu
 export function ChainSummary({ chain, site }: { chain: Chain; site: string }) {
   return (
     <div className="chain-summary">
-      <h4>Chain of casts</h4>
+      <h4>Where did the attack end?</h4>
       <p className="chain-label">{chain.seq.label}</p>
       <p>{chainSentence(chain, site)}</p>
       <p className={`chain-later chain-${chain.check}`}>{chainLaterSentence(chain, site)}</p>
@@ -30,7 +25,8 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
   const rate = p.teamTrials ? p.teamHits / p.teamTrials : null;
   const rel = reliability(p.games);
   const base = baselineOf(p);
-  const h = p.heldOut;
+  const earlier = p.earlierSample;
+  const groups = comparisonGroups(p);
   return (
     <div className="evidence-body">
       <dl className="evidence-counts">
@@ -43,7 +39,7 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
           <dd>{p.rounds}</dd>
         </div>
         <div>
-          <dt>Games</dt>
+          <dt>Games with setup</dt>
           <dd>{p.games}</dd>
         </div>
       </dl>
@@ -58,15 +54,26 @@ export function FindingEvidence({ p, showLeague = true }: { p: Placement; showLe
           baselineDetail={base.rounds === null ? undefined : `${base.rounds} rounds`}
         />
       )}
+      <p className="quiet">The list uses all games to rank setups. Later results are a check on past play, not a forecast.</p>
       <ul className="evidence-facts">
-        <li>{baselineLine("All other teams", p.leagueRate, p.baselineRounds?.league)}</li>
-        <li>{baselineLine("Other teams that had this agent", p.eligibleRate, p.baselineRounds?.eligible)}</li>
-        <li>{baselineLine("Comparable teams in the same competitions", p.peerRate, p.baselineRounds?.peer)}</li>
+        {groups.map((g) => {
+          const warn = smallSampleNote(g);
+          return (
+            <li key={g.key}>
+              {g.label}: {groupCount(g)}.{warn && <span className="evidence-warn"> {warn}</span>}
+            </li>
+          );
+        })}
       </ul>
-      <p className="evidence-held">
-        {h && h.rounds > 0 ? `Later games kept aside: ${h.hits} of ${h.rounds} rounds over ${h.games} ${h.games === 1 ? "game" : "games"}. ` : ""}
-        {repetitionSentence(p)}
-      </p>
+      {earlier && (
+        <p className="evidence-held">
+          We fixed the spot and aim using the first {earlier.games} games ({earlier.hits} of {earlier.rounds} rounds).
+          The later check uses that earlier definition, which can differ slightly from the full-history map.
+          {p.earlierBenchmark != null && ` Its highest comparison rate was ${pct(p.earlierBenchmark)}.`}
+        </p>
+      )}
+      <p className="evidence-held">{repetitionSentence(p)}</p>
+      {!!p.unobservedRounds && <p className="evidence-warn">Excluded {p.unobservedRounds} rounds from games without ability data.</p>}
       <div className="badge-row">
         <LimitBadge
           label={rel === "reliable" ? `Reliable (${p.games} games)` : `Early signal (${p.games} games)`}

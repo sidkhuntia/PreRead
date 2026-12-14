@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-14 (synthetic preview branch)
+
+- Added a direct Mirror example, frequency comparisons, a selectable scouting note fallback, supporting rounds and a Guide entry for the research view. Judge round links lead to match statistics.
+- Checked later games against an earlier setup definition, excluded games with unknown ability coverage from scouting denominators and separated full-history and earlier candidate totals. New diagnostics stay local.
+- Added synthetic browser checks and refreshed the README images, demo script, methodology and deployment instructions. Historical results have not been recalculated.
+
 ## 2026-12-14 (focus plan approved)
 
 - Rewrote the submission plan around a Cloud9 example understandable without VALORANT knowledge. Added evidence checks, a copyable note, separate comprehension and analyst tests, and release criteria. Deferred the exclusion ledger and routine site verdicts. Documentation only.

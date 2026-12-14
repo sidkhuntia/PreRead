@@ -107,3 +107,12 @@ Append new decisions at the top. Format: date, decision, reason.
 - Test non-player comprehension separately from analyst usefulness. These answer different product questions.
 - Show verified coverage now and defer the exclusion ledger, export expansion and smaller round splits. Unattributable games and small samples could give misleading precision.
 - Evaluate official scouting and private practice separately. Rights and customer needs differ, and isolation must precede any private imports.
+
+## 2026-12-14 | Preview implementation
+
+- Use the existing three-game synthetic story for the preview. Make Viper the repeated play and Fade the weaker one, with counts backed by the example round links. This keeps the public demo distinct from historical results.
+- Use an illustrative map and initials in demo mode. The walkthrough remains usable without an external game-art service.
+- Count a game as observed when its supplement contains an ability record. This preserves zero-cast rounds while excluding wholly missing games. Partial gaps remain a limitation.
+- Separate the full-history map from the fixed earlier setup used to check later games. Keep local details out of the judge export to preserve its approved format.
+- Flag groups below 100 rounds and checks below three games for context. These display warnings never determine a verdict.
+- Keep this work on the owner-requested preview branch. Publish only its forced synthetic bundle to a Pages preview.

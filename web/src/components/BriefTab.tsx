@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
-import { formatGapPp } from "../aim";
-import { gamesIn, habitSentence, placeOf, rankFindings, repetitionSentence, siteName, type Finding, type Located } from "../brief";
+import { gamesIn, placeOf, rankFindings, siteName, type Finding, type Located } from "../brief";
+import { NO_DESTINATION_NOTE, isSynthetic, scoutingNote } from "../briefNote";
 import type { RoundRef, Placement } from "../data";
 import type { MapMeta } from "../maps";
 import { AgentPortrait } from "./AgentAvatar";
 import { BriefMap, type BriefPin } from "./BriefMap";
 import { ChainSummary, FindingEvidence } from "./FindingEvidence";
+import { AttackEndNote, FindingActions, FindingStory, MapExplainer } from "./FindingStory";
 import { BADGE_TIPS, LimitBadge } from "./InfoTip";
 import type { MapSiteMarker } from "./MapView";
 import { RoundReview } from "./RoundReview";
 
+/** "window" is kept so older callers still type-check. The Brief no longer links to it. */
 export type ExploreTarget = "scout" | "window" | "radar";
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -25,6 +27,7 @@ export function BriefTab({
   mapMeta,
   sites,
   lowRate,
+  synthetic,
   onOpenRound,
   onExplore,
 }: {
@@ -36,6 +39,8 @@ export function BriefTab({
   mapMeta: MapMeta | null;
   sites: MapSiteMarker[];
   lowRate: boolean;
+  /** Label the page and every copied note as synthetic. Defaults to true when the team name says so. */
+  synthetic?: boolean;
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onExplore: (tab: ExploreTarget, placementId?: number) => void;
 }) {
@@ -50,6 +55,8 @@ export function BriefTab({
   }));
   const games = useMemo(() => gamesIn(items.flatMap((p) => p.roundRefs)), [items]);
   const sideWord = side.toLowerCase();
+  const synth = isSynthetic(teamName, synthetic);
+  const needsDestinationNote = side === "Attack" && findings.some((f) => !f.chain && f.chainElsewhere === null);
 
   return (
     <div className="tab-body brief">
@@ -59,7 +66,7 @@ export function BriefTab({
         </h2>
         <p className="brief-lede">
           {findings.length > 0
-            ? `${findings.length === 1 ? "One habit stands" : `${findings.length} habits stand`} out against the rest of the league${games ? `, from ${games} ${games === 1 ? "game" : "games"} on this map` : ""}. Start here, then open the evidence or watch the rounds.`
+            ? `${findings.length === 1 ? "One habit stands" : `${findings.length} habits stand`} out against the rest of the league${games ? `, with examples in ${games} ${games === 1 ? "game" : "games"}` : ""}. Each one shows how often it happened, how other teams compare and whether it happened again.`
             : `No ${sideWord} habit on ${cap(map)} is clear enough to prepare for yet.`}
         </p>
         {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
@@ -71,35 +78,40 @@ export function BriefTab({
             A habit is listed when the analysis finds it clearly more often than other teams do, from the same spot and aim.
             {items.length > 0 ? ` ${items.length} setup${items.length === 1 ? "" : "s"} were seen but none cleared that bar.` : " No repeated setups were found for this selection."}
           </p>
+          <p>Try another map or side, or browse every placement to see what was cast.</p>
           <div className="brief-actions">
             <button type="button" className="btn-secondary" onClick={() => onExplore("scout")}>
               Browse every placement
-            </button>
-            <button type="button" className="btn-link" onClick={() => onExplore("window")}>
-              See the last 10 to 20 seconds before site hits
             </button>
           </div>
         </div>
       ) : (
         <div className="brief-grid">
-          <ol className="finding-list" aria-label="Findings">
-            {findings.map((f, i) => (
-              <FindingCard
-                key={f.placement.id}
-                f={f}
-                n={i + 1}
-                active={f.placement.id === active?.placement.id}
-                catalog={catalog}
-                siteLabel={siteLabel}
-                chainRank={f.chainElsewhere === null ? null : findings.findIndex((o) => o.placement.id === f.chainElsewhere) + 1 || null}
-                onSelect={() => setActiveId(f.placement.id)}
-                onOpenRound={onOpenRound}
-                onSeeAll={() => {
-                  onExplore("scout", f.placement.id);
-                }}
-              />
-            ))}
-          </ol>
+          <div className="finding-column">
+            <ol className="finding-list" aria-label="Findings">
+              {findings.map((f, i) => (
+                <FindingCard
+                  key={f.placement.id}
+                  f={f}
+                  n={i + 1}
+                  teamName={teamName}
+                  map={map}
+                  side={side}
+                  synthetic={synth}
+                  active={f.placement.id === active?.placement.id}
+                  catalog={catalog}
+                  siteLabel={siteLabel}
+                  chainRank={f.chainElsewhere === null ? null : findings.findIndex((o) => o.placement.id === f.chainElsewhere) + 1 || null}
+                  onSelect={() => setActiveId(f.placement.id)}
+                  onOpenRound={onOpenRound}
+                  onSeeAll={() => {
+                    onExplore("scout", f.placement.id);
+                  }}
+                />
+              ))}
+            </ol>
+            {needsDestinationNote && <AttackEndNote>{NO_DESTINATION_NOTE}</AttackEndNote>}
+          </div>
 
           <div className="brief-map">
             <BriefMap
@@ -113,6 +125,7 @@ export function BriefTab({
               catalog={catalog}
               note="Numbers match the findings. The line shows where the player aimed."
             />
+            {active && <MapExplainer p={active.placement} />}
           </div>
         </div>
       )}
@@ -122,9 +135,6 @@ export function BriefTab({
           <span>Need more?</span>
           <button type="button" className="btn-link" onClick={() => onExplore("scout")}>
             All placements
-          </button>
-          <button type="button" className="btn-link" onClick={() => onExplore("window")}>
-            Last 10 to 20 seconds before site hits
           </button>
           <button type="button" className="btn-link" onClick={() => onExplore("radar")}>
             What changed between splits
@@ -136,10 +146,14 @@ export function BriefTab({
 }
 
 function FindingCard({
-  f, n, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
+  f, n, teamName, map, side, synthetic, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
 }: {
   f: Finding;
   n: number;
+  teamName: string;
+  map: string;
+  side: "Attack" | "Defense";
+  synthetic: boolean;
   active: boolean;
   catalog: AgentCatalog;
   siteLabel: (n: number) => string;
@@ -151,11 +165,11 @@ function FindingCard({
 }) {
   const p = f.placement as Located;
   const place = placeOf(p);
-  const chain = f.chain;
+  const chain = side === "Attack" ? f.chain : null;
   const refs = chain && chain.check !== "not-held" && chain.seq.roundRefs.length > 0 ? chain.seq.roundRefs : p.roundRefs;
-  const early = p.games < 3;
+  const note = scoutingNote({ teamName, map, side, placement: p, chain, siteLabel: chain ? siteLabel(chain.seq.site) : undefined, synthetic });
   return (
-    <li className={`finding ${active ? "active" : ""}`}>
+    <li className={`finding ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
       <div className="finding-head">
         <span className="finding-rank" aria-hidden="true">
           {n}
@@ -168,29 +182,31 @@ function FindingCard({
               {place ? ` at ${place}` : ""}
             </button>
           </h3>
-          <p>{habitSentence(p)}</p>
-          <p className={`finding-repeat repeat-${f.repetition.check}`}>{repetitionSentence(p)}</p>
-          {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
-          {!chain && chainRank !== null && <p className="quiet">Part of the chain described under finding {chainRank}.</p>}
-        </div>
-        <div className="finding-stat">
-          <strong>{p.interval ? formatGapPp(f.rate, f.baseline) : `${Math.round(f.rate * 100)}%`}</strong>
-          <span>{early ? "early signal" : "vs other teams"}</span>
         </div>
       </div>
+
+      <FindingStory p={p} teamName={teamName} lead={n === 1} />
+
+      {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
+      {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under finding {chainRank}.</p>}
+
+      <FindingActions
+        note={note}
+        rounds={
+          <RoundReview
+            refs={refs}
+            placement={p}
+            onOpenRound={onOpenRound}
+            onSeeAll={onSeeAll}
+            heading={refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
+          />
+        }
+      />
 
       <details className="finding-more">
         <summary>Show the evidence</summary>
         <FindingEvidence p={p} />
       </details>
-
-      <RoundReview
-        refs={refs}
-        placement={p}
-        onOpenRound={onOpenRound}
-        onSeeAll={onSeeAll}
-        heading={refs === p.roundRefs ? "Rounds to watch" : "Planted rounds with this chain"}
-      />
     </li>
   );
 }

@@ -2,6 +2,11 @@
 
 How to run and deploy PreRead safely under the Cloud9 x JetBrains hackathon data licence, and how the architecture scales to a commercial multi-team product later.
 
+## Synthetic focus preview
+
+On `preview/focus-plan`, run `cd web && pnpm build:demo && pnpm check:demo` with Chrome installed. The check uses a local Vite preview, exercises the page at three sizes and rejects match API requests. Add `--screens` to the check command to refresh README images. Publish only `web/dist-demo` to the existing Pages project with `wrangler pages deploy dist-demo --project-name preread --branch preview/focus-plan` from the web directory. Open `/?mode=mirror`. Leave the production project branch, judge Worker and KV untouched.
+
+
 ## 1. Licence Constraints That Shape Deployment
 
 Before deploying anything with real match data, keep these binding rules from `AGENTS.md` and `docs/LICENCE_NOTES.md` in mind:

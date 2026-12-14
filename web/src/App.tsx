@@ -33,17 +33,22 @@ import { DEMO_GAME_ID, DEMO_SERIES_ID } from "./demoReplay";
 import { pct, reliability, sentence } from "./format";
 import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCatalog } from "./maps";
 import { computeSeekForCast, type ReplayTarget } from "./replay";
-import { pickLeagueYear } from "./selection";
+import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
-type Tab = "brief" | "scout" | "window" | "radar" | "replay";
+/** The window tab is not a main tab any more: it lives under Guide > Research results, and old links still open it. */
+type MainTab = Exclude<Tab, "window">;
 const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
-const EXPLORE_TABS: { id: Tab; label: string; tip: string }[] = [
+const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
   { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
-  { id: "window", label: "Before site hits", tip: "Which casts appeared in the 10 to 20 seconds before past site hits on this map." },
   { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
-  { id: "replay", label: "Replay and stats", tip: "Scoreboards, round outcomes and the 2D minimap replay." },
+  {
+    id: "replay",
+    label: replaysAvailable() ? "Replay and stats" : "Match stats",
+    tip: replaysAvailable()
+      ? "Scoreboards, round outcomes and the 2D minimap replay."
+      : "Scoreboards and round results for each game.",
+  },
 ];
-type Mode = "scout" | "mirror";
 const SIDES = ["Attack", "Defense"] as const;
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -55,15 +60,21 @@ function readInitialParam(key: string): string | null {
   }
 }
 
+function readInitialView() {
+  try {
+    return parseInitialView(window.location.search);
+  } catch {
+    return parseInitialView("");
+  }
+}
+
 export default function App() {
   const catalog = useAgentCatalog();
   const mapCatalog = useMapCatalog();
 
-  const [mode, setMode] = useState<Mode>(() => (readInitialParam("mode") === "mirror" ? "mirror" : "scout"));
-  const [tab, setTab] = useState<Tab>(() => {
-    const t = readInitialParam("tab");
-    return t === "scout" || t === "window" || t === "radar" || t === "replay" ? t : "brief";
-  });
+  const initial = useRef(readInitialView()).current;
+  const [mode, setMode] = useState<Mode>(initial.mode);
+  const [tab, setTab] = useState<Tab>(initial.tab);
   const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(() => {
     const seriesId = readInitialParam("series");
     const gameId = readInitialParam("game");
@@ -78,21 +89,19 @@ export default function App() {
       seekMs: tNum != null && Number.isFinite(tNum) ? tNum : null,
     };
   });
-  const [side, setSide] = useState<(typeof SIDES)[number]>(() =>
-    readInitialParam("side") === "defense" ? "Defense" : "Attack",
-  );
+  const [side, setSide] = useState<(typeof SIDES)[number]>(initial.side);
   const [selected, setSelected] = useState<number | null>(null);
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const [maps, setMaps] = useState<string[]>(["lotus"]);
-  const [map, setMap] = useState(() => readInitialParam("map") || "lotus");
+  const [map, setMap] = useState(initial.map);
   const [leagues, setLeagues] = useState<League[]>([]);
   const [league, setLeague] = useState("Game Changers NA");
   const [year, setYear] = useState("2026");
   const wanted = useRef({ league, year });
   wanted.current = { league, year };
   const [teams, setTeams] = useState<Team[]>([]);
-  const [team, setTeam] = useState(() => readInitialParam("team") || "");
+  const [team, setTeam] = useState(initial.team);
   const [items, setItems] = useState<Placement[]>([]);
   const [synthetic, setSynthetic] = useState(false);
   const [reload, setReload] = useState(0);
@@ -104,6 +113,8 @@ export default function App() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [rawMapSites, setRawMapSites] = useState<InterpretSite[]>([]);
   const [mirror, setMirror] = useState<MirrorTeam[]>([]);
+  /** False until the Cloud9 roster list has loaded, so a team named in the link is not dropped while it is empty. */
+  const [mirrorReady, setMirrorReady] = useState(false);
   const [onlyDistinct, setOnlyDistinct] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [showCue, setShowCue] = useState(() => {
@@ -131,6 +142,7 @@ export default function App() {
           setYear(pick.year);
         }
         setMirror(mi);
+        setMirrorReady(true);
       })
       .catch((e) => live && setBootError(e));
     return () => {
@@ -173,16 +185,17 @@ export default function App() {
     let live = true;
     setTeamsError(null);
     if (mode === "mirror") {
-      const own = mirror.filter((m) => m.games > 0);
-      setTeams(own.map((m) => ({ id: m.id, name: m.name, games: m.games })));
-      setTeam((cur) => (own.some((m) => m.id === cur) ? cur : own[0]?.id ?? ""));
+      if (!mirrorReady) return;
+      const own = mirror.filter((m) => m.games > 0).map((m) => ({ id: m.id, name: m.name, games: m.games }));
+      setTeams(own);
+      setTeam((cur) => pickMirrorTeam(own, cur));
       return;
     }
     loadTeams(map, league, year)
       .then((t) => {
         if (!live) return;
         setTeams(t);
-        setTeam((cur) => (t.some((x) => x.id === cur) ? cur : t[0]?.id ?? ""));
+        setTeam((cur) => pickOpponent(t, cur));
       })
       .catch((e) => {
         if (!live) return;
@@ -193,7 +206,7 @@ export default function App() {
     return () => {
       live = false;
     };
-  }, [map, league, year, mode, mirror, reload]);
+  }, [map, league, year, mode, mirror, mirrorReady, reload]);
 
   useEffect(() => {
     let live = true;
@@ -228,30 +241,24 @@ export default function App() {
   // Keep key scouting filters and replay selection persisted in the URL so coaches can share direct views.
   useEffect(() => {
     try {
-      const params = new URLSearchParams();
-      params.set("mode", mode);
-      params.set("tab", tab);
-      params.set("map", map);
-      params.set("side", side.toLowerCase());
-      if (team && !team.startsWith("demo")) params.set("team", team);
-      if (tab === "replay" && replayTarget) {
-        params.set("series", replayTarget.seriesId);
-        params.set("game", replayTarget.gameId);
-        params.set("round", String(replayTarget.roundNo));
-        if (replayTarget.seekMs != null && Number.isFinite(replayTarget.seekMs)) {
-          params.set("t", String(Math.round(replayTarget.seekMs)));
-        }
-      }
-      const next = `${window.location.pathname}?${params.toString()}`;
-      window.history.replaceState(null, "", next);
+      const search = buildViewSearch({ mode, tab, map, side, team, replay: replayTarget });
+      window.history.replaceState(null, "", `${window.location.pathname}?${search}`);
     } catch {
       // Ignore history errors in restricted frames.
     }
   }, [mode, tab, map, side, team, replayTarget]);
 
+  /** The two ways to use the tool each open on their main view: the Audit in mirror mode, the Brief for an opponent. */
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    setMode(next);
+    setTeam("");
+    setTab("brief");
+  };
+
   const openRoundInReplay = (p: Placement, ref: RoundRef) => {
     if (isJudge() && (!ref.seriesId || !ref.gameId)) {
-      setActionError(`Round ${ref.round} has no replay link in this snapshot, so it cannot be opened. Nothing synthetic is shown instead.`);
+      setActionError(`Round ${ref.round} has no match link in this snapshot, so its match stats cannot be opened. Nothing synthetic is shown instead.`);
       return;
     }
     setActionError(null);
@@ -273,7 +280,7 @@ export default function App() {
     }
   };
 
-  const exploreFrom = (next: ExploreTarget, placementId?: number) => {
+  const exploreFrom = (next: ExploreTarget | "window", placementId?: number) => {
     if (placementId !== undefined) {
       setOnlyDistinct(false);
       setSelected(placementId);
@@ -380,17 +387,17 @@ export default function App() {
           <div className="brand-text">
             <h1>PreRead</h1>
             <p className="tagline">
-              {mode === "mirror" ? "What opponents can read from your utility." : "What their utility gives away before the execute."}
+              {mode === "mirror" ? "Which of our plays stand out?" : "Which plays are worth reviewing?"}
             </p>
           </div>
         </div>
 
         <div className="topbar-actions">
           <div role="group" aria-label="Scouting mode" className="mode-switch">
-            <button type="button" aria-pressed={mode === "scout"} onClick={() => setMode("scout")}>
+            <button type="button" aria-pressed={mode === "scout"} onClick={() => switchMode("scout")}>
               Scout opponent
             </button>
-            <button type="button" aria-pressed={mode === "mirror"} onClick={() => setMode("mirror")}>
+            <button type="button" aria-pressed={mode === "mirror"} onClick={() => switchMode("mirror")}>
               Audit Cloud9
             </button>
           </div>
@@ -500,7 +507,7 @@ export default function App() {
         </span>
         {EXPLORE_TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} title={t.tip}>
-            <span>{t.id === "replay" && !replaysAvailable() ? "Games and scoreboards" : t.label}</span>
+            <span>{t.label}</span>
             {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
           </button>
         ))}
@@ -515,8 +522,19 @@ export default function App() {
         </div>
       )}
 
+      {tab === "window" && (
+        <div className="research-bar" role="note">
+          <span>
+            <strong>Research results:</strong> casts seen in the 10 to 20 seconds before past site hits.
+          </span>
+          <button type="button" className="btn-link" onClick={() => setTab("brief")}>
+            Back to {mode === "mirror" ? "the Audit" : "the Brief"}
+          </button>
+        </div>
+      )}
+
       {explore && showCue && (
-        <QuickCueStrip tab={tab as "scout" | "window" | "radar" | "replay"} onDismiss={dismissCue} onOpenGuide={() => setGuideOpen(true)} />
+        <QuickCueStrip tab={tab} onDismiss={dismissCue} onOpenGuide={() => setGuideOpen(true)} />
       )}
 
       {actionError && (
@@ -549,7 +567,8 @@ export default function App() {
       {tab === "brief" && !placeError && !placeLoading && mode === "scout" && (
         <BriefTab
           items={located}
-          teamName={activeTeamName}
+          teamName={synthetic ? activeTeamName.replace(/ Demo \(synthetic\)$/, "") : activeTeamName}
+          synthetic={synthetic || /\bsynthetic\b/i.test(activeTeamName)}
           map={map}
           side={side}
           catalog={catalog}
@@ -564,7 +583,8 @@ export default function App() {
       {tab === "brief" && !placeError && !placeLoading && mode === "mirror" && (
         <AuditTab
           items={located}
-          teamName={activeTeamName}
+          teamName={synthetic ? activeTeamName.replace(/ Demo \(synthetic\)$/, "") : activeTeamName}
+          synthetic={synthetic || /\bsynthetic\b/i.test(activeTeamName)}
           map={map}
           side={side}
           catalog={catalog}
@@ -893,7 +913,14 @@ export default function App() {
         </button>
       </footer>
 
-      <VisualGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <VisualGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onOpenResearch={() => {
+          setGuideOpen(false);
+          exploreFrom("window");
+        }}
+      />
     </div>
   );
 }
@@ -908,6 +935,7 @@ function Evidence({
   onOpenRound: (p: Placement, ref: RoundRef) => void;
 }) {
   const [expandedRounds, setExpandedRounds] = useState(false);
+  const replays = replaysAvailable();
 
   useEffect(() => {
     setExpandedRounds(false);
@@ -1015,7 +1043,7 @@ function Evidence({
 
         <div className="inspector-section">
           <div className="section-head">
-            <h3>Rounds to watch</h3>
+            <h3>{replays ? "Rounds to watch" : "Rounds to review"}</h3>
             <span className="section-meta">
               {p.roundRefs.length} rounds across {grouped.length} {grouped.length === 1 ? "game" : "games"}
             </span>
@@ -1035,7 +1063,7 @@ function Evidence({
                       type="button"
                       className="round-chip-btn"
                       onClick={() => onOpenRound(p, r)}
-                      title={`Open ${g.game} Round ${r.round} (${r.clock}) ${replaysAvailable() ? "in 2D replay" : "in the game scoreboard"}`}
+                      title={`Open ${g.game} Round ${r.round} (${r.clock}) ${replays ? "in 2D replay" : "in match stats"}`}
                     >
                       <strong>R{r.round}</strong>
                       <span>{r.clock}</span>
@@ -1068,12 +1096,16 @@ function Evidence({
               if (firstRef) onOpenRound(p, firstRef);
             }}
           >
-            Watch in 2D replay
+            {replays ? "Watch in 2D replay" : "Open first round in match stats"}
           </button>
           <span className="replay-cta-note">
             {p.roundRefs[0]
-              ? `Opens ${p.roundRefs[0].game} R${p.roundRefs[0].round} (${p.roundRefs[0].clock}) with a 2s lead-in. Broadcast VOD timestamp sync remains gated (Gate 4 open).`
-              : "No round references available. Broadcast VOD timestamp sync remains gated (Gate 4 open)."}
+              ? replays
+                ? `Opens ${p.roundRefs[0].game} R${p.roundRefs[0].round} (${p.roundRefs[0].clock}) with a 2s lead-in. Broadcast VOD timestamp sync remains gated (Gate 4 open).`
+                : `Opens the ${p.roundRefs[0].game} scoreboard at round ${p.roundRefs[0].round}.`
+              : replays
+                ? "No round references available. Broadcast VOD timestamp sync remains gated (Gate 4 open)."
+                : "No rounds are linked to this setup."}
           </span>
         </div>
       </div>

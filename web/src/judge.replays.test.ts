@@ -16,14 +16,14 @@ describe("the judges' snapshot has no replays", () => {
     expect(replaysAvailable()).toBe(true);
     const html = render();
     expect(html).toContain("Watch replay");
-    expect(html).not.toContain("Open scoreboard");
+    expect(html).not.toContain("Open match stats");
   });
 
-  it("offers scoreboards, never a replay link, in the judge build", () => {
+  it("offers match stats, never a replay link, in the judge build", () => {
     vi.stubEnv("VITE_JUDGE", "1");
     expect(replaysAvailable()).toBe(false);
     const html = render();
-    expect(html).toContain("Open scoreboard");
+    expect(html).toContain("Open match stats");
     expect(html).toContain("Game 1234, round 4");
     expect(html).not.toContain("Watch replay");
   });

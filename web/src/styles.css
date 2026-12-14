@@ -375,6 +375,23 @@ ul {
   color: var(--text-primary);
 }
 
+.research-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 24px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.research-bar strong {
+  color: var(--text-primary);
+}
+
 .cue-strip {
   display: flex;
   align-items: center;

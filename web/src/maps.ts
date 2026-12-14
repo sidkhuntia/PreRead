@@ -183,8 +183,10 @@ export async function loadMapCatalog(): Promise<MapCatalog> {
 }
 
 export function useMapCatalog(): MapCatalog {
-  const [catalog, setCatalog] = useState<MapCatalog>(() => memoryCatalog ?? readCachedCatalog() ?? {});
+  const [catalog, setCatalog] = useState<MapCatalog>(() => import.meta.env.VITE_DEMO === "1" ? {} : memoryCatalog ?? readCachedCatalog() ?? {});
   useEffect(() => {
+    // The public demo uses its own schematic and initials, including when offline.
+    if (import.meta.env.VITE_DEMO === "1") return;
     let active = true;
     loadMapCatalog().then((loaded) => {
       if (active && Object.keys(loaded).length > 0) setCatalog(loaded);

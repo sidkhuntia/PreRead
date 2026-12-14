@@ -32,7 +32,7 @@ describe("demo mode without the API", () => {
     const radar = await loadRadar("demo", "lotus", "attack", wins[0].id, wins[1].id);
     expect(radar.synthetic).toBe(true);
     expect(new Set(radar.items.map((i) => i.status))).toEqual(new Set(["new", "dropped", "kept"]));
-    expect((await loadMirror())[0].lowRate).toBe(true);
+    expect((await loadMirror())[0].lowRate).toBe(false);
     expect((await loadTeams("lotus"))[0].name).toContain("Rivals Demo");
     vi.unstubAllGlobals();
   });
@@ -45,6 +45,14 @@ describe("optional evidence fields", () => {
     rounds_refs: [{ series: "s", game: "g0001", round: 4, clockMs: 61000 }],
   } as const;
   const make = (extra: Record<string, unknown>) => fromApi({ ...base, rounds_refs: [...base.rounds_refs], ...extra } as never);
+
+  it("keeps earlier sample size separate from games with a hit and the full-history rate", () => {
+    const p = make({ earlier: { rounds: 5, teamRounds: 12, games: 2, sampleGames: 4, strictestRate: 0.22 }, unobservedRounds: 6 });
+    expect(p.earlierSample).toEqual({ hits: 5, rounds: 12, games: 4 });
+    expect(p.earlierBenchmark).toBe(0.22);
+    expect(p.unobservedRounds).toBe(6);
+    expect(make({}).earlierSample).toBeNull();
+  });
 
   it("leaves the new fields empty when an older snapshot lacks them", () => {
     const p = make({});
