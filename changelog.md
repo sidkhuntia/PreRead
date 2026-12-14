@@ -2,9 +2,13 @@
 
 Newest first.
 
+## 2026-12-15 (Patterns in the judges' build)
+
+- The judges' snapshot now carries Patterns: for each selected map and side, all teams or one selected team, as counts per ability against the other teams. Event and game choices, the game list and example rounds are not in the snapshot, so the judges' Patterns page offers a single team selector and no replay links. The Worker answers any other combination with `not_in_snapshot`.
+
 ## 2026-12-15 (Brief redesign restored)
 
-- Before site hits is a tab on the tab bar again, in the public demo and the judges' build. The preview merge had moved it under Guide. Patterns stays out of the judges' build because the snapshot holds no round-level data to filter.
+- Before site hits is a tab on the tab bar again, in the public demo and the judges' build. The preview merge had moved it under Guide. 
 - The merge of `preview/focus-plan` had replaced the map-first Brief from `a87142c` with the preview's text-heavy one. Restored the map-first Brief: numbered pins with an aim arrow, a short list of repeated setups, two comparison bars, one Watch a round button, and the setup rounds and evidence collapsed.
 - The Brief no longer has the scouting note or the copy button. The Audit keeps its note for now.
 - Rounds from a planted-chain list open at the right time in the replay without highlighting a cast, as the preview had it.

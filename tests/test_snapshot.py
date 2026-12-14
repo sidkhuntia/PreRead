@@ -340,3 +340,23 @@ def test_synthetic_league_is_labelled_and_has_no_real_ids():
     assert all("(synthetic)" in n for n in t["team_meta"]["name"])
     assert all("(synthetic)" in n for n in t["player_games"]["player_name"])
     assert all(str(s).startswith("synth-") for s in t["rounds"]["series_id"])
+
+
+def test_patterns_exist_for_all_teams_and_each_selected_team_without_events_games_or_example_rounds(snapshot_export):
+    out, _ = snapshot_export
+    ks = keys(out)
+    for m in ("lotus", "haven"):
+        for side in ("attack", "defense"):
+            assert f"patterns/map={m}&side={side}" in ks
+            for t in EXPECTED_TEAMS:
+                assert f"patterns/map={m}&side={side}&team={t}" in ks
+            doc = read_entry(out, f"patterns/map={m}&side={side}")
+            assert set(doc) == {"teams", "rows"}, "no event list, game list or other keys"
+            assert {t["id"] for t in doc["teams"]} <= EXPECTED_TEAMS
+            assert all(row["refs"] == [] for row in doc["rows"])
+    assert not any("patterns/" in k and ("event=" in k or "game_id=" in k) for k in ks)
+    live = api.patterns_endpoint(map="lotus", side="attack", team=["gc-c9"], event=[], game_id=[])
+    snap = read_entry(out, "patterns/map=lotus&side=attack&team=gc-c9")
+    assert [(r["agent"], r["ability"], r["hits"], r["rounds"], r["otherHits"], r["otherRounds"]) for r in snap["rows"]] == \
+        [(r["agent"], r["ability"], r["hits"], r["rounds"], r["otherHits"], r["otherRounds"]) for r in live["rows"]]
+

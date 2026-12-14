@@ -47,6 +47,7 @@ ENDPOINT_PARAMS: dict[str, tuple[str, ...]] = {
     "windows": ("team", "map"),
     "radar": ("team", "map", "side", "ref", "cur"),
     "games": ("map", "team"),
+    "patterns": ("map", "side", "team"),
 }
 # Fields that must never appear in a snapshot entry: replay frames and raw event streams.
 BANNED_KEYS = frozenset({"frames", "keyframes", "events"})
@@ -290,7 +291,8 @@ def resolve(sel: Selection) -> Resolved:
 def reset_api_caches() -> None:
     """Drop every cached table and result in the API module (needed when PREREAD_CACHE changes)."""
     for name in ("tables", "team_meta", "games_by_team", "_aux_table", "_player_games_table", "shape_for",
-                 "_scout_cached", "interpret_for", "series_events", "_radar_cached"):
+                 "_scout_cached", "interpret_for", "series_events", "_radar_cached", "_patterns_prepared",
+                 "_patterns_options", "_patterns_games", "_patterns_cached"):
         fn = getattr(api, name, None)
         if hasattr(fn, "cache_clear"):
             fn.cache_clear()
@@ -326,6 +328,18 @@ class _Writer:
         except ValueError as exc:  # NaN or another value FastAPI could not serialise either
             self.skipped.append(f"{label}: {exc}")
         return None
+
+
+def judge_patterns(map_: str, side: str, team: str | None, team_ids: set[str]) -> dict:
+    """One Patterns view for the judges: all teams, or one selected team, on a map and side.
+
+    Only the counts per ability and the selected teams are kept. Event and game choices, the list of
+    games and the example rounds are left out (the judges' build has no replay and no such filters), and
+    the key "events" is banned from the snapshot anyway.
+    """
+    full = api.patterns_endpoint(map=map_, side=side, team=[team] if team else [], event=[], game_id=[])
+    return {"teams": [t for t in full["teams"] if t["id"] in team_ids],
+            "rows": [{**row, "refs": []} for row in full["rows"]]}
 
 
 REF_LISTS = ("rounds_refs", "roundRefs")
@@ -419,6 +433,15 @@ def build_snapshot(sel: Selection, out_dir: Path, *, emit_objects: bool = False,
                         if out is not None:
                             w.put("radar", {"team": team, "map": map_, "side": side, "ref": ref["id"], "cur": cur["id"]}, out)
     log(f"windows and radar: {sum(1 for key in w.entries if key.startswith(('windows/', 'radar/')))} entries")
+
+    for map_ in maps:
+        for side in SIDES:
+            for team in [None, *teams]:
+                out = w.call(f"patterns {map_} {side} {team}",
+                             lambda m=map_, s=side, t=team: judge_patterns(m, s, t, tset))
+                if out is not None:
+                    w.put("patterns", {"map": map_, "side": side, "team": team}, out)
+    log(f"patterns: {sum(1 for key in w.entries if key.startswith('patterns/'))} entries")
 
     casts, rounds = api.tables()
     rg = rounds[rounds["game_id"].astype(str).isin(games)]

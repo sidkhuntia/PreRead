@@ -27,6 +27,8 @@ VALIDATION_PATHS = [
     "/api/games?limit=0",
     "/api/games?limit=201",
     "/api/games?limit=abc",
+    "/api/patterns",
+    "/api/patterns?map=lotus&side=middle",
 ]
 
 
@@ -55,6 +57,10 @@ def test_worker_serves_the_export_and_matches_the_api_contract(snapshot_export, 
         {"path": "/api/replay/synth-s001/synth-s001-g1/1", "status": 404, "code": "replay_not_in_snapshot"},
         {"path": "/api/scout?team=gc-zulu&map=lotus&side=attack", "status": 404, "code": "not_in_snapshot"},
         {"path": "/api/games/not-a-game", "status": 404, "code": "not_in_snapshot"},
+        {"path": "/api/patterns?map=lotus&side=attack&team=gc-c9&team=gc-c9b", "status": 404, "code": "not_in_snapshot"},
+        {"path": "/api/patterns?map=lotus&side=attack&event=X", "status": 404, "code": "not_in_snapshot"},
+        {"path": "/api/patterns?map=lotus&side=attack&game_id=g", "status": 404, "code": "not_in_snapshot"},
+        {"path": "/api/patterns?map=lotus&team=", "status": 200, "body": read_entry(out, "patterns/map=lotus&side=attack")},
     ]
     client = TestClient(api.app)
     for path in VALIDATION_PATHS:

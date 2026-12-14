@@ -53,3 +53,19 @@ describe("Patterns", () => {
     await expect(loadReplay("s", "g", 1)).rejects.toMatchObject({ failure: "network" });
   });
 });
+
+describe("judges' Patterns scope", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("asks the snapshot for one team at most and never for events or single games", () => {
+    vi.stubEnv("VITE_JUDGE", "1");
+    const filters = { teams: ["a", "b"], events: ["E"], games: ["g"], search: "" };
+    const query = new URL(patternQuery("lotus", "attack", filters), "https://example.test").searchParams;
+    expect(query.getAll("team")).toEqual(["a"]);
+    expect(query.has("event")).toBe(false);
+    expect(query.has("game_id")).toBe(false);
+    const link = new URLSearchParams({ patternTeam: "a", event: "E", patternGame: "g", ability: "Viper" });
+    link.append("patternTeam", "b");
+    expect(readFilters(link)).toEqual({ teams: ["a"], events: [], games: [], search: "Viper" });
+  });
+});

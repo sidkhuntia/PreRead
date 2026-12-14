@@ -38,8 +38,6 @@ import { parseReplayLink, replayTargetForRound, type RawReplayLink, type ReplayT
 import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
 type MainTab = Tab;
-/** Patterns reads the local match service (or the synthetic demo rounds), so it is absent from the judges' snapshot. */
-const patternsAvailable = !isJudge();
 const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
 const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
   { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
@@ -67,7 +65,7 @@ function readInitialReplay() {
 
 function readInitialView() {
   try {
-    return parseInitialView(window.location.search, { patterns: patternsAvailable });
+    return parseInitialView(window.location.search, { patterns: true });
   } catch {
     return parseInitialView("");
   }
@@ -82,7 +80,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(initial.tab);
   const [patternFilters, setPatternFilters] = useState(() => readFilters(new URLSearchParams(window.location.search)));
   const [patternReplay, setPatternReplay] = useState(
-    () => patternsAvailable && initial.tab === "replay" && new URLSearchParams(window.location.search).get("source") === "patterns",
+    () => initial.tab === "replay" && new URLSearchParams(window.location.search).get("source") === "patterns",
   );
   const patterns = tab === "patterns";
   const reviewingPattern = tab === "replay" && patternReplay;
@@ -446,7 +444,7 @@ export default function App() {
 
   const tabList = [
     { id: BRIEF_TAB.id as MainTab, label: mode === "mirror" ? "Audit" : "Brief", tip: mode === "mirror" ? "See which Cloud9 setups opponents could spot." : BRIEF_TAB.tip },
-    ...EXPLORE_TABS.filter((t) => t.id !== "patterns" || (patternsAvailable && mode === "scout")),
+    ...EXPLORE_TABS.filter((t) => t.id !== "patterns" || mode === "scout"),
   ];
   const tabIndex = tabList.findIndex((t) => t.id === tab);
   /** The research view has no tab of its own, so the first tab stays reachable with the keyboard while it is open. */

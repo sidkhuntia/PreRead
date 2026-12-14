@@ -243,6 +243,18 @@ export function route(pathname, params) {
     if (s.error) return { response: s.error };
     return { key: entryKey("scout", [["team", last(params, "team")], ["map", last(params, "map")], ["side", s.side]]) };
   }
+  if (path === "/api/patterns") {
+    const bad = required(params, "map");
+    if (bad) return { response: bad };
+    const s = sideOf(params);
+    if (s.error) return { response: s.error };
+    // The snapshot has one team at most and no event or game choices.
+    if (params.getAll("team").filter(Boolean).length > 1 || params.getAll("event").some(Boolean) || params.getAll("game_id").some(Boolean)) {
+      return { response: miss("This combination of filters") };
+    }
+    const team = last(params, "team");
+    return { key: entryKey("patterns", [["map", last(params, "map")], ["side", s.side], ["team", team === "" ? undefined : team]]) };
+  }
   if (path === "/api/interpret") {
     const bad = required(params, "map");
     if (bad) return { response: bad };

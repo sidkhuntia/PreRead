@@ -227,10 +227,12 @@ export function VisualGuideModal({
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("replay")}>{replaysAvailable() ? "Replay and stats" : "Games and scoreboards"}</button></dt>
               <dd>{replaysAvailable() ? "Open a match and pick a round for the 2D replay." : "Open a match to review its scoreboard and rounds."}</dd>
             </div>
-            {!isJudge() && <div>
+            <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("patterns")}>Patterns</button></dt>
-              <dd>Choose a map and side. Select teams, events or games to combine their rounds and compare ability use.</dd>
-            </div>}
+              <dd>{isJudge()
+                ? "Choose a map and side, then all teams or one team, to compare ability use."
+                : "Choose a map and side. Select teams, events or games to combine their rounds and compare ability use."}</dd>
+            </div>
             <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("mirror")}>Audit Cloud9</button></dt>
               <dd>Use the Audit Cloud9 switch at the top to see the same scout sheet an opponent would build on Cloud9.</dd>

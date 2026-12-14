@@ -2,6 +2,10 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | Patterns for judges as a fixed set of views
+
+Judges get Patterns for every selected map and side, for all teams and for each selected team. It is the same ability counts the local page shows, with the other-team comparison, but no event or game choice, no game list and no example rounds. Free multi-select would need round-level data in the snapshot, which the data exception does not cover, and the examples would link to replays the judges' build does not have. The other-team comparison uses the whole league, as the scouting views already do. Only teams in the selection are offered.
+
 ## 2026-12-15 | Restore the map-first Brief after the preview merge
 
 The owner chose the map-first Brief (map, a short setup list, two comparison bars, one replay button, evidence on request) over the longer finding cards and scouting note from `preview/focus-plan`. The merge had kept the preview's file, so the redesign had silently disappeared from main and from the public demo. The preview's synthetic data, replay evidence and Audit are unchanged. The Brief drops the scouting note and copy button; whether the Audit keeps them is left open.
