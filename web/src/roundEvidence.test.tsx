@@ -129,14 +129,13 @@ describe("one round and one question", () => {
 describe("tabs use them", () => {
   const items = [placement({ sequence: seq({ validated: false }) })];
 
-  it("the Brief shows the direct round up front and both lists once opened, with accurate scope wording", () => {
+  it("the Brief keeps the setup rounds and the planted-chain rounds in separate collapsed lists", () => {
     const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={items} />);
-    expect(html).toContain("Start with one round");
-    expect(html).toContain("Question to ask:");
-    expect(html).toContain("across the available competitions and seasons");
-    expect(html).not.toContain("rest of the league");
-    expect(html).not.toContain("Planted rounds with this chain");
-    expect(html).not.toContain("Rounds with this setup");
+    expect(html).toContain("Watch a round");
+    expect(html).toContain("Rounds with this setup");
+    expect(html).toContain("Planted rounds with this chain");
+    expect(html).not.toContain("Start with one round");
+    expect(html).not.toContain("<details open");
   });
 
   it("the Audit shows the same direct round and question", () => {
@@ -149,7 +148,7 @@ describe("tabs use them", () => {
   it("defence has a setup list only", () => {
     const def = placement({ side: "Defense", sequence: seq() });
     const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Defense" items={[def]} />);
-    expect(html).toContain("Start with one round");
+    expect(html).toContain("Review setup rounds");
     expect(html).not.toContain("Planted rounds");
   });
 });

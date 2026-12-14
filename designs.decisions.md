@@ -2,6 +2,10 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | Restore the map-first Brief after the preview merge
+
+The owner chose the map-first Brief (map, a short setup list, two comparison bars, one replay button, evidence on request) over the longer finding cards and scouting note from `preview/focus-plan`. The merge had kept the preview's file, so the redesign had silently disappeared from main and from the public demo. The preview's synthetic data, replay evidence and Audit are unchanged. The Brief drops the scouting note and copy button; whether the Audit keeps them is left open.
+
 ## 2026-12-15 | One filter bar and explicit game counts
 
 The exact game count already communicates the sample size. Remove the three-dot indicator because it can look like a confidence score. Put a short task description on each tab for hover and keyboard focus so a coach can find a page without opening Guide.

@@ -252,33 +252,27 @@ const tabProps = {
 describe("Brief and Audit render", () => {
   const items = [wall()];
 
-  it("the Brief answers the three questions, offers both actions and no longer links to the site-hit view", () => {
+  it("the Brief leads with one selected setup, its comparison and one replay action, and has no scouting note", () => {
     const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={items} />);
-    expect(html).toContain("What did Cloud9 GC keep doing?");
-    expect(html).toContain("Does everyone do that?");
-    expect(html).toContain("Did it happen again?");
-    expect(html).toContain("Copy scouting note");
-    expect(html).toContain("View supporting rounds");
-    expect(html).toContain("42 of 76 attack rounds");
-    expect(html).toContain("149 of 3,201 rounds");
-    expect(html).toContain("10 of 20 rounds in the last 2 games");
-    expect(html).toContain("What you are looking at");
-    expect(html).toContain("No link to a particular plant site was established");
-    expect(html).not.toMatch(/Before site hits|before site hits|10 to 20 seconds/);
+    expect(html).toContain("Repeated setups");
+    expect(html).toContain("42 of 76 rounds");
+    expect(html).toContain("Other teams with this agent");
+    expect(html).toContain("Watch a round");
+    expect(html).toContain("Review setup rounds");
+    expect(html).toContain("Show the evidence");
+    expect(html).not.toContain("Copy scouting note");
+    expect(html).not.toContain("Where did the attack end?");
     expect(html).toContain("All placements");
   });
 
   it("the round list is collapsed until asked for", () => {
     const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={items} />);
-    expect(html).not.toContain("Rounds to watch");
-    expect(html).not.toContain("Rounds to review");
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("<details open");
   });
 
-  it("an empty Brief gives a next step and no site-hit link", () => {
+  it("an empty Brief gives a next step", () => {
     const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={[]} />);
     expect(html).toContain("Browse every placement");
-    expect(html).not.toMatch(/site hits/i);
   });
 
   it("the Audit opens with the Cloud9 question and uses the same story and actions", () => {
@@ -298,24 +292,21 @@ describe("Brief and Audit render", () => {
     ]) {
       expect(html).not.toContain("Where did the attack end?");
       expect(html).not.toMatch(/plant site|chains of casts/i);
-      expect(html).toContain("Copy scouting note");
     }
+    expect(renderToStaticMarkup(<AuditTab {...tabProps} side="Defense" items={def} />)).toContain("Copy scouting note");
   });
 
   it("shows a missing comparison and later check as unavailable, not as zero", () => {
     const thin = [wall({ eligibleRate: null, leagueRate: 0.1, peerRate: null, baselineRounds: { league: 500, eligible: null, peer: null }, heldOut: null, repeated: null })];
-    const html = renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={thin} />);
+    const html = renderToStaticMarkup(<AuditTab {...tabProps} side="Attack" items={thin} />);
     expect(html).toContain("Could not check");
     expect(html).toContain("Later games could not be checked");
   });
 
-  it("an attack finding with a chain describes it under one question and the once-only note is skipped", () => {
+  it("an attack finding with a chain describes it under one question in the Brief evidence", () => {
     const html = renderToStaticMarkup(<BriefTab {...tabProps} teamName="Rivals" side="Attack" items={[wall({ sequence: seq() })]} />);
     expect(html).toContain("Where did the attack end?");
     expect(html).toContain("Passed the chain check on later games.");
-    expect(html).not.toContain(NO_DESTINATION_NOTE);
-    const demo = renderToStaticMarkup(<BriefTab {...tabProps} teamName="Rivals" side="Attack" items={demoOpponentPlacements.filter((p) => p.side === "Attack")} />);
-    expect(demo).not.toMatch(/Before site hits|10 to 20 seconds/i);
   });
 });
 
@@ -459,9 +450,8 @@ describe("later check on screen", () => {
 });
 
 describe("replay action, comparator wording and chain question", () => {
-  it("puts the first replay between the title and the story in the Brief and the Audit", () => {
+  it("puts the first replay between the title and the story in the Audit", () => {
     for (const html of [
-      renderToStaticMarkup(<BriefTab {...tabProps} side="Attack" items={[wall()]} />),
       renderToStaticMarkup(<AuditTab {...tabProps} side="Attack" items={[wall()]} />),
     ]) {
       const title = html.indexOf("finding-select");

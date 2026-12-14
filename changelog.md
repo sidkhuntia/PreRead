@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-15 (Brief redesign restored)
+
+- The merge of `preview/focus-plan` had replaced the map-first Brief from `a87142c` with the preview's text-heavy one. Restored the map-first Brief: numbered pins with an aim arrow, a short list of repeated setups, two comparison bars, one Watch a round button, and the setup rounds and evidence collapsed.
+- The Brief no longer has the scouting note or the copy button. The Audit keeps its note for now.
+- Rounds from a planted-chain list open at the right time in the replay without highlighting a cast, as the preview had it.
+- Rewrote the Brief tests and the demo check for the restored layout.
+
 ## 2026-12-15 (synthetic Patterns, judge redeploy)
 
 - The public synthetic build now has the Patterns tab, computed in the browser from the 66 invented rounds (`web/src/demoPatterns.ts`). It makes no match-service request and is labelled synthetic. The judges' build still omits it.
