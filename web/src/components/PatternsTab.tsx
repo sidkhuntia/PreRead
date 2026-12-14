@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { forceDemo } from "../api";
+import { demoPatterns } from "../demoPatterns";
 import type { AgentCatalog } from "../agents";
 import { computeSeekForCast, type ReplayTarget } from "../replay";
 import { AgentPortrait } from "./AgentAvatar";
 import { MultiFilter } from "./MultiFilter";
 import "./patterns.css";
 
-interface Example { series: string; game: string; round: number; clockMs: number }
-interface Pattern {
+export interface Example { series: string; game: string; round: number; clockMs: number }
+export interface Pattern {
   agent: string;
   ability: string;
   hits: number;
@@ -16,14 +18,14 @@ interface Pattern {
   teamCount: number;
   refs: Example[];
 }
-interface Results {
+export interface PatternResults {
   teams: { id: string; name: string }[];
   events: string[];
   games: GameChoice[];
   rows: Pattern[];
 }
 
-interface GameChoice { id: string; name: string; teams: string[]; event: string }
+export interface GameChoice { id: string; name: string; teams: string[]; event: string }
 export interface PatternFilters { teams: string[]; events: string[]; games: string[]; search: string }
 export const emptyFilters: PatternFilters = { teams: [], events: [], games: [], search: "" };
 
@@ -73,30 +75,33 @@ export function patternReplay(row: Pattern, ref: Example): ReplayTarget {
 }
 
 export function usePatterns(map: string, side: string, filters: PatternFilters, enabled: boolean) {
-  const [result, setResult] = useState<{ map: string; url: string; data: Results } | null>(null);
+  const [result, setResult] = useState<{ map: string; url: string; data: PatternResults } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const url = patternQuery(map, side, filters);
+  const demo = forceDemo();
+  const demoData = useMemo(() => (demo ? demoPatterns(map, side, filters) : null), [demo, map, side, filters]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || demo) return;
     const controller = new AbortController();
     setError(false);
     fetch(url, { signal: controller.signal }).then(async (r) => {
       if (!r.ok) throw new Error();
-      const data: Results = await r.json();
+      const data: PatternResults = await r.json();
       if (![data.rows, data.teams, data.events, data.games].every(Array.isArray)) throw new Error();
       if (!controller.signal.aborted) setResult({ map, url, data });
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [map, url, attempt, enabled]);
+  }, [map, url, attempt, enabled, demo]);
 
+  if (demoData) return { data: demoData, options: demoData, error: false, retry: () => undefined };
   const data = result?.url === url ? result.data : null;
   const options = result?.map === map ? result.data : undefined;
   return { data, options, error, retry: () => setAttempt(n => n + 1) };
 }
 
 export function PatternControls({ filters, options, onChange }: {
-  filters: PatternFilters; options?: Results; onChange: (value: PatternFilters) => void;
+  filters: PatternFilters; options?: PatternResults; onChange: (value: PatternFilters) => void;
 }) {
   const games = options?.games ?? [];
   const update = (next: PatternFilters) => {
@@ -133,7 +138,7 @@ export function PatternsTab({ catalog, filters, results, onWatch }: {
         <h2>Which abilities show up most?</h2>
         <p>We combine the selected rounds and count each ability once per round. The total includes rounds without that agent.</p>
         {filters.games.length > 0 && <p>The comparison includes all games {team ? "for other teams in the selected events" : "across all events"} on this map and side.</p>}
-        <small>Some abilities are missing from the feed.</small>
+        {forceDemo() ? <small>Synthetic example data: two invented teams, three games. Not from GRID.</small> : <small>Some abilities are missing from the feed.</small>}
       </header>
       {error ? <p role="alert">Patterns need the local match service. <button className="btn-link" onClick={retry}>Retry</button></p>
         : !rows ? <p role="status">Counting rounds...</p>

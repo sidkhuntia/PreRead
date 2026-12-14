@@ -39,8 +39,8 @@ import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pick
 
 /** The window tab is not a main tab any more: it lives under Guide > Research results, and old links still open it. */
 type MainTab = Exclude<Tab, "window">;
-/** Patterns reads the local match service, so it is absent from the judges' snapshot and the synthetic demo. */
-const patternsAvailable = !isJudge() && !forceDemo();
+/** Patterns reads the local match service (or the synthetic demo rounds), so it is absent from the judges' snapshot. */
+const patternsAvailable = !isJudge();
 const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
 const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
   { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
@@ -610,7 +610,7 @@ export default function App() {
               title={t.tip}
             >
               <span>{t.label}</span>
-              {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
+              {t.id === "scout" && !patterns && !reviewingPattern && <span className="tab-count">{shown.length}</span>}
             </button>
           </Fragment>
         ))}

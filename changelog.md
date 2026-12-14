@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-15 (synthetic Patterns, judge redeploy)
+
+- The public synthetic build now has the Patterns tab, computed in the browser from the 66 invented rounds (`web/src/demoPatterns.ts`). It makes no match-service request and is labelled synthetic. The judges' build still omits it.
+- Re-exported the judges' aggregate snapshot (new id `34787fa3223775d0`, 2,883 entries), uploaded it to the private KV namespace and redeployed `preread-judge-r2`. The live smoke test passed.
+- Deleted the merged `preview/focus-plan` branch.
+
 ## 2026-12-15 (merge of preview/focus-plan)
 
 - Merged the synthetic focus preview into main. Where the two lines changed the Brief, the preview's finding list, round sets and scouting note won. Patterns, filters, navigation and the aim arrow from main stay.

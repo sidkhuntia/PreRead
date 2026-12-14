@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { focusableWithin, trapFocusIndex } from "../a11y";
-import { forceDemo, isJudge, replaysAvailable } from "../api";
+import { isJudge, replaysAvailable } from "../api";
 import { BADGE_TIPS } from "./InfoTip";
 
 /** Compact visual reading ribbon shown above the workspace; dismissible so returning coaches stay fast. */
@@ -227,7 +227,7 @@ export function VisualGuideModal({
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("replay")}>{replaysAvailable() ? "Replay and stats" : "Games and scoreboards"}</button></dt>
               <dd>{replaysAvailable() ? "Open a match and pick a round for the 2D replay." : "Open a match to review its scoreboard and rounds."}</dd>
             </div>
-            {!isJudge() && !forceDemo() && <div>
+            {!isJudge() && <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("patterns")}>Patterns</button></dt>
               <dd>Choose a map and side. Select teams, events or games to combine their rounds and compare ability use.</dd>
             </div>}
