@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forceDemo, loadPlacements, loadReplay, replaysAvailable } from "./api";
-import { patternQuery, patternReplay } from "./components/PatternsTab";
+import { emptyFilters, matchingGames, patternQuery, patternReplay, readFilters, writeFilters } from "./components/PatternsTab";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -9,9 +9,30 @@ afterEach(() => {
 
 describe("Patterns", () => {
   it("requests the entire map side unless the user selects filters", () => {
-    expect(patternQuery("lotus", "attack", "", "")).toBe("/api/patterns?map=lotus&side=attack");
-    const url = new URL(patternQuery("lotus", "defense", "T1", "A & B"), "https://example.test");
+    expect(patternQuery("lotus", "attack", emptyFilters)).toBe("/api/patterns?map=lotus&side=attack");
+    const url = new URL(patternQuery("lotus", "defense", { ...emptyFilters, teams: ["T1"], events: ["A & B"] }), "https://example.test");
     expect(Object.fromEntries(url.searchParams)).toEqual({ map: "lotus", side: "defense", team: "T1", event: "A & B" });
+  });
+
+  it("keeps all selections in links and separates replay game IDs from filter choices", () => {
+    const filters = { teams: ["T1", "T2"], events: ["A & B", "C"], games: ["G1", "G2"], search: "Viper" };
+    const link = new URLSearchParams({ game: "replay" });
+    writeFilters(link, filters);
+    expect(readFilters(link)).toEqual(filters);
+    const query = new URL(patternQuery("lotus", "attack", filters), "https://example.test").searchParams;
+    expect(query.getAll("team")).toEqual(filters.teams);
+    expect(query.getAll("game_id")).toEqual(filters.games);
+    expect(query.getAll("event")).toEqual(filters.events);
+  });
+
+  it("offers games matching any selected team and any selected event", () => {
+    const options = [
+      { id: "g1", name: "A", teams: ["1", "2"], event: "Fall" },
+      { id: "g2", name: "B", teams: ["3", "4"], event: "Fall" },
+      { id: "g3", name: "C", teams: ["1", "2"], event: "Spring" },
+    ];
+    expect(matchingGames(options, emptyFilters)).toEqual(options);
+    expect(matchingGames(options, { ...emptyFilters, teams: ["1", "2"], events: ["Fall"] })).toEqual([options[0]]);
   });
 
   it("seeks just before the matching cast, including during the buy phase", () => {

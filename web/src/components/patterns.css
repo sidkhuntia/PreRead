@@ -1,14 +1,26 @@
 .patterns header p, .patterns small, .pattern-rate span { color: var(--text-secondary); }
 .patterns h2 { font: 700 26px/32px var(--font-display); }
-.pattern-filters, .replay-tick-legend, .patterns tbody th div {
+.replay-tick-legend, .patterns tbody th div {
   display: flex;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
 }
-.pattern-filters { align-items: end; }
-.pattern-filters select { max-width: 32vw; }
-.pattern-filters input {
+.filter-rail.pattern-filters {
+  display: grid;
+  grid-template-columns: minmax(110px, .7fr) max-content repeat(3, minmax(140px, 1fr)) minmax(148px, 1fr) max-content;
+  gap: 16px;
+}
+.pattern-filters .filter-field { min-width: 0; }
+.pattern-filters > button { min-height: 40px; align-self: end; }
+.pattern-filters .multi-filter:nth-last-child(3) .multi-filter-panel { left: auto; right: 0; }
+@media (max-width: 1120px) {
+  .filter-rail.pattern-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pattern-filters .multi-filter:nth-last-child(3) .multi-filter-panel { left: 0; right: auto; }
+  .pattern-filters .multi-filter:nth-child(4) .multi-filter-panel { left: auto; right: 0; }
+}
+.pattern-search input {
+  min-width: 0;
   height: 40px;
   padding: 0 12px;
   background: var(--bg-surface);

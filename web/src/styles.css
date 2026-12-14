@@ -1204,23 +1204,6 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
-.rel-pips {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-}
-
-.rel-pips .pip {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--border-strong);
-}
-
-.rel-pips .pip.on {
-  background: var(--signal-new);
-}
-
 .mini-tag {
   padding: 0 6px;
   height: 20px;

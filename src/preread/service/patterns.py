@@ -1,5 +1,10 @@
 """Ability usage patterns for one map and side, scoped by team and event, against a baseline.
 
+Team, event and game choices are multi-select: values are OR-ed within a filter and AND-ed across
+filters, and each round is counted once however many choices match it. The baseline for a team
+selection is every round of the other teams in the event scope; it ignores the game choice, so it
+stays comparable when the selection is narrowed to single games.
+
 A row is one (agent, ability). `hits` is the number of distinct side rounds in the selected scope
 with at least one cast of it; `rounds` is all side rounds in that scope. `otherHits` / `otherRounds`
 are the same counts for the baseline: other teams in the selected event scope when a team is
@@ -10,6 +15,7 @@ with different team and event choices stay cheap.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import pandas as pd
@@ -68,18 +74,74 @@ def options(rounds: pd.DataFrame, series_events: pd.DataFrame | None, team_meta:
     return teams, events
 
 
-def build(prep: Prepared, team: str | None, event: str | None) -> list[dict]:
+def _choices(value: str | Iterable[str] | None) -> frozenset[str]:
+    if value is None:
+        return frozenset()
+    items = [value] if isinstance(value, str) else list(value)
+    return frozenset(str(v) for v in items if str(v).strip())
+
+
+def games(rounds: pd.DataFrame, series_events: pd.DataFrame | None, team_meta: pd.DataFrame | None,
+          map_name: str) -> list[dict]:
+    """Games played on the map, most recent first: {id, name, teams (ids), event ('' if unknown)}.
+
+    The name is the readable matchup plus the series date and the game's place in its series, so two
+    games between the same teams stay distinguishable. Independent of side, team and event choices.
+    """
+    if rounds.empty:
+        return []
+    names: dict[str, str] = {}
+    if team_meta is not None and len(team_meta):
+        names = {str(t): str(n) for t, n in zip(team_meta["team_id"], team_meta["name"], strict=False)}
+    events = _event_lookup(series_events)
+    starts: dict[str, str] = {}
+    if series_events is not None and not series_events.empty and "start" in series_events:
+        sv = series_events.dropna(subset=["series_id", "start"])
+        starts = {str(s): str(d)[:10] for s, d in zip(sv["series_id"], sv["start"], strict=False)
+                  if str(d).strip()}
+
+    ordered = rounds.sort_values("start_ts", kind="stable") if "start_ts" in rounds else rounds
+    order = ordered[["series_id", "game_id"]].astype(str).drop_duplicates()
+    ordinal = (order.groupby("series_id", sort=False).cumcount() + 1).set_axis(order.index)
+    ordinals = {(s, g): int(n) for (s, g), n in zip(order.itertuples(index=False), ordinal, strict=False)}
+    games_per_series = order.groupby("series_id")["game_id"].nunique().to_dict()
+
+    rm = rounds.loc[rounds["map"] == map_name]
+    out: list[dict] = []
+    for (series, game), sub in rm.groupby(["series_id", "game_id"], sort=False):
+        series, game = str(series), str(game)
+        ids = pd.concat([sub["attacker"], sub["defender"]]).dropna().astype(str).unique()
+        ids = sorted(ids, key=lambda t: (names.get(t, t).lower(), t))
+        label = " vs ".join(names.get(t, t) for t in ids) or game
+        date = starts.get(series, "")
+        parts = [label, *([date] if date else [])]
+        if games_per_series.get(series, 1) > 1:
+            parts.append(f"game {ordinals[(series, game)]}")
+        out.append({"id": game, "name": ", ".join(parts), "teams": list(ids),
+                    "event": events.get(series, ""), "_sort": (date, series, ordinals[(series, game)])})
+    out.sort(key=lambda d: d["_sort"], reverse=True)  # undated games sort last
+    for d in out:
+        del d["_sort"]
+    return out
+
+
+def build(prep: Prepared, team: str | Iterable[str] | None = None, event: str | Iterable[str] | None = None,
+          game: str | Iterable[str] | None = None) -> list[dict]:
+    teams_sel, events_sel, games_sel = _choices(team), _choices(event), _choices(game)
     r, c = prep.rounds, prep.casts
 
     def scope(df: pd.DataFrame, *, selected: bool) -> pd.Series:
         m = pd.Series(True, index=df.index)
-        if event is not None:
-            m &= df["event"] == event
-        if team is not None:
-            m &= (df["holder"] == team) if selected else (df["holder"] != team)
+        if events_sel:
+            m &= df["event"].isin(events_sel)
+        if teams_sel:
+            held = df["holder"].isin(teams_sel)
+            m &= held if selected else ~held
+        if selected and games_sel:  # the baseline ignores the game choice
+            m &= df["game_id"].astype(str).isin(games_sel)
         return m
 
-    if team is None:  # league baseline ignores the event and team choices
+    if not teams_sel:  # league baseline ignores the event, game and team choices
         base_r, base_c = r, c
     else:
         base_r, base_c = r[scope(r, selected=False)], c[scope(c, selected=False)]

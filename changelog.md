@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-15 (Patterns filters and navigation)
+
+- Grouped all Patterns controls above the tabs. Search and select multiple teams, tournament events and games. Choices persist through reloads and replay review.
+- Removed redundant green dots beside the game count. Added short hover and keyboard hints to the page tabs.
+
 ## 2026-12-15 (placement game counts)
 
 - All placements spells out game counts. Hover over the green dots to see why the display stops at three.

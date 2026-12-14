@@ -11,7 +11,7 @@ Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 1 (VAL/GC). Deadli
 
 Help a coach decide which habits deserve review. Open the judge demonstration with “If Cloud9 were scouting Cloud9, what would stand out?” Explain the wall, compare it with other teams, check later games and open a supporting round. Show the same workflow for opponents.
 
-Check the method and missing data before finalising figures. Keep site claims conditional, coverage verifiable and the judge flow usable without replay. Test comprehension with a non-player and usefulness with an analyst separately. Keep Patterns local. Choose map and side first, then optionally narrow ability usage by team and event. Keep Before site hits directly accessible. Defer expanded exports. Only claim tools actually used.
+Check the method and missing data before finalising figures. Keep site claims conditional, coverage verifiable and the judge flow usable without replay. Test comprehension with a non-player and usefulness with an analyst separately. Keep Patterns local. Choose map and side first, then optionally select teams, events and games together to pool matching rounds. Keep Before site hits directly accessible. Defer expanded exports. Only claim tools actually used.
 
 ## 0.1 Update after the gates (10 Dec 2026)
 

@@ -167,7 +167,7 @@ export function VisualGuideModal({ open, onClose, onNavigate }: {
             </div>
             {!isJudge() && !forceDemo() && <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("patterns")}>Patterns</button></dt>
-              <dd>One map and side compared across teams and events, to see what is common and what is rare.</dd>
+              <dd>Choose a map and side. Select teams, events or games to combine their rounds and compare ability use.</dd>
             </div>}
             <div>
               <dt><button type="button" className="btn-link" onClick={() => onNavigate("mirror")}>Audit Cloud9</button></dt>

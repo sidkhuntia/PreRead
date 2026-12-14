@@ -21,10 +21,10 @@ import { AbilityChip, AgentPortrait, RolePill } from "./components/AgentAvatar";
 import { AuditTab } from "./components/AuditTab";
 import { BriefTab, type ExploreTarget } from "./components/BriefTab";
 import { ComparisonBar } from "./components/ComparisonBar";
-import { BADGE_TIPS, InfoTip, LimitBadge } from "./components/InfoTip";
+import { BADGE_TIPS, InfoTip, LimitBadge, ViewTab } from "./components/InfoTip";
 import { InterpretTab } from "./components/InterpretTab";
 import { MapView, type MapHoverInfo, type MapSiteMarker } from "./components/MapView";
-import { PatternsTab } from "./components/PatternsTab";
+import { emptyFilters, PatternControls, PatternsTab, readFilters, usePatterns, writeFilters } from "./components/PatternsTab";
 import { RadarTab } from "./components/RadarTab";
 import { ReplayTab } from "./components/ReplayTab";
 import { SnapshotNotice } from "./components/SnapshotNotice";
@@ -39,11 +39,10 @@ import { pickLeagueYear } from "./selection";
 
 type Tab = "patterns" | "brief" | "scout" | "window" | "radar" | "replay";
 const patternsAvailable = !isJudge() && !forceDemo();
-const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
 const EXPLORE_TABS: { id: Tab; label: string; tip: string }[] = [
-  { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
-  { id: "patterns", label: "Patterns", tip: "Compare ability use across teams or tournament events." },
-  { id: "window", label: "Before site hits", tip: "Which casts appeared in the 10 to 20 seconds before past site hits on this map." },
+  { id: "scout", label: "All placements", tip: "Find repeated lineups and compare them with the league." },
+  { id: "patterns", label: "Patterns", tip: "Compare ability use across teams, events and games." },
+  { id: "window", label: "Before site hits", tip: "See utility used 10 to 20 seconds before site hits." },
   { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
   { id: "replay", label: "Replay and stats", tip: "Scoreboards, round outcomes and the 2D minimap replay." },
 ];
@@ -68,8 +67,7 @@ export default function App() {
     const t = readInitialParam("tab");
     return (patternsAvailable && t === "patterns" && mode === "scout") || t === "scout" || t === "window" || t === "radar" || t === "replay" ? t : "brief";
   });
-  const [patternTeam, setPatternTeam] = useState(() => readInitialParam("patternTeam") || "");
-  const [patternEvent, setPatternEvent] = useState(() => readInitialParam("event") || "");
+  const [patternFilters, setPatternFilters] = useState(() => readFilters(new URLSearchParams(window.location.search)));
   const [patternReplay, setPatternReplay] = useState(() => patternsAvailable && tab === "replay" && readInitialParam("source") === "patterns");
   const patterns = tab === "patterns";
   const reviewingPattern = tab === "replay" && patternReplay;
@@ -246,8 +244,7 @@ export default function App() {
       params.set("side", side.toLowerCase());
       if (patterns || reviewingPattern) {
         if (reviewingPattern) params.set("source", "patterns");
-        if (patternTeam) params.set("patternTeam", patternTeam);
-        if (patternEvent) params.set("event", patternEvent);
+        writeFilters(params, patternFilters);
       } else if (team && !team.startsWith("demo")) params.set("team", team);
       if (tab === "replay" && replayTarget) {
         params.set("series", replayTarget.seriesId);
@@ -262,7 +259,7 @@ export default function App() {
     } catch {
       // Ignore history errors in restricted frames.
     }
-  }, [mode, tab, map, side, team, replayTarget, patterns, reviewingPattern, patternTeam, patternEvent]);
+  }, [mode, tab, map, side, team, replayTarget, patterns, reviewingPattern, patternFilters]);
 
   const openRoundInReplay = (p: Placement, ref: RoundRef) => {
     if (isJudge() && (!ref.seriesId || !ref.gameId)) {
@@ -395,6 +392,7 @@ export default function App() {
     : null;
 
   const sideKey = side === "Attack" ? "attack" : "defense";
+  const patternResults = usePatterns(map, sideKey, patternFilters, patterns);
   const blocking = bootError ?? (patterns || reviewingPattern ? null : teamsError);
   const explore = tab !== "brief";
   const needsSide = patterns || tab === "brief" || tab === "scout" || tab === "radar";
@@ -438,7 +436,7 @@ export default function App() {
         </div>
       </header>
 
-      <section className="filter-rail" aria-label="Match scope">
+      <section className={patterns ? "filter-rail pattern-filters" : "filter-rail"} aria-label="Match scope">
         {!patterns && !reviewingPattern && <label className="filter-field wide">
           <span>{mode === "mirror" ? "Cloud9 roster" : "Opponent"}</span>
           <select value={team} onChange={(e) => setTeam(e.target.value)} disabled={teams.length === 0}>
@@ -453,7 +451,7 @@ export default function App() {
 
         <label className="filter-field">
           <span>Map</span>
-          <select value={map} onChange={(e) => { setMap(e.target.value); setPatternTeam(""); setPatternEvent(""); setPatternReplay(false); setReplayTarget(null); }}>
+          <select value={map} onChange={(e) => { setMap(e.target.value); setPatternFilters(emptyFilters); setPatternReplay(false); setReplayTarget(null); }}>
             {maps.map((m) => (
               <option key={m} value={m}>
                 {cap(m)}
@@ -474,6 +472,8 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {patterns && <PatternControls filters={patternFilters} options={patternResults.options} onChange={setPatternFilters} />}
 
         {mode === "scout" && !patterns && !reviewingPattern && (
           <details className="scope-more">
@@ -526,14 +526,16 @@ export default function App() {
       </section>
 
       <nav className="tab-bar" role="tablist" aria-label="Views">
-        <button type="button" role="tab" aria-selected={tab === BRIEF_TAB.id} onClick={() => navigate("brief")} title={BRIEF_TAB.tip}>
+        <ViewTab selected={tab === "brief"} onSelect={() => navigate("brief")}
+          tip={mode === "mirror" ? "See which Cloud9 setups opponents could spot." : "Review the opponent’s standout setups and example rounds."}>
           <span>{mode === "mirror" ? "Audit" : "Brief"}</span>
-        </button>
+        </ViewTab>
         {EXPLORE_TABS.filter((t) => t.id !== "patterns" || (patternsAvailable && mode === "scout")).map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => navigate(t.id)} title={t.tip}>
+          <ViewTab key={t.id} selected={tab === t.id} onSelect={() => navigate(t.id)}
+            tip={t.id === "replay" && !replaysAvailable() ? "Check scores and round results." : t.tip}>
             <span>{t.id === "replay" && !replaysAvailable() ? "Games and scoreboards" : t.label}</span>
             {t.id === "scout" && <span className="tab-count">{shown.length}</span>}
-          </button>
+          </ViewTab>
         ))}
       </nav>
 
@@ -608,8 +610,7 @@ export default function App() {
       )}
 
       {patterns && (
-        <PatternsTab key={map} map={map} side={sideKey} catalog={catalog}
-          team={patternTeam} event={patternEvent} onTeam={setPatternTeam} onEvent={setPatternEvent}
+        <PatternsTab catalog={catalog} results={patternResults} filters={patternFilters}
           onWatch={(target) => {
             setReplayTarget(target);
             setPatternReplay(true);
@@ -638,7 +639,7 @@ export default function App() {
       {tab === "replay" && (
         <ReplayTab
           map={map}
-          team={reviewingPattern ? patternTeam : team}
+          team={reviewingPattern ? (patternFilters.teams.length === 1 ? patternFilters.teams[0] : "") : team}
           mapCatalog={mapCatalog}
           catalog={catalog}
           sites={mapSites}
@@ -880,11 +881,6 @@ export default function App() {
                             <AbilityChip catalog={catalog} agentName={p.agent} abilityName={p.ability} interactive={false} />
                           </span>
                           <span className="row-meta">
-                            <span className="rel-pips" aria-hidden="true" title="One dot per game with this setup. Three dots mean three or more games.">
-                              <span className={`pip ${p.games >= 1 ? "on" : ""}`} />
-                              <span className={`pip ${p.games >= 2 ? "on" : ""}`} />
-                              <span className={`pip ${p.games >= 3 ? "on" : ""}`} />
-                            </span>
                             <span>
                               {p.callout ? `${p.callout} · ` : ""}
                               {p.casts} casts · {gamesLabel(p.games)}

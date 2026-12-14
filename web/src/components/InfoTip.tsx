@@ -27,8 +27,8 @@ interface TipPosition {
  * positioning, so ancestors with overflow clipping (map panels, replay stages) cannot cut it off.
  * It is always in the DOM so aria-describedby resolves; visibility is toggled by state.
  */
-function useTip(align: TipAlign) {
-  const wrapRef = useRef<HTMLSpanElement>(null);
+function useTip<T extends HTMLElement = HTMLSpanElement>(align: TipAlign) {
+  const wrapRef = useRef<T>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<TipPosition>({ top: 0, left: 0 });
@@ -77,7 +77,7 @@ function useTip(align: TipAlign) {
     onBlur: () => setOpen(false),
   };
   const style: CSSProperties = { top: pos.top, left: pos.left };
-  return { wrapRef, bubbleRef, open, handlers, style };
+  return { wrapRef, bubbleRef, open, handlers, style, dismiss: () => setOpen(false) };
 }
 
 function TipBubble({
@@ -99,6 +99,22 @@ function TipBubble({
       {children}
     </span>,
     document.body,
+  );
+}
+
+export function ViewTab({ tip, selected, onSelect, children }: {
+  tip: string; selected: boolean; onSelect: () => void; children: ReactNode;
+}) {
+  const id = useId();
+  const { wrapRef, bubbleRef, open, handlers, style, dismiss } = useTip<HTMLButtonElement>("center");
+  return (
+    <>
+      <button ref={wrapRef} type="button" role="tab" aria-selected={selected} aria-describedby={id}
+        {...handlers} onClick={() => { dismiss(); onSelect(); }}>
+        {children}
+      </button>
+      <TipBubble id={id} open={open} style={style} bubbleRef={bubbleRef}>{tip}</TipBubble>
+    </>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AgentCatalog } from "../agents";
 import { computeSeekForCast, type ReplayTarget } from "../replay";
 import { AgentPortrait } from "./AgentAvatar";
+import { MultiFilter } from "./MultiFilter";
 import "./patterns.css";
 
 interface Example { series: string; game: string; round: number; clockMs: number }
@@ -18,14 +19,37 @@ interface Pattern {
 interface Results {
   teams: { id: string; name: string }[];
   events: string[];
+  games: GameChoice[];
   rows: Pattern[];
 }
 
-export function patternQuery(map: string, side: string, team: string, event: string) {
+interface GameChoice { id: string; name: string; teams: string[]; event: string }
+export interface PatternFilters { teams: string[]; events: string[]; games: string[]; search: string }
+export const emptyFilters: PatternFilters = { teams: [], events: [], games: [], search: "" };
+
+export function readFilters(params: URLSearchParams): PatternFilters {
+  return { teams: params.getAll("patternTeam"), events: params.getAll("event"),
+    games: params.getAll("patternGame"), search: params.get("ability") ?? "" };
+}
+
+export function writeFilters(params: URLSearchParams, filters: PatternFilters) {
+  filters.teams.forEach(id => params.append("patternTeam", id));
+  filters.events.forEach(name => params.append("event", name));
+  filters.games.forEach(id => params.append("patternGame", id));
+  if (filters.search) params.set("ability", filters.search);
+}
+
+export function patternQuery(map: string, side: string, filters: PatternFilters) {
   const params = new URLSearchParams({ map, side });
-  if (team) params.set("team", team);
-  if (event) params.set("event", event);
+  filters.teams.forEach(id => params.append("team", id));
+  filters.events.forEach(name => params.append("event", name));
+  filters.games.forEach(id => params.append("game_id", id));
   return "/api/patterns?" + params;
+}
+
+export function matchingGames(games: GameChoice[], { teams, events }: PatternFilters) {
+  return games.filter(g => (!teams.length || g.teams.some(id => teams.includes(id))) &&
+    (!events.length || events.includes(g.event)));
 }
 
 function Rate({ hits, rounds }: { hits: number; rounds: number }) {
@@ -48,70 +72,83 @@ export function patternReplay(row: Pattern, ref: Example): ReplayTarget {
   };
 }
 
-export function PatternsTab({ map, side, catalog, team, event, onTeam, onEvent, onWatch }: {
-  map: string; side: string; catalog: AgentCatalog;
-  team: string; event: string;
-  onTeam: (value: string) => void; onEvent: (value: string) => void;
-  onWatch: (target: ReplayTarget) => void;
-}) {
-  const [result, setResult] = useState<{ url: string; data: Results } | null>(null);
+export function usePatterns(map: string, side: string, filters: PatternFilters, enabled: boolean) {
+  const [result, setResult] = useState<{ map: string; url: string; data: Results } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [search, setSearch] = useState("");
-  const url = patternQuery(map, side, team, event);
+  const url = patternQuery(map, side, filters);
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     setError(false);
     fetch(url, { signal: controller.signal }).then(async (r) => {
       if (!r.ok) throw new Error();
       const data: Results = await r.json();
-      if (![data.rows, data.teams, data.events].every(Array.isArray)) throw new Error();
-      if (!controller.signal.aborted) setResult({ url, data });
+      if (![data.rows, data.teams, data.events, data.games].every(Array.isArray)) throw new Error();
+      if (!controller.signal.aborted) setResult({ map, url, data });
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [url, attempt]);
+  }, [map, url, attempt, enabled]);
 
   const data = result?.url === url ? result.data : null;
-  const rows = data?.rows.filter((row) => (row.agent + " " + row.ability).toLowerCase().includes(search.trim().toLowerCase()));
-  const compare = Boolean(team || event);
+  const options = result?.map === map ? result.data : undefined;
+  return { data, options, error, retry: () => setAttempt(n => n + 1) };
+}
+
+export function PatternControls({ filters, options, onChange }: {
+  filters: PatternFilters; options?: Results; onChange: (value: PatternFilters) => void;
+}) {
+  const games = options?.games ?? [];
+  const update = (next: PatternFilters) => {
+    const valid = new Set(matchingGames(games, next).map(g => g.id));
+    onChange({ ...next, games: next.games.filter(id => valid.has(id)) });
+  };
+  return (
+    <>
+      <MultiFilter label="Teams" options={options?.teams ?? []} value={filters.teams}
+        onChange={teams => update({ ...filters, teams })} />
+      <MultiFilter label="Events" options={(options?.events ?? []).map(name => ({ id: name, name }))} value={filters.events}
+        onChange={events => update({ ...filters, events })} />
+      <MultiFilter label="Games" options={matchingGames(games, filters)} value={filters.games}
+        onChange={games => onChange({ ...filters, games })} />
+      <label className="filter-field pattern-search"><span>Agent or ability</span>
+        <input type="search" value={filters.search} onChange={e => onChange({ ...filters, search: e.target.value })} placeholder="Search abilities" />
+      </label>
+      <button type="button" className="btn-link" onClick={() => onChange(emptyFilters)}>Clear filters</button>
+    </>
+  );
+}
+
+export function PatternsTab({ catalog, filters, results, onWatch }: {
+  catalog: AgentCatalog; filters: PatternFilters; results: ReturnType<typeof usePatterns>;
+  onWatch: (target: ReplayTarget) => void;
+}) {
+  const { data, error, retry } = results;
+  const rows = data?.rows.filter(row => (row.agent + " " + row.ability).toLowerCase().includes(filters.search.trim().toLowerCase()));
+  const team = filters.teams.length > 0;
+  const compare = team || filters.events.length > 0 || filters.games.length > 0;
   return (
     <div className="tab-body patterns">
       <header>
         <h2>Which abilities show up most?</h2>
-        <p>Each recorded ability counts once per round, from any location. Rates include rounds without that agent. Some abilities are missing from the feed.</p>
+        <p>We combine the selected rounds and count each ability once per round. The total includes rounds without that agent.</p>
+        {filters.games.length > 0 && <p>The comparison includes all games {team ? "for other teams in the selected events" : "across all events"} on this map and side.</p>}
+        <small>Some abilities are missing from the feed.</small>
       </header>
-      <div className="pattern-filters">
-        <label className="filter-field"><span>Team</span>
-          <select value={team} onChange={(e) => onTeam(e.target.value)}>
-            <option value="">All teams</option>
-            {result?.data.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-        <label className="filter-field"><span>Tournament event</span>
-          <select value={event} onChange={(e) => onEvent(e.target.value)}>
-            <option value="">All events</option>
-            {result?.data.events.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        <label className="filter-field"><span>Agent or ability</span>
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search abilities" />
-        </label>
-        <button type="button" className="btn-link" onClick={() => { onTeam(""); onEvent(""); setSearch(""); }}>Clear filters</button>
-      </div>
-      {error ? <p role="alert">Patterns need the local match service. <button className="btn-link" onClick={() => setAttempt(attempt + 1)}>Retry</button></p>
+      {error ? <p role="alert">Patterns need the local match service. <button className="btn-link" onClick={retry}>Retry</button></p>
         : !rows ? <p role="status">Counting rounds...</p>
         : !rows.length ? <p role="status">No matching casts. Try another team or event, or clear the filters.</p>
         : <table>
           <thead><tr><th>Ability</th><th>{compare ? "Selected rounds" : "All teams across all events"}</th>
             {compare && <th>{team ? "Other teams in these events" : "All teams across all events"}</th>}
-            {!team && <th>Teams using it</th>}<th>Example rounds</th></tr></thead>
+            {filters.teams.length !== 1 && <th>Teams using it</th>}<th>Example rounds</th></tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.agent + "/" + row.ability}>
               <th scope="row"><div><AgentPortrait catalog={catalog} agentName={row.agent} size="sm" />
                 <span>{row.ability}<small>{row.agent}</small></span></div></th>
               <td><Rate hits={row.hits} rounds={row.rounds} /></td>
               {compare && <td className="pattern-other"><Rate hits={row.otherHits} rounds={row.otherRounds} /></td>}
-              {!team && <td>{row.teamCount}</td>}
+              {filters.teams.length !== 1 && <td>{row.teamCount}</td>}
               <td>{row.refs.map((ref) => (
                 <button key={`${ref.series}-${ref.game}-${ref.round}`} className="btn-link" type="button"
                   title={`Game ${ref.game.slice(-4)}, round ${ref.round}`}

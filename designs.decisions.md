@@ -2,6 +2,12 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | One filter bar and explicit game counts
+
+The exact game count already communicates the sample size. Remove the three-dot indicator because it can look like a confidence score. Put a short task description on each tab for hover and keyboard focus so a coach can find a page without opening Guide.
+
+Keep all Patterns controls together. Combine the selected teams, events and games into one sample, counting each matching side round once. Team or event changes keep only games still in scope. The comparison ignores individual game selections so narrowing to a single game leaves a useful benchmark. Preserve filters on return from replay.
+
 ## 2026-12-15 | Placement sample size
 
 Use “7 games” so readers can distinguish games from rounds and casts without learning shorthand. Explain that the dots count distinct games containing the setup and stop at three. The exact count stays visible.

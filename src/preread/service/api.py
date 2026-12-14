@@ -5,7 +5,9 @@ that is not an aggregate placement with its evidence.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import lru_cache
+from typing import Annotated
 
 import numpy as np
 import pandas as pd
@@ -258,22 +260,36 @@ def _patterns_options(map_name: str) -> tuple[tuple[dict, ...], tuple[str, ...]]
     return tuple(teams_), tuple(events_)
 
 
+@lru_cache(maxsize=16)
+def _patterns_games(map_name: str) -> tuple[dict, ...]:
+    _, rounds = tables()
+    return tuple(patterns_mod.games(rounds, series_events(), team_meta(), map_name))
+
+
 @lru_cache(maxsize=512)
-def _patterns_cached(map_name: str, side: str, team: str | None, event: str | None) -> tuple:
-    return tuple(patterns_mod.build(_patterns_prepared(map_name, side), team, event))
+def _patterns_cached(map_name: str, side: str, teams: tuple[str, ...], events: tuple[str, ...],
+                     games: tuple[str, ...]) -> tuple:
+    return tuple(patterns_mod.build(_patterns_prepared(map_name, side), teams, events, games))
+
+
+def _picked(values: Iterable[str]) -> tuple[str, ...]:
+    return tuple(sorted({v for v in values if v}))
 
 
 @app.get("/api/patterns")
 def patterns_endpoint(map: str, side: str = Query("attack", pattern="^(attack|defense)$"),
-                      team: str | None = None, event: str | None = None) -> dict:
+                      team: Annotated[list[str], Query()] = (), event: Annotated[list[str], Query()] = (),
+                      game_id: Annotated[list[str], Query()] = ()) -> dict:
     """Ability usage on a map and side: share of side rounds with a cast, against other teams.
 
-    Team and event are exact strings (team id, event name). Without a team the baseline is the
-    whole league on the map side; with one it is the other teams in the same event scope.
+    `team` (team id), `event` (event name) and `game_id` can each repeat: values OR within a
+    filter, AND across filters. Without a team the baseline is the whole league on the map side;
+    with teams it is the other teams in the same event scope, ignoring the game choice. `games`
+    lists every game on the map, most recent first, whatever the choices.
     """
     teams_, events_ = _patterns_options(map)
-    return {"teams": list(teams_), "events": list(events_),
-            "rows": list(_patterns_cached(map, side, team or None, event or None))}
+    return {"teams": list(teams_), "events": list(events_), "games": list(_patterns_games(map)),
+            "rows": list(_patterns_cached(map, side, _picked(team), _picked(event), _picked(game_id)))}
 
 
 @app.get("/api/windows")
