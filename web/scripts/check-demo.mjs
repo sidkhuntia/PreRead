@@ -37,7 +37,7 @@ try {
     await page.reload();
     await button("Copy scouting note").waitFor();
     assert.match(await page.locator("body").innerText(), /18 of 36/);
-    assert.equal(await page.getByRole("tab", { name: /Before site hits/ }).count(), 0);
+    assert.equal(await page.getByRole("tab", { name: /Before site hits/ }).count(), 1);
     await check("mirror", true);
     await button("Copy scouting note").click();
     await page.waitForFunction(() => !!window.copied);
@@ -124,11 +124,11 @@ try {
     assert.ok(await guide.evaluate(el => document.activeElement === el), "Guide did not restore focus");
     await guide.click();
     await button("Open Before site hits").click();
-    await page.locator(".research-bar").waitFor();
+    await page.getByRole("tab", { name: /Before site hits/, selected: true }).waitFor();
     await checkPanelFocus();
-    await page.getByRole("region", { name: "Research results" }).waitFor();
+    await page.getByRole("tabpanel", { name: /Before site hits/ }).waitFor();
     await page.goto(base + "?tab=window");
-    await page.locator(".research-bar").waitFor();
+    await page.getByRole("tab", { name: /Before site hits/, selected: true }).waitFor();
     await check("research");
     await page.goto(base + "?tab=replay&series=demo-series-1&game=demo-lotus-1&round=99");
     await page.getByRole("heading", { name: "This replay link can't be opened" }).waitFor();

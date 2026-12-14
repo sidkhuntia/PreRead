@@ -309,7 +309,7 @@ export function VisualGuideModal({
                 <text x="82" y="34" textAnchor="middle" fontSize="8" fill="#0D1117" fontWeight="700">1</text>
               </svg>
             </div>
-            <h3>Research results: before site hits</h3>
+            <h3>Before site hits</h3>
             <p>
               Shows which casts appeared in the 10 to 20 seconds before past attacks reached each site. This was useful close to the attack, but weak at fixed times in a round. It cannot give an early warning.
             </p>

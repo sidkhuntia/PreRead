@@ -37,14 +37,14 @@ import { nearestCallout, resolveMap, resolvePoint, resolveSiteLabels, useMapCata
 import { parseReplayLink, replayTargetForRound, type RawReplayLink, type ReplayTarget } from "./replay";
 import { buildViewSearch, parseInitialView, pickLeagueYear, pickMirrorTeam, pickOpponent, type Mode, type Tab } from "./selection";
 
-/** The window tab is not a main tab any more: it lives under Guide > Research results, and old links still open it. */
-type MainTab = Exclude<Tab, "window">;
+type MainTab = Tab;
 /** Patterns reads the local match service (or the synthetic demo rounds), so it is absent from the judges' snapshot. */
 const patternsAvailable = !isJudge();
 const BRIEF_TAB = { id: "brief" as Tab, label: "Brief", tip: "The short version: what to prepare for, with the rounds to watch." };
 const EXPLORE_TABS: { id: MainTab; label: string; tip: string }[] = [
   { id: "scout", label: "All placements", tip: "Every stationary lineup repeated across games, ranked against the league." },
   { id: "patterns", label: "Patterns", tip: "Compare ability use across teams, events and games." },
+  { id: "window", label: "Before site hits", tip: "Utility used 10 to 20 seconds before site hits." },
   { id: "radar", label: "Split changes", tip: "Setups added or dropped between two tournament splits." },
   {
     id: "replay",
@@ -618,12 +618,11 @@ export default function App() {
 
       <div
         className="view-panel"
-        role={tab === "window" ? "region" : "tabpanel"}
+        role="tabpanel"
         id="view-panel"
         ref={panelRef}
         tabIndex={-1}
-        aria-labelledby={tab === "window" ? undefined : `tab-${tab}`}
-        aria-label={tab === "window" ? "Research results" : undefined}
+        aria-labelledby={`tab-${tab}`}
       >
       {mode === "mirror" && explore && (
         <div className="mirror-banner">
@@ -631,17 +630,6 @@ export default function App() {
             Audit view: showing what an opponent prepping for <strong>{activeTeamName}</strong> on <strong>{cap(map)}</strong> can read from the exact same match data.
           </span>
           {lowRate && <LimitBadge label="1 Hz positions (VCT 2025)" tip={BADGE_TIPS.lowRate} tone="warn" />}
-        </div>
-      )}
-
-      {tab === "window" && (
-        <div className="research-bar">
-          <span>
-            <strong>Research results:</strong> casts seen in the 10 to 20 seconds before past site hits.
-          </span>
-          <button type="button" className="btn-link" onClick={leaveToBrief}>
-            {backLabel}
-          </button>
         </div>
       )}
 
