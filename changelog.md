@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-15 (visual Brief)
+
+- Select a numbered setup on the map or in the list to compare round frequency and open a matching round. More rounds and evidence expand on demand. The judge build opens match stats.
+- Added a directional aim arrow, keyboard navigation between map pins and regression tests for comparison selection, missing rounds and empty results.
+
 ## 2026-12-14 (focus plan approved)
 
 - Rewrote the submission plan around a Cloud9 example understandable without VALORANT knowledge. Added evidence checks, a copyable note, separate comprehension and analyst tests, and release criteria. Deferred the exclusion ledger and routine site verdicts. Documentation only.

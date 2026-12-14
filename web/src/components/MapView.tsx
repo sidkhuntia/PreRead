@@ -125,7 +125,7 @@ export function MapView({
           </div>
         )}
 
-        <svg viewBox={viewBox} className="map-svg" role="img" aria-label={`${displayMap} tactical minimap with utility markers`}>
+        <svg viewBox={viewBox} className="map-svg" role="group" aria-label={`${displayMap} tactical minimap with utility markers`}>
           <defs>
             <pattern id="tactical-grid" width="10" height="10" patternUnits="userSpaceOnUse">
               <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(148, 163, 184, 0.08)" strokeWidth="0.25" />

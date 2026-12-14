@@ -2,6 +2,12 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-15 | One setup at a time in the Brief
+
+Players found the stacked reports difficult to scan. Pair the tactical map with a compact list and one selected setup. Use the same 0 to 100 percent scale for both bars and the strictest available comparison used for ranking. Keep counts visible and show the full evidence on request.
+
+The arrow marks aim only. Leave plant destinations out of the map highlight because a repeated cast alone cannot establish a site read. Open a setup round directly and keep sequence examples separate so the first replay answers the question the player selected.
+
 ## 2026-12-13 (owner exception superseded: Workers KV instead of R2, recorded before any upload)
 - **The narrow exception now covers ONE private Workers KV namespace, not an R2 bucket.** The owner explicitly said "Go ahead with Workers KV and deploy it." R2 cannot be enabled without a payment method; KV is on the free plan. Same scope as before and nothing more: only the curated aggregate snapshot from `scripts/export_aggregates.py` (the index plus the pack, bounded by `selection.toml`, at most 60 MB), split losslessly into fixed-size chunks, in namespace `preread-judge-aggregates`, served only by the password-gated Worker `preread-judge-r2`. No raw GRID data, frames, replays, Parquet, weights, caches, secrets or identifiers outside the approved snapshot format. Teardown deletes the namespace, the Worker and the password when winners are announced or the licence ends. The public synthetic demo is untouched.
 - **Chunking design.** KV is a key-value store with no range reads, so the pack is cut into 256 KiB chunks stored under immutable, content-versioned keys (`<snapshot id>/c<n>`), plus an `index` entry and a `manifest` (chunk count, per-chunk SHA-256, pack SHA-256), and a single `active` pointer written LAST, only after every chunk was read back from KV and checked. The Worker reads `active`, then only the chunks an answer needs (one or two, edge-cached, kept per isolate), verifies each chunk hash and fails closed (503) on anything missing or wrong. Reason: KV is eventually consistent for up to a minute, so keys are never overwritten (a half-propagated update can only show the old complete snapshot or a clean 503, never a mix), and the free plan allows 1,000 writes a day, so about 40 chunk writes per upload instead of 2,883 per-entry writes.
