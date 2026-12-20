@@ -2,6 +2,10 @@
 
 Append new decisions at the top. Format: date, decision, reason.
 
+## 2026-12-21 | Screens in the repo come from the public synthetic demo
+
+The README screenshots are taken from the deployed public demo, so they carry invented matches and the "Illustrative map, Synthetic matches" label. The judges' build screenshots with real aggregates are used in the video and the Devpost gallery only. Reason: the public repository should be reproducible by anyone without the licensed data, and a repository image should never contradict the text next to it.
+
 ## 2026-12-15 | Patterns for judges as a fixed set of views
 
 Judges get Patterns for every selected map and side, for all teams and for each selected team. It is the same ability counts the local page shows, with the other-team comparison, but no event or game choice, no game list and no example rounds. Free multi-select would need round-level data in the snapshot, which the data exception does not cover, and the examples would link to replays the judges' build does not have. The other-team comparison uses the whole league, as the scouting views already do. Only teams in the selection are offered.

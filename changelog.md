@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-21 (Submission pass)
+
+- README opens with the video, the public demo and the method links, and describes Scout opponent and Audit Cloud9. The Screens section uses six screenshots retaken from the current public synthetic demo (Brief, rounds, evidence, Audit, Before site hits, Patterns). The older four predated the map-first Brief and the Audit layout.
+- `docs/DEVPOST.md` now holds the text that was submitted (story, tags, JetBrains answer, methodology, limits, testing instructions without credentials) and a checklist with the repository, video and judge-build checks marked done.
+- `docs/VIDEO_SCRIPT.md` is the voice-over of the submitted 2:54 video, recorded on the judges' build. Statements about the public video now say it shows aggregate counts and no replay frames.
+- JetBrains line corrected to six commits with a Junie trailer (the 13 Dec integration commit was missing from the README count). Test counts at submission: 137 Python, 228 web.
+
 ## 2026-12-20 (Audit matches the Brief)
 
 - The Audit now has the same shape as the map-first Brief: the map on the left, a ranked list of setups on the right and one selected setup below it, instead of a stack of long finding cards. The list shows 3 setups, with "Show all" for the rest. The selected setup keeps the round to start with, the three questions with their bars, the chain note, the supporting rounds and the evidence. The Audit keeps its question as the heading and its cyan accent. The percentage beside each bar no longer wraps onto two lines.

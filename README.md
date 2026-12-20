@@ -4,7 +4,9 @@
 
 PreRead helps VALORANT coaches decide which plays to review first. It compares a team's recurring setups with other teams that could make the same play, then checks if the habit continued in later games.
 
-On the synthetic build, open `/?mode=mirror`. Compare the Viper wall with the second finding, open the supporting rounds. Switch to Scout opponent for the Brief. The invented example has 18 wall setups in 36 rounds. The historical case below uses different data and predates the preview's evidence audit.
+**Video (2:54):** https://youtu.be/NAYzRRuxVSY · **Public demo, invented matches:** https://preread-ilg.pages.dev · **Method:** [docs/METHODOLOGY.md](docs/METHODOLOGY.md) · **AI and JetBrains evidence:** [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md)
+
+Start in the public demo. **Scout opponent** opens the Brief for a team, map and side: up to three repeated setups on a map, each with its counts, a plausible range, how often other teams do the same thing and the rounds to watch. **Audit Cloud9** turns the same evidence on Cloud9: what could an opponent read about us. `/?mode=mirror` opens the Audit directly. The invented example has 18 Viper wall setups in 36 rounds. The historical case below uses real data and predates the preview's evidence audit.
 
 Open **Guide** for direct links to each available view. Choose **Scout opponent** then **Patterns** to start with a map and side. Optionally select multiple teams, tournament events and games in the filter bar. The table pools matching rounds. Patterns counts recorded ability use at any position once per round. The Brief and All placements look for repeated positions and aim. Use `VITE_REAL_ONLY=1` when building or running the local frontend to disable synthetic fallback while keeping replays enabled.
 
@@ -48,12 +50,25 @@ Cast position, not where the utility lands (landing is estimated for 6 abilities
 
 ## Screens
 
-Synthetic preview, with invented matches throughout.
+Synthetic preview, with invented matches throughout. The judges' build shows the same screens with real aggregates.
 
-![Cloud9 self-review](docs/screens/mirror.png)
+**Brief.** The setups a team repeats, with counts and the comparison with other teams.
 ![Opponent brief](docs/screens/brief.png)
-![Evidence behind a finding](docs/screens/evidence.png)
+
+**Rounds to watch.** Every number opens the rounds behind it.
 ![Rounds for review](docs/screens/rounds.png)
+
+**Evidence.** Casts, rounds, games, a plausible range and the baselines.
+![Evidence behind a finding](docs/screens/evidence.png)
+
+**Audit Cloud9.** The same evidence pointed at Cloud9.
+![Cloud9 audit](docs/screens/mirror.png)
+
+**Before site hits.** What showed up before attacks, checked on games the model never saw.
+![Before site hits](docs/screens/before-site-hits.png)
+
+**Patterns.** Which abilities show up most, for any map, side, teams, events and games.
+![Patterns](docs/screens/patterns.png)
 
 ## Try it
 
@@ -98,9 +113,9 @@ cd web && pnpm install && pnpm dev                      # http://localhost:5173
 
 | Command | What it does |
 |---|---|
-| `pytest` | Python tests (synthetic fixtures only) |
+| `pytest` | Python tests, 137 at submission (synthetic fixtures only) |
 | `ruff check .` | Lint |
-| `cd web && pnpm test` | Web tests, including the no-data demo check |
+| `cd web && pnpm test` | Web tests, 228 at submission, including the no-data demo check |
 | `cd web && pnpm build` | Type-check and bundle |
 | `bash scripts/check_no_data.sh` | Fails if data or derived data is tracked or staged. Run before every push |
 | `python scripts/gates/gate1_interpret.py` and the other gate scripts | Re-run the feasibility gates (needs the cache) |
@@ -114,11 +129,11 @@ No analyst or non-player session has been recorded. Follow the [two separate tas
 
 ## Data licence
 
-The GRID data is licensed for the hackathon only. It is never committed, uploaded or mirrored: the clone and the cache stay on your machine, and `scripts/check_no_data.sh` (also run in CI) fails if a data or derived file is tracked. Tests use synthetic fixtures. Only code, aggregate reports and screenshots with aggregate counts are committed. The public video and the public demo use a synthetic replay, never real replay frames. The judges' build, once deployed, serves aggregates only and no replay. No Riot art is committed; official minimaps and agent art load live from `valorant-api.com` in the browser.
+The GRID data is licensed for the hackathon only. It is never committed, uploaded or mirrored: the clone and the cache stay on your machine, and `scripts/check_no_data.sh` (also run in CI) fails if a data or derived file is tracked. Tests use synthetic fixtures. Only code, aggregate reports and screenshots with aggregate counts are committed. The public demo uses a synthetic replay. The public video shows aggregate counts from the judges' build and no replay frames. The judges' build, once deployed, serves aggregates only and no replay. No Riot art is committed; official minimaps and agent art load live from `valorant-api.com` in the browser.
 
 ## JetBrains tooling
 
-JetBrains tools used: PyCharm (debugging) and the Junie AI agent (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab). Evidence: committed `.idea/`, `.junie/plans/replay-and-game-stats.md` and five commits with a Junie trailer. Details in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) and [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md).
+JetBrains tools used: PyCharm (debugging) and the Junie AI agent (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab). Evidence: committed `.idea/`, `.junie/plans/replay-and-game-stats.md` and six commits with a Junie trailer. Details in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) and [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md).
 
 ## Legal
 

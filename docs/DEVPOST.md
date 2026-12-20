@@ -1,89 +1,126 @@
 # Devpost submission pack
 
-Copy-ready text and a checklist for the Cloud9 x JetBrains "Sky's The Limit" Devpost form (Category 1, VALORANT). Do not put the judge password anywhere in this repository. It goes only in the Devpost "testing instructions" field, which only judges see.
-
-**Preview draft.** The public preview uses invented matches. The December 13 case below is historical. Reproduce the figures before using them in a submission for the revised build.
-
-Use the synthetic walkthrough for the revised workflow. The private judge snapshot predates this preview and has no replay. The [December 13 Lotus analysis](gates/lotus_case.md) documents the earlier method only. Verify the deployed workflow separately before submitting.
+The text submitted to the Cloud9 x JetBrains "Sky's The Limit" Devpost form, Category 1 (VALORANT). The judge URL and password are not in this repository: they are only in the Devpost "testing instructions" field, which only judges see.
 
 ## Requirements and status
 
 | Requirement | Status | Where |
 |---|---|---|
-| Working project judges can access | Public synthetic demo live. The judges' build (Option B: Worker password gate, private Workers KV namespace holding a snapshot of aggregates for selected games, no replay and no synthetic fallback) is **deployed** (13 Dec 2026) under a narrow owner exception to the no-upload rule. See the testing instructions below: Case 1 applies | https://preread-ilg.pages.dev, `docs/DEPLOYMENT.md` section 3.3, `deploy/option-b/` |
+| Working project judges can access | Done. Public synthetic demo, plus a password-gated judges' build (Cloudflare Worker, private Workers KV namespace, aggregates only, no replay) | https://preread-ilg.pages.dev, `docs/DEPLOYMENT.md` section 3.3, `deploy/option-b/` |
 | Public code repository with source | Done | https://github.com/sidkhuntia/preread |
 | Open-source licence at repo root | Done (MIT) | `LICENSE` |
-| Methodology write-up | Written, covers baselines, later-games check, sequences, Audit and Option B | `docs/METHODOLOGY.md` |
-| Public YouTube video, 3 minutes or less | Owner to record | `docs/VIDEO_SCRIPT.md` |
-| At least one JetBrains tool, declared with evidence | Junie and PyCharm, declared | `docs/AI_SHOWCASE.md`, `docs/AI_WORKFLOW.md`, `.idea/`, `.junie/` |
+| Methodology write-up | Done | `docs/METHODOLOGY.md` |
+| Public YouTube video, 3 minutes or less | Done, 2:54 | https://youtu.be/NAYzRRuxVSY, script in `docs/VIDEO_SCRIPT.md` |
+| At least one JetBrains tool, declared with evidence | Junie and PyCharm | `docs/AI_SHOWCASE.md`, `docs/AI_WORKFLOW.md`, `.idea/`, `.junie/` |
 | Data licence respected | CI check passes | `scripts/check_no_data.sh` |
-| Riot non-endorsement notice | In the app footer and README | `README.md` |
+| Riot non-endorsement notice | In the app footer, README and story | `README.md` |
 
-## Short description (about 60 words)
+## Elevator pitch
 
-If Cloud9 were scouting Cloud9, what would stand out? PreRead helps coaches choose which plays to review. It shows how often a team repeats a setup, how common it is among comparable teams and whether it kept appearing. Coaches can inspect the supporting rounds for match preparation.
+Find the VALORANT plays worth reviewing before the match
 
-## Inspiration and what it does
+## Project story
 
-Scouts watch hours of video to find an opponent's habits, then hope the habits matter. We wanted two things a scout can defend in a meeting: a count they can check, and a clear line between "they do this" and "this tells you where the round is going".
+## Inspiration
+Scouts watch hours of VOD to find an opponent's habits, then hope those habits matter. A spot that every team uses looks like a habit until you compare it with the league. We wanted what a coach can defend in a meeting: a count they can check, a fair comparison with other teams, and the exact rounds behind it. Then we turned the question on Cloud9: if Cloud9 were scouting Cloud9, what would stand out?
 
-In the synthetic Mirror walkthrough, a Viper wall appears in 18 of 36 Lotus attack rounds. Other teams with Viper use the same setup in 36 of 480 rounds. The map shows where the player stood and aimed. It cannot tell us where the wall landed or which site the team planned to attack.
+## What it does
+**PreRead** helps coaches decide which plays to review first. Pick a team, a map and a side, and the Brief shows up to three repeated setups on a map, each with its counts, a plausible range, how often other teams do the same thing, and the rounds to watch.
 
-Would we put that wall in a review queue? We define the setup using earlier games and check it in a game held back. The wall appears in 6 of 12 rounds. Even the low end of its estimated range clears the strongest available comparison for that earlier definition. The Fade setup appears just once in 12 later rounds and has weaker evidence. We would watch the wall first. One later game still leaves room for doubt.
+Real examples from the judges' build (aggregates of the GRID starter data):
+- **Wadadaa on Lotus, attack:** Fade's Haunt appears in 38 of 130 rounds (29.2%). Other teams with Fade do it in 2.1% of 4,923 rounds.
+- **Audit Cloud9 GC (the mirror):** the Viper's Toxic Screen from one spot and aim in 42 of 76 attack rounds across 7 games (55.3%, range 44.1 to 65.9%). Other teams with a Viper do it in 4.7% of rounds, about 12 times less often. It cleared the comparison again in a later check of 2 games (10 of 20 rounds), which we label as limited evidence.
+- **Before site hits:** which utility shows up 10 to 20 seconds before an attack reaches a site, checked on games the model never saw. Omen's Dark Cover appears before Site C 6.8 times as often as before other sites. Where the signal does not hold, PreRead says "No reliable tell" instead of guessing.
 
-Separately, a map-level, retrospective model asks whether utility seen 10 to 20 seconds before an attack predicts the site on games the model never saw. It is not a Cloud9 result, it is not used for the finding above, and PreRead says "No reliable tell" where it does not hold (it fails on Bind in our documented run). It describes past rounds and is not a live warning.
+The rest of the app:
+- **All placements:** every rehearsed setup, filterable by agent.
+- **Patterns:** which abilities show up most for any map, side, teams, events and games.
+- **Split changes:** what a team started or stopped doing, with a "Window too thin" warning when the sample is small.
+- **Match stats:** scoreboards for the games behind a finding.
+- **Any team, map, side or league:** Game Changers NA and VCT Americas teams in the snapshot.
 
-In the synthetic preview, start in Mirror and inspect one setup. Compare the counts, open the supporting rounds and watch an example. Switch to Scout opponent to use the same workflow on another team. Site associations appear only where the data supports a separate check.
+Every number shows its counts, a league comparison and a link to the rounds behind it. We separate "they do this" from "this points to a site", and we only claim the second when it holds on later games.
 
-## How it was built
+## How we built it
+Python 3.12 (FastAPI, pandas, Parquet) computes placements, Wilson ranges and three baselines: all other teams, teams that could make the same play, and same-competition peers. A setup must beat the strictest one. React, TypeScript and Vite draw the map-first interface. The public demo runs on Cloudflare Pages with invented matches. The judges' build is a password-gated Cloudflare Worker serving aggregates from a private Workers KV namespace.
 
-Python 3.12 (FastAPI, pandas and Parquet tables, Wilson ranges for rates), React, TypeScript and Vite. Five feasibility gates were run on the real data (the fifth covers baselines, later-games checks and sequences); one gate result changed the product, so the last-10-to-20-seconds panel is evidence from past rounds and not an early warning. The destination panel is checked on games it never saw (grouped by game) and against a shuffled-label control. Tests use synthetic fixtures only. The data licence is enforced by a script that fails CI if data or derived files are tracked.
+Five feasibility gates ran on the real data before the interface grew. They changed the product: one panel became "evidence from past rounds" instead of an early warning, and no utility sequence passed the later-games test, so none is claimed. 137 Python tests and 228 web tests use synthetic fixtures only, and a script fails CI if any data file is tracked.
+
+**JetBrains workflow.** Junie wrote a plan for the Replay & Stats tab (`.junie/plans/`) and implemented it. Junie also produced the UI revamp, official minimaps, deployment guide and web CI, and on 13 December worked on the web integration and the Option B rehearsal. Six commits carry a `Co-authored-by: Junie` trailer. PyCharm was used for debugging. Details and commit links are in [AI_SHOWCASE.md](https://github.com/sidkhuntia/preread/blob/main/docs/AI_SHOWCASE.md).
+
+## Challenges
+- **A wrong headline number.** Our own documents said the Cloud9 GC habit appeared in 66 of 76 rounds. A fresh run gave 42 of 76 under one consistent match rule. We changed every file and recorded the old figure as superseded.
+- **Popular is not the same as rehearsed.** Early versions flagged spots every team uses. Fair baselines cut "distinctive" placements from 79 to 62 percent.
+- **Repetition versus destination.** A setup seen often does not prove where the attack goes. Copy that said a setup "led to a hit" was rewritten to "used in X of Y rounds".
+- **Data limits.** We see where utility was cast and aimed, not where it landed. VCT 2025 positions are 1 Hz. Sites are numbered, not named. Most teams have few games per map, so reliability is counted in games.
+- **Licence.** GRID data cannot leave the owner's machine, so only a small aggregate snapshot is hosted, behind a password, and it is deleted when winners are announced.
+
+## What we learned
+Coaches need a comparison and a way to check the number more than they need a bigger number. Building the null controls (shuffled labels, shuffled sites) first stopped us from shipping findings that only looked good.
+
+## What's next
+Run the written usability protocol with real analysts, add more maps and splits, and move from a snapshot to a hosted multi-team version.
+
+**No analyst has evaluated PreRead yet.** It reports evidence from past rounds, not live advice.
+
+*PreRead isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. VALORANT is a trademark of Riot Games, Inc.*
 
 ## Built with
 
-Python, FastAPI, pandas, Parquet, React, TypeScript, Vite, Cloudflare Pages and Workers, valorant-api.com (live minimaps and agent art, never committed), GRID starter data.
+Python, FastAPI, pandas, Apache Parquet, React, TypeScript, Vite, Cloudflare Pages, Cloudflare Workers, Cloudflare Workers KV, GRID API, valorant-api.com, pytest, vitest, pnpm, uv, ruff, JetBrains Junie, PyCharm, Claude Code
 
-## JetBrains tooling (declare exactly this, then add your own verdict)
+## How the project meets the JetBrains requirement
 
-Used: Junie (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab, about two days, plus, on 13 Dec with Sonnet 5.5, the web integration of the Brief and Audit, the Option B rehearsal and tests, the documents and a final consistency pass) and PyCharm (debugging). Evidence: committed `.idea/`, `.junie/plans/replay-and-game-stats.md`, five earlier commits and the 13 Dec integration commit with a Junie trailer (check `git log`). Also used Claude Code and opencode. Details: `docs/AI_SHOWCASE.md`. Do not add WebStorm, DataGrip or Air unless the owner has real evidence for them.
+```
+Junie, JetBrains' AI coding agent, built several parts of PreRead, and PyCharm was used for debugging.
 
-## Challenges and limits (say these, judges like honesty)
+Junie: on 11 and 12 December it wrote the web CI and project setup, the UI revamp (tactical dark theme, aim rays, agent enrichment), the live official minimaps and callouts, the deployment guide, and the Replay & Stats tab. For that tab it first wrote a plan, committed at .junie/plans/replay-and-game-stats.md (273 lines), then implemented it. On 13 December Junie (Sonnet 5.5) also worked on the web integration of the Brief and Audit, the Option B judges' build rehearsal and tests, and a final consistency pass on the documents. Six commits carry a "Co-authored-by: Junie" trailer: 55aab4f, 36e2407, 00487a4, 6d3ed50, 2f3b138 and 208fef1.
+
+PyCharm: used repeatedly for debugging the Python pipeline, for example the map outline collapsing to a blob (far-off sentinel positions in kill and damage rows) and a 1 Hz flag firing on Cloud9 GC. The project's .idea folder is committed.
+
+We only claim what happened. A request to add invented PyCharm files was declined. Details, evidence and where the AI was wrong are in docs/AI_SHOWCASE.md and docs/AI_WORKFLOW.md in the repository.
+```
+
+## Methodology write-up
+
+```
+Problem: before a match, an analyst cannot watch every round. Which of an opponent's plays are worth reviewing, and which only look like habits because every team does them?
+
+Approach: PreRead finds placements a team repeats (same spot, same aim) and compares them with fair baselines: all other teams on the same map and side, other teams that had the same agent, and same-competition peers. A setup is called distinctive only if it beats the strictest baseline. Each number shows the rounds and games behind it and a Wilson plausible range, because rounds inside one game are not independent. A later-games check counts the setup in games that were held back from the definition. Repetition ("they do this") is kept separate from destination ("this points to a site"); destination is claimed only when it beats the map's usual split on games the model never saw, tested against a shuffled-label control, and the panel says "No reliable tell" otherwise.
+
+Product: Scout opponent gives a map-first Brief (up to three setups, counts, comparison, rounds to watch), All placements, Patterns for any map, side, teams, events and games, Before site hits, Split changes and Match stats. Audit Cloud9 turns the same evidence on Cloud9: what could an opponent read about us.
+
+Workflow: five feasibility gates on the real data first. Results changed the product (no sequence claim, destination as evidence only). 137 Python and 228 web tests on synthetic fixtures. A script fails CI if licensed data is tracked.
+
+Limits: cast position, not landing; 1 Hz positions for VCT 2025; sites numbered not named; few games per team and map. No analyst has evaluated PreRead. Full write-up: docs/METHODOLOGY.md.
+```
+
+## Testing instructions (judges only)
+
+Judge credentials and the private judge URL belong only in the Devpost "testing instructions" field. They never go in this repository, the README, the video or any screenshot. The field says:
+
+- The build serves precomputed aggregates for Game Changers NA 2026 and VCT Americas teams, 13 maps. It has no replay frames and no synthetic fallback: a view outside the snapshot shows an error instead of numbers.
+- Suggested path: Scout opponent, Wadadaa, Lotus, Attack; open "Show the evidence"; change the opponent, map, side and league; visit each tab; then Audit Cloud9 on Lotus, Attack.
+- The public synthetic demo, https://preread-ilg.pages.dev, needs no login.
+- The hosted data is small derived aggregates. It is deleted when winners are announced.
+
+## Limits (said in the story and the video)
 
 - We see where a utility was cast and aimed, not where it landed (estimated for 6 abilities only).
 - VCT 2025 positions are 1 Hz, so aim is blurred; those findings are leads.
 - Sites are numbered, not named, because the data has no site labels.
 - Most teams have few games per map, so reliability is counted in games.
-- Destination evidence comes from past rounds and is weak at fixed round times; it is not a live warning. For Cloud9 GC on Lotus there is no sequence evidence at all.
-- The Lotus finding rests on 7 games and a later check of 2 games and 20 rounds. The same-event peer comparison has only 33 rounds, so we rely on the agent-eligible baseline.
-- Rounds within one game are not independent, which is why PreRead counts reliability in games.
+- Destination evidence comes from past rounds and is weak at fixed round times. It is not a live warning. For Cloud9 GC on Lotus there is no sequence evidence at all.
+- The Lotus finding rests on 7 games and a later check of 2 games and 20 rounds. The same-event peer comparison has only 33 rounds, so the agent-eligible baseline is the one that counts.
 - VOD sync was tried and dropped (Gate 4).
-- Real replay frames are not shown publicly. The public video and the public demo use a synthetic replay. The judges' build has no replay at all and never substitutes a synthetic one.
-- **No analyst has evaluated PreRead.** A usability protocol is written in the README and has not been run. Do not describe PreRead as validated by coaches or analysts.
+- **No analyst has evaluated PreRead.** A usability protocol is written in the README and has not been run.
 
-## Testing instructions (judges only)
+## Final checks
 
-Judge credentials and any private judge URL belong only in the Devpost "testing instructions" field, which only judges see. They never go in this repository, the README, the video or any screenshot. Pick one case and enter it in that field. Do not mix them.
-
-**Case 1: the judges' build is deployed (Option B), current state.** In the Devpost field: the judge URL (`https://preread-judge-r2.<account-subdomain>.workers.dev`, shown in the owner's Notes, not here), then the sign-in details (user `judge`, password from `~/.config/preread/judge-password` on the owner's machine). Also say:
-
-- This build serves precomputed aggregates for selected teams and maps only. It has no replay frames and no synthetic fallback: a round link that cannot open says so, and a view outside the snapshot shows an error instead of numbers.
-- Select Cloud9 Game Changers, Lotus and Attack. Inspect the utility counts and open a linked round for match statistics. The synthetic video demonstrates a separate workflow with replay and additional benchmark details. Those details are unavailable in this snapshot.
-- The hosted data is small derived aggregates. It will be deleted when winners are announced.
-
-**Case 2: the judges' build is not deployed (use only if it is torn down or unavailable).**
-
-1. Open https://preread-ilg.pages.dev. Every screen shows a "Synthetic demo data" badge. It shows the layout and a synthetic replay, not real results.
-2. To see real results, clone the repo and the official starter data and follow "Real data (clean machine)" in the README. Everything is local; nothing is uploaded.
-3. The Cloud9 GC on Lotus numbers are in `docs/gates/lotus_case.md`, as aggregate counts only. Screenshots in `docs/screens/` show only invented matches.
-## Final pre-submit checks
-
-- [ ] Every claim in this file matches `docs/gates/lotus_case.md`, the README feature table and `docs/METHODOLOGY.md`. Rerun the script in `lotus_case.md` first.
-- [ ] Verify revised figures against a local rerun before quoting them. Keep historical results separate and check the private build against its own testing instructions.
-- [ ] Screenshots: confirm the synthetic label is visible and no historical figures are attributed to invented matches.
-- [ ] YouTube video is public and 3 minutes or less; link added; every number said matches a number on screen.
-- [ ] Testing instructions: exactly one case kept. If Case 1, tested from a private browser window at 1280 x 800 and 390 x 844.
-- [ ] README has no password; `git log -p | grep -i judge_pass` finds nothing but variable names.
-- [ ] Judges' build state matches Case 1 or Case 2 above. It is deployed today (Case 1); recheck the URL still answers 401 without the password and 200 with it just before submitting.
-- [ ] `bash scripts/check_no_data.sh` passes.
+- [x] Repository public, licence visible, no data, no password and no real judge URL in history.
+- [x] Video public, 2:54, link added to the form and README.
+- [x] Judge build answers 401 without the password and 200 with it (checked 21 Dec).
+- [x] `bash scripts/check_no_data.sh` passes.
 - [ ] AI opt-out confirmed in each AI tool (see `docs/AI_WORKFLOW.md`).
-- [ ] Bonus: link `docs/AI_SHOWCASE.md` on the form and add the owner's JetBrains AI feedback.
+- [ ] Owner's JetBrains verdicts filled in `docs/AI_SHOWCASE.md` (bonus prize).
+- [ ] Recheck the judge URL and password just before submitting.
