@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-21 (AI showcase filled in)
 
+- Opt-out checked by the owner: Claude "Help improve our AI models" is off and PyCharm "Send detailed code-related data" is unchecked. Codex and opencode are not checked and not claimed.
+- Junie's part in the 13 Dec deploy is now recorded: its session recorded the exception, exported the snapshot and rehearsed on R2, then stopped because R2 was not enabled (commit `e110573`, Junie trailer). Claude Code then swapped R2 for KV and deployed. The Junie trailer count is seven commits. The first Junie UI pass looking generic is added to the list of things the AI got wrong.
 - `docs/AI_SHOWCASE.md` now has the owner's verdicts on Junie and PyCharm, in their words: model choice and the CLI helped, the first UI pass ignored the design system, PyCharm's test runner and debugger helped, no WebStorm, DataGrip or Air.
 - New `docs/ai-showcase/junie-sessions.md`, generated from Junie's local session records: 12 PreRead sessions with their models (Claude Sonnet 5.5 5, Gemini 4 Neon 4, GPT 6.2 Sol 2, GPT 6.1 Terra 1) and approval setting. No prompts or transcripts.
 - Two screenshots of the project open in PyCharm (the `pytest in tests` run and Junie's panel on Gemini 4 Neon), taken 21 Dec 2026, with the account email blurred, in `docs/ai-showcase/`.

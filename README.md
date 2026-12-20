@@ -133,7 +133,7 @@ The GRID data is licensed for the hackathon only. It is never committed, uploade
 
 ## JetBrains tooling
 
-JetBrains tools used: PyCharm (debugging) and the Junie AI agent (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab). Evidence: committed `.idea/`, `.junie/plans/replay-and-game-stats.md` and six commits with a Junie trailer. Details in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) and [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md).
+JetBrains tools used: PyCharm (debugging) and the Junie AI agent (UI revamp, minimaps, deployment guide, web CI, Replay & Stats tab). Evidence: committed `.idea/`, `.junie/plans/replay-and-game-stats.md` and seven commits with a Junie trailer. Details in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) and [docs/AI_SHOWCASE.md](docs/AI_SHOWCASE.md).
 
 ## Legal
 
