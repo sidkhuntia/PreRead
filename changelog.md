@@ -6,6 +6,7 @@ Newest first.
 
 - `docs/AI_SHOWCASE.md` now has the owner's verdicts on Junie and PyCharm, in their words: model choice and the CLI helped, the first UI pass ignored the design system, PyCharm's test runner and debugger helped, no WebStorm, DataGrip or Air.
 - New `docs/ai-showcase/junie-sessions.md`, generated from Junie's local session records: 12 PreRead sessions with their models (Claude Sonnet 5.5 5, Gemini 4 Neon 4, GPT 6.2 Sol 2, GPT 6.1 Terra 1) and approval setting. No prompts or transcripts.
+- Two screenshots of the project open in PyCharm (the `pytest in tests` run and Junie's panel on Gemini 4 Neon), taken 21 Dec 2026, with the account email blurred, in `docs/ai-showcase/`.
 - `docs/AI_WORKFLOW.md`: PyCharm and WebStorm rows corrected, a tip about writing agent rules in `AGENTS.md`, and the opt-out line now states that the setting was not checked tool by tool. The DEVPOST text no longer names specific bugs debugged in PyCharm, because that was not the owner's account.
 
 ## 2026-12-21 (Submission pass)

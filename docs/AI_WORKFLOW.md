@@ -51,7 +51,7 @@ The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools w
 
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
-| PyCharm | Yes, repeatedly (owner's account) | Running the Python tests (`pytest in tests` run configuration) and debugging the pipeline | Committed `.idea` project files. The run configuration is in the local, untracked `workspace.xml`. No screenshots |
+| PyCharm | Yes, repeatedly (owner's account) | Running the Python tests (`pytest in tests` run configuration) and debugging the pipeline | Committed `.idea` project files. The run configuration is in the local, untracked `workspace.xml`. Screenshots taken on 21 Dec 2026: [the pytest run in PyCharm](ai-showcase/pycharm-pytest-run.png) (115 of 137 tests passed when the screenshot was taken) and [Junie's panel in PyCharm](ai-showcase/junie-in-pycharm.png) on Gemini 4 Neon |
 | WebStorm | No (owner's account) | | |
 | Junie | Yes, about two days (11 to 12 Dec, mostly Gemini 4 Neon and GPT 6.2 Sol), plus 13 Dec integration work (Sonnet 5.5). 12 sessions, listed in [ai-showcase/junie-sessions.md](ai-showcase/junie-sessions.md) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan. On 13 Dec: web integration of the Brief and Audit on backend flags, the Option B rehearsal and tests, the submission documents and the final consistency pass | Five earlier commits and the 13 Dec integration commit with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
 
