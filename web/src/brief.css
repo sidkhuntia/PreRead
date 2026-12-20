@@ -544,6 +544,10 @@ ol.finding-list {
   overflow-wrap: anywhere;
 }
 
+.audit-detail .story-bar {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
 .audit-detail h3 {
   font: 700 24px/28px var(--font-display);
 }
@@ -759,6 +763,7 @@ ol.finding-list {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
   color: var(--text-primary);
 }
 

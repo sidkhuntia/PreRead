@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-20 (Audit matches the Brief)
 
-- The Audit now has the same shape as the map-first Brief: the map on the left, a ranked list of setups on the right and one selected setup below it, instead of a stack of long finding cards. The list shows 3 setups, with "Show all" for the rest. The selected setup keeps the round to start with, the three questions with their bars, the chain note, the supporting rounds and the evidence. The Audit keeps its question as the heading and its cyan accent.
+- The Audit now has the same shape as the map-first Brief: the map on the left, a ranked list of setups on the right and one selected setup below it, instead of a stack of long finding cards. The list shows 3 setups, with "Show all" for the rest. The selected setup keeps the round to start with, the three questions with their bars, the chain note, the supporting rounds and the evidence. The Audit keeps its question as the heading and its cyan accent. The percentage beside each bar no longer wraps onto two lines.
 - Updated the two Audit tests that looked for the old card markup. No data or API change, so the judges' snapshot was not re-uploaded; the public demo and `preread-judge-r2` were redeployed with the new web build.
 
 ## 2026-12-15 (Production demo parity)
