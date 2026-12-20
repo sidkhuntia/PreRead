@@ -455,7 +455,7 @@ describe("replay action, comparator wording and chain question", () => {
     for (const html of [
       renderToStaticMarkup(<AuditTab {...tabProps} side="Attack" items={[wall()]} />),
     ]) {
-      const title = html.indexOf("finding-select");
+      const title = html.indexOf("setup-list");
       const start = html.indexOf("Start with one round");
       const story = html.indexOf('class="story');
       expect(title).toBeGreaterThan(-1);

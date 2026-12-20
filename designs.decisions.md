@@ -169,3 +169,9 @@ The arrow marks aim only. Leave plant destinations out of the map highlight beca
 ## 2026-12-15 | Keep both demos navigable with the same controls
 
 Pool approved game and team counts in the judge browser to support arbitrary selections without exporting every combination. Link to a matching scoreboard because the counts identify a game without identifying a particular cast. Keep replay playback exclusive to builds with replay data. Restore accessible tab hints and keep Audit focused on reviewing rounds without a clipboard action.
+
+## 2026-12-20 (Audit uses the Brief layout)
+
+- **The Audit is laid out like the Brief.** Map on the left, ranked setup list on the right, one selected setup below it. Reason: the Brief was redesigned map-first and the Audit was left on the older stack of finding cards, so the two modes looked like different products. Only the layout changed. The Audit keeps its own question as the heading, the cyan Cloud9 accent, the three questions with the later-games verdict, and no scouting note or copy action.
+- **The list shows 3 setups by default**, matching the Brief, with a "Show all" toggle. Reason: 13 setups on one page buried the strongest one.
+

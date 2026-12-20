@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AgentCatalog } from "../agents";
 import { auditRows, placeOf, siteName, summariseAudit, type AuditRow, type Located } from "../brief";
 import { NO_DESTINATION_NOTE } from "../briefNote";
+import "./setup.css";
 import type { Placement, RoundRef } from "../data";
 import type { MapMeta } from "../maps";
 import { AgentPortrait } from "./AgentAvatar";
@@ -13,11 +14,12 @@ import type { MapSiteMarker } from "./MapView";
 import { RoundLists, StartHere, roundSets } from "./RoundReview";
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const MAX_ROWS = 6;
+const MAX_ROWS = 3;
 
 /**
- * Mirror audit: your own team seen through an opponent's eyes. Each setup answers the same three questions as the
- * Brief (what did the team keep doing, does everyone do that, did it happen again). For attacks, a chain of casts
+ * Mirror audit: your own team seen through an opponent's eyes. It has the same shape as the Brief: the map on the
+ * left, a ranked list of setups on the right and one selected setup below it. The selected setup answers the same
+ * three questions as the Brief (what did the team keep doing, does everyone do that, did it happen again). For attacks, a chain of casts
  * followed by one plant site is described once, where it exists. Verdicts come from the backend; this is what
  * happened in past rounds, not a forecast.
  */
@@ -84,38 +86,8 @@ export function AuditTab({
           </button>
         </div>
       ) : (
-        <div className="brief-grid">
-          <div className="finding-column">
-            <ol className="finding-list" aria-label="Setups an opponent can read">
-              {rows.map((r, i) => (
-                <AuditCard
-                  key={r.placement.id}
-                  r={r}
-                  n={i + 1}
-                  teamName={teamName}
-                  side={side}
-                  active={r.placement.id === active?.placement.id}
-                  catalog={catalog}
-                  siteLabel={siteLabel}
-                  chainRank={r.chainElsewhere === null ? null : rows.findIndex((o) => o.placement.id === r.chainElsewhere) + 1 || null}
-                  onSelect={() => setActiveId(r.placement.id)}
-                  onOpenRound={onOpenRound}
-                  onSeeAll={() => onExplore("scout", r.placement.id)}
-                />
-              ))}
-              {all.length > MAX_ROWS && (
-                <li className="audit-toggle">
-                  <button type="button" className="btn-link" onClick={() => setShowAll((v) => !v)}>
-                    {showAll ? "Show fewer setups" : `Show all ${all.length} setups`}
-                  </button>
-                </li>
-              )}
-            </ol>
-            {needsDestinationNote && <AttackEndNote>{NO_DESTINATION_NOTE}</AttackEndNote>}
-          </div>
-
+        <div className="setup-board">
           <div className="brief-map">
-            {active && <MapExplainer p={active.placement} />}
             <BriefMap
               mapMeta={mapMeta}
               mapName={map}
@@ -127,6 +99,43 @@ export function AuditTab({
               catalog={catalog}
               note="Choose a numbered spot to inspect its aim."
             />
+            {active && <MapExplainer p={active.placement} />}
+          </div>
+
+          <div className="setup-panel">
+            <h3>Setups an opponent can read</h3>
+            <ol aria-label="Setups an opponent can read" className="setup-list">
+              {rows.map((r, i) => (
+                <li key={r.placement.id}>
+                  <button type="button" aria-pressed={r.placement.id === active?.placement.id} onClick={() => setActiveId(r.placement.id)}>
+                    <span className="setup-number">{i + 1}</span>
+                    <AgentPortrait catalog={catalog} agentName={r.placement.agent} size="sm" />
+                    <span>{r.placement.label}</span>
+                    <span className="setup-count">{r.placement.teamHits} of {r.placement.teamTrials}<small>rounds</small></span>
+                  </button>
+                </li>
+              ))}
+              {all.length > MAX_ROWS && (
+                <li className="audit-toggle">
+                  <button type="button" className="btn-link" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? "Show fewer setups" : `Show all ${all.length} setups`}
+                  </button>
+                </li>
+              )}
+            </ol>
+            {active && (
+              <AuditDetail
+                key={active.placement.id}
+                r={active}
+                teamName={teamName}
+                side={side}
+                siteLabel={siteLabel}
+                chainRank={active.chainElsewhere === null ? null : rows.findIndex((o) => o.placement.id === active.chainElsewhere) + 1 || null}
+                onOpenRound={onOpenRound}
+                onSeeAll={() => onExplore("scout", active.placement.id)}
+              />
+            )}
+            {needsDestinationNote && <AttackEndNote>{NO_DESTINATION_NOTE}</AttackEndNote>}
           </div>
         </div>
       )}
@@ -140,19 +149,15 @@ export function AuditTab({
   );
 }
 
-function AuditCard({
-  r, n, teamName, side, active, catalog, siteLabel, chainRank, onSelect, onOpenRound, onSeeAll,
+function AuditDetail({
+  r, teamName, side, siteLabel, chainRank, onOpenRound, onSeeAll,
 }: {
   r: AuditRow;
-  n: number;
   teamName: string;
   side: "Attack" | "Defense";
-  active: boolean;
-  catalog: AgentCatalog;
   siteLabel: (n: number) => string;
   /** Rank of the row that shows this setup's chain, when it is a different one. */
   chainRank: number | null;
-  onSelect: () => void;
   onOpenRound: (p: Placement, ref: RoundRef) => void;
   onSeeAll: () => void;
 }) {
@@ -161,25 +166,15 @@ function AuditCard({
   const chain = side === "Attack" ? r.chain : null;
   const sets = roundSets(p, chain);
   return (
-    <li className={`finding audit-row ${active ? "active" : ""} ${n === 1 ? "finding-lead" : ""}`}>
-      <div className="finding-head">
-        <span className="finding-rank" aria-hidden="true">
-          {n}
-        </span>
-        <AgentPortrait catalog={catalog} agentName={p.agent} size="md" />
-        <div className="finding-title">
-          <h3>
-            <button type="button" className="finding-select" aria-pressed={active} onClick={onSelect}>
-              {p.label}
-              {place ? ` at ${place}` : ""}
-            </button>
-          </h3>
-        </div>
-      </div>
+    <section className="audit-detail" aria-label="Selected setup">
+      <h3 aria-live="polite" aria-atomic="true">
+        {p.label}
+        {place ? ` at ${place}` : ""}
+      </h3>
 
       <StartHere refs={p.roundRefs} placement={p} onOpenRound={onOpenRound} />
 
-      <FindingStory p={p} teamName={teamName} lead={n === 1} mirror />
+      <FindingStory p={p} teamName={teamName} lead mirror />
 
       {chain && <ChainSummary chain={chain} site={siteLabel(chain.seq.site)} />}
       {side === "Attack" && !chain && chainRank !== null && <p className="quiet">Shares the chain of casts described under setup {chainRank}.</p>}
@@ -190,6 +185,6 @@ function AuditCard({
         <summary>Show the evidence</summary>
         <FindingEvidence p={p} />
       </details>
-    </li>
+    </section>
   );
 }
