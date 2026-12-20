@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-21 (AI showcase filled in)
+
+- `docs/AI_SHOWCASE.md` now has the owner's verdicts on Junie and PyCharm, in their words: model choice and the CLI helped, the first UI pass ignored the design system, PyCharm's test runner and debugger helped, no WebStorm, DataGrip or Air.
+- New `docs/ai-showcase/junie-sessions.md`, generated from Junie's local session records: 12 PreRead sessions with their models (Claude Sonnet 5.5 5, Gemini 4 Neon 4, GPT 6.2 Sol 2, GPT 6.1 Terra 1) and approval setting. No prompts or transcripts.
+- `docs/AI_WORKFLOW.md`: PyCharm and WebStorm rows corrected, a tip about writing agent rules in `AGENTS.md`, and the opt-out line now states that the setting was not checked tool by tool. The DEVPOST text no longer names specific bugs debugged in PyCharm, because that was not the owner's account.
+
 ## 2026-12-21 (Submission pass)
 
 - README opens with the video, the public demo and the method links, and describes Scout opponent and Audit Cloud9. The Screens section uses six screenshots retaken from the current public synthetic demo (Brief, rounds, evidence, Audit, Before site hits, Patterns). The older four predated the map-first Brief and the Audit layout.

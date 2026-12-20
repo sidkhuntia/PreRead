@@ -2,7 +2,7 @@
 
 See also the one-page summary in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
-An account of how PreRead was built and which tools were used. It lists only what happened. Lines marked **TODO (owner)** are for the owner to fill in; JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
+An account of how PreRead was built and which tools were used. It lists only what happened. JetBrains claims below come from the git history, the committed `.idea` and `.junie` files, and the owner's own account.
 
 ## 14 December 2026 | Synthetic preview
 
@@ -43,7 +43,7 @@ Commits carry a `Co-Authored-By` line for the model that wrote them.
 - **Checks on the model's own work.** Claims were tested rather than trusted. Examples that changed the code: a shuffled-label check on Interpret; seeing that the Haven map outline had collapsed to a blob and tracing it to far-off sentinel positions in kill and damage rows; finding that the 1 Hz flag fired on Cloud9 GC and replacing "any cast" with "at least half of the casts"; correcting UI copy that said a placement "led to a hit on this site" when the data only supports "used in X of Y rounds". On 13 Dec the Lotus case was re-run and gave 42 of 76 rounds where the documents said 66 of 76, so every file was changed to the new figure and the old one is recorded as superseded in `docs/gates/lotus_case.md`. Gate 5 added a shuffled-site control for sequences (3 of 402 runs found anything).
 - **Tests.** 99 Python tests and 75 web tests passed when independently verified on 13 Dec, all on synthetic fixtures, and the full Option B rehearsal script passed (13 Dec; it now exercises the KV path, with 28 Worker and staging tests). The licence rule is enforced by `scripts/check_no_data.sh`.
 - **Privacy.** The data licence forbids uploading it. The data clone and the derived cache stayed on the owner's Mac; the only things that left it are code, aggregate reports and screenshots.
-- **Opt-out.** AGENTS.md asks for the "do not train on or retain my inputs" setting in every AI tool. **TODO (owner):** confirm it is on for each tool you used and say so here.
+- **Opt-out.** AGENTS.md asks for the "do not train on or retain my inputs" setting in every AI tool. At submission I had not changed this setting in any of the tools I used and had not checked it tool by tool, so this repository does not claim it is on.
 
 ## JetBrains tools
 
@@ -51,9 +51,9 @@ The hackathon is run with JetBrains, and AGENTS.md says to use JetBrains tools w
 
 | Tool | Used? | What for | Evidence |
 |---|---|---|---|
-| PyCharm | Yes, repeatedly (owner's account) | Debugging | Committed `.idea` project files. **TODO (owner):** what you debugged, plus screenshots of the debugger or test runs |
-| WebStorm | **TODO (owner)** | e.g. working on `web/` | **TODO** |
-| Junie | Yes, about two days (11 to 12 Dec), plus 13 Dec integration work (Sonnet 5.5) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan. On 13 Dec: web integration of the Brief and Audit on backend flags, the Option B rehearsal and tests, the submission documents and the final consistency pass | Five earlier commits and the 13 Dec integration commit with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
+| PyCharm | Yes, repeatedly (owner's account) | Running the Python tests (`pytest in tests` run configuration) and debugging the pipeline | Committed `.idea` project files. The run configuration is in the local, untracked `workspace.xml`. No screenshots |
+| WebStorm | No (owner's account) | | |
+| Junie | Yes, about two days (11 to 12 Dec, mostly Gemini 4 Neon and GPT 6.2 Sol), plus 13 Dec integration work (Sonnet 5.5). 12 sessions, listed in [ai-showcase/junie-sessions.md](ai-showcase/junie-sessions.md) | Built the UI revamp, official minimaps and callouts, deployment guide, web CI, and the Replay & Stats tab, starting from its own written plan. On 13 Dec: web integration of the Brief and Audit on backend flags, the Option B rehearsal and tests, the submission documents and the final consistency pass | Five earlier commits and the 13 Dec integration commit with a Junie trailer; `.junie/plans/replay-and-game-stats.md` |
 
 When you use one, add what you did and how it helped or did not, including what it got wrong. Commit the project folders (`.idea` run configurations, `.junie`) only if they hold no paths or secrets, and never any data.
 
@@ -62,3 +62,4 @@ When you use one, add what you did and how it helped or did not, including what 
 - Write the licence rule as a failing check, not as advice.
 - Run the feasibility gates before the interface, and let a failed gate change the product.
 - Ask the agent for the null test and the shuffled control, not only for the result.
+- Write down in `AGENTS.md` what the agents may and may not do and use (licence rules, git rules, design rules). Every agent then follows the same rules every time, instead of you repeating them in each prompt.

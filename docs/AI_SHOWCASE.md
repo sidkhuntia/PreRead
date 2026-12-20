@@ -47,12 +47,13 @@ Whether each check passes for a given team is decided by the data, not by the pr
 
 ## JetBrains AI feedback (bonus prize)
 
-The organisers said feedback on the JetBrains AI experience may count for the bonus prize. The facts below come from the repository. Opinions belong to the owner and are filled in by them.
+The organisers said feedback on the JetBrains AI experience may count for the bonus prize. The facts below come from the repository. Opinions belong to the owner and are written in their words.
 
 - **What Junie produced:** UI revamp, official minimaps and callouts, deployment guide, web CI, Replay & Stats tab. See the five earlier trailer commits in `git log`. On 13 Dec (Sonnet 5.5) it also worked on the web integration, the Option B rehearsal and tests, and the submission documents and consistency pass listed above (the integration commit carries the trailer).
-- **Owner's verdict on Junie:** TODO (owner). Suggested points: what it did well, what it got wrong and you fixed, how long a task took versus Claude Code, model used.
-- **Owner's verdict on PyCharm:** TODO (owner). What you debugged (for example the sentinel positions, the 1 Hz flag) and whether the debugger or test runner helped.
+- **Owner's verdict on Junie:** Junie did well. The choice of models helped most. I could pick a faster model when I needed something quickly and a stronger one for harder work, so I controlled the speed of each task. In Claude Code my options are more limited. The Junie CLI is also easy to use, and Junie lets you set how much it asks for approval before it acts (Brave mode: off, auto or on). The session records show which models I used: mostly Gemini 4 Neon for the UI revamp, the map research and the replay plan on 11 Dec, GPT 6.2 Sol for the setup and dev-server fixes, one early session on GPT 6.1 Terra, and Claude Sonnet 5.5 for the 13 Dec integration and documentation work. See [ai-showcase/junie-sessions.md](ai-showcase/junie-sessions.md).
+- **What Junie got wrong:** it did not follow our design system. The first UI pass ignored our rules, so I had to write very specific instructions saying what I wanted and what I did not want. Those rules are now in `AGENTS.md`, so every agent reads them first.
+- **Owner's verdict on PyCharm:** I ran the Python tests in PyCharm (the project's run configuration is `pytest in tests`) and used its debugger. The debugger, the test runner and how many things can be configured helped most. What annoyed me was having to dig deep into the settings to find some options. I did not use WebStorm, DataGrip or Air for this project.
 
 ## Evidence policy
 
-Only real project folders are committed. No file in `.idea/`, `.junie/` or `.run/` is hand-written to imply a tool was used. Reviewers who want to verify can compare the dates in `.junie/plans/` with the trailer commits. Opt-out settings ("do not train on or retain my inputs") are recorded in `docs/AI_WORKFLOW.md` by the owner.
+Only real project folders are committed. No file in `.idea/`, `.junie/` or `.run/` is hand-written to imply a tool was used. The model and approval setting of every Junie session for this project are in [ai-showcase/junie-sessions.md](ai-showcase/junie-sessions.md). Reviewers who want to verify can compare the dates in `.junie/plans/` with the trailer commits. Opt-out settings ("do not train on or retain my inputs") are recorded in `docs/AI_WORKFLOW.md` by the owner.

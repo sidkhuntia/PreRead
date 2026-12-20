@@ -72,11 +72,11 @@ Python, FastAPI, pandas, Apache Parquet, React, TypeScript, Vite, Cloudflare Pag
 ## How the project meets the JetBrains requirement
 
 ```
-Junie, JetBrains' AI coding agent, built several parts of PreRead, and PyCharm was used for debugging.
+Junie, JetBrains' AI coding agent, built several parts of PreRead, and PyCharm was used for running tests and debugging.
 
-Junie: on 11 and 12 December it wrote the web CI and project setup, the UI revamp (tactical dark theme, aim rays, agent enrichment), the live official minimaps and callouts, the deployment guide, and the Replay & Stats tab. For that tab it first wrote a plan, committed at .junie/plans/replay-and-game-stats.md (273 lines), then implemented it. On 13 December Junie (Sonnet 5.5) also worked on the web integration of the Brief and Audit, the Option B judges' build rehearsal and tests, and a final consistency pass on the documents. Six commits carry a "Co-authored-by: Junie" trailer: 55aab4f, 36e2407, 00487a4, 6d3ed50, 2f3b138 and 208fef1.
+Junie: on 10 to 12 December, working mostly with Gemini 4 Neon and GPT 6.2 Sol, it wrote the web CI and project setup, the UI revamp (tactical dark theme, aim rays, agent enrichment), the live official minimaps and callouts, the deployment guide, and the Replay & Stats tab. For that tab it first wrote a plan, committed at .junie/plans/replay-and-game-stats.md (273 lines), then implemented it. On 13 December Junie (Claude Sonnet 5.5) also worked on the web integration of the Brief and Audit, the Option B judges' build rehearsal and tests, and a final consistency pass on the documents. Six commits carry a "Co-authored-by: Junie" trailer: 55aab4f, 36e2407, 00487a4, 6d3ed50, 2f3b138 and 208fef1. The 12 Junie sessions for this project, with their models, are listed in docs/ai-showcase/junie-sessions.md.
 
-PyCharm: used repeatedly for debugging the Python pipeline, for example the map outline collapsing to a blob (far-off sentinel positions in kill and damage rows) and a 1 Hz flag firing on Cloud9 GC. The project's .idea folder is committed.
+PyCharm: I ran the Python test suite from PyCharm (a pytest run configuration) and used its debugger on the Python pipeline. The project's .idea folder is committed.
 
 We only claim what happened. A request to add invented PyCharm files was declined. Details, evidence and where the AI was wrong are in docs/AI_SHOWCASE.md and docs/AI_WORKFLOW.md in the repository.
 ```
